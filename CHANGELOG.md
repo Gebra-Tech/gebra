@@ -28,9 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   document with every extraction-populated construct above a given minor removed — `subgraph`,
   `barriers`, `codomain`, `managed` entries (the key with them) and the nodes beneath an
   `assign` or `each` frame that is not the root, with their edges — while the declared
-  `projection` and `join_key` stay. The stamp is left as it is. A 1.2 document whose every node
-  lies beneath such a frame has no projection — a document needs a node — and is refused with
-  `ValueError`.
+  `projection` and `join_key` stay. A `state` whose entries, one or more, all carry `managed` is
+  removed with them (card IR-12; ratified DEC-43), so the projection of a document whose Σ holds
+  managed keys alone carries no `state` member, the form `gebra.extract()` writes for a Σ with no
+  entry; any other `state` stays, less its managed entries, and an authored `state: {}` is kept
+  as written. The stamp is left as it is. A 1.2 document whose every node lies beneath such a
+  frame has no projection — a document needs a node — and is refused with `ValueError`.
 
 ### Changed
 

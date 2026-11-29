@@ -1600,6 +1600,31 @@ def _rebuilt_state_value(value: str | StateField) -> str | StateField:
     raise TypeError("a document's state value is neither a type string nor a StateField model")
 
 
+def _projected_state(
+    state: dict[str, str | StateField],
+) -> dict[str, str | StateField] | None:
+    """Σ less its managed entries — or ``None`` if it held one or more and all were managed.
+
+    Part B's reverse mapping for ``managed`` (IR-SPEC §8 as amended — DEC-43 §3.1, §3.2): every
+    entry carrying ``managed`` is removed whole, the key with it, and a ``state`` member whose
+    entries — one or more — all carry ``managed`` is removed with them; any other member stays,
+    less its managed entries, an empty one as written. Whether the member goes is read off the
+    one walk through ``dict.items`` called unbound, which counts the entries it yields and the
+    managed ones it drops; no method of the mapping is called. A kept entry is rebuilt from exact
+    copies, its key copied before its value.
+    """
+    entries = dropped = 0
+    kept: dict[str, str | StateField] = {}
+    for key, value in dict.items(state):
+        entries += 1
+        if issubclass(type(value), StateField) and cast(StateField, value).managed is not None:
+            dropped += 1
+            continue
+        name = _exact(key)
+        kept[name] = _rebuilt_state_value(value)
+    return None if entries > 0 and dropped == entries else kept
+
+
 def _rebuilt_wiring(wiring: str | tuple[str, ...]) -> str | tuple[str, ...]:
     """``entry``/``finish`` rebuilt from exact copies: a scalar id, or a tuple of ids."""
     if issubclass(type(wiring), str):
@@ -1626,8 +1651,10 @@ def down_project(ir: WorkflowIR, floor: IrVersion) -> WorkflowIR:
     * **1.2, part B** — ``barriers`` (the member; the edges, which it never changed, stay);
       ``codomain`` on every ``conditional`` edge; every ``state`` entry carrying ``managed``,
       removed whole, the key with it (declared ``input``/``output`` lists naming it stay as
-      written); every node beneath an ``assign`` or ``each`` frame, with every edge incident to
-      it and the declared content it carries (the frame's own node stays).
+      written), and the ``state`` member with them when its entries — one or more — all carry
+      ``managed`` (ratified — DEC-43 §3.1), while any other ``state`` stays, less its managed
+      entries, an empty one as written; every node beneath an ``assign`` or ``each`` frame, with
+      every edge incident to it and the declared content it carries (the frame's own node stays).
 
     Never removed, because never produced by re-extraction alone or naming nothing:
     ``projection`` and ``join_key`` (declared), ``leaf`` and an ``assign``/``each`` root (no
@@ -1693,17 +1720,7 @@ def down_project(ir: WorkflowIR, floor: IrVersion) -> WorkflowIR:
         for edge in _members(ir.edges)
         if not any(_exact(end) in removed for end in _edge_ends(edge))
     )
-    state = (
-        None
-        if ir.state is None
-        else {
-            _exact(key): _rebuilt_state_value(value)
-            for key, value in dict.items(ir.state)
-            if not (
-                issubclass(type(value), StateField) and cast(StateField, value).managed is not None
-            )
-        }
-    )
+    state = None if ir.state is None else _projected_state(ir.state)
     runtime = ir.runtime
     if runtime is not None and not issubclass(type(runtime), Runtime):
         raise TypeError("a document's runtime is not a Runtime model")

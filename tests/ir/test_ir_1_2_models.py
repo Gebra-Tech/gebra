@@ -13,7 +13,8 @@ word at the loader:
 2. **The down-projection** (:func:`gebra.ir.down_project`, IR-SPEC §8; DEC-39 §3.7, DEC-40
    §3.7) — each branch the event bullets name, what it never removes, and that a projected
    document is valid, never re-stamped, and byte-equal to its hand-written 1.1 twin apart from
-   ``ir_version``.
+   ``ir_version``; and DEC-43's completion of the managed mapping (card IR-12): a ``state``
+   member whose entries — one or more — all carry ``managed`` goes with them, any other stays.
 
 The 1.2 conformance vectors themselves are IR-10's; nothing here is a golden. Everything is
 pure data (WA-07): hand-authored literals, validated and canonicalized, nothing executed.
@@ -24,6 +25,7 @@ from __future__ import annotations
 import copy
 import itertools
 import json
+from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, Final
@@ -32,10 +34,15 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from gebra.diff import workflow_diff
 from gebra.ir import (
+    IR_VERSIONS,
     Annotations,
+    CanonicalizationError,
+    CanonicalizationErrorReason,
     ConditionalEdge,
     DynamicEdge,
+    IrVersion,
     Node,
     NormalEdge,
     Runtime,
@@ -53,6 +60,7 @@ from gebra.ir import (
     lowest_ir_version,
     read_ir,
 )
+from gebra.versioning import changed_components
 from tests.ir.test_node_id_uniqueness import _ir_blocks
 
 
@@ -740,6 +748,14 @@ class RecDict(dict[str, Any]):
         _record("dict.__contains__")
         return dict.__contains__(self, key)
 
+    def __eq__(self, other: object) -> bool:
+        _record("dict.__eq__")
+        return dict.__eq__(self, other)
+
+    def __ne__(self, other: object) -> bool:
+        _record("dict.__ne__")
+        return dict.__ne__(self, other)
+
 
 class Lurker:
     """An object of no IR class whose every attribute read is recorded — ``__class__`` included,
@@ -1085,7 +1101,7 @@ HOOKS: Final = frozenset(
         "tuple.count",
         *(f"tuple.__{name}__" for name in ("iter", "len", "getitem", "contains", "eq", "hash")),
         *(f"dict.{name}" for name in ("copy", "keys", "values", "items")),
-        *(f"dict.__{name}__" for name in ("iter", "len", "getitem", "contains")),
+        *(f"dict.__{name}__" for name in ("iter", "len", "getitem", "contains", "eq", "ne")),
         "Lurker.__class__",
         *(f"Node.{name}" for name in ("model_copy", "model_dump")),
         *(f"Node.__{name}__" for name in ("copy", "deepcopy", "eq", "hash")),
@@ -1132,6 +1148,8 @@ def test_the_recorders_record_when_armed() -> None:
             mapping.items(),
             mapping["a"],
             "a" in mapping,
+            mapping == {},
+            mapping != {},
             isinstance(lurker, DynamicEdge),
             node.model_copy(),
             copy.copy(node),
@@ -1142,7 +1160,7 @@ def test_the_recorders_record_when_armed() -> None:
         ]
 
     _armed(bound_reads)
-    assert len(HOOKS) == 38
+    assert len(HOOKS) == 40
     assert set(CALLS) >= HOOKS, sorted(HOOKS - set(CALLS))
 
 
@@ -1475,3 +1493,272 @@ def test_lowest_ir_version_keeps_its_frozen_keyword() -> None:
     ir = _load(_carrying(_child("book", "search")))
     assert lowest_ir_version(edges=ir.edges) == "1.0"  # the edges alone need nothing newer
     assert lowest_ir_version(edges=ir) == "1.2"  # the carrier does
+
+
+# ── DEC-43 §3.1–§3.2: a `state` the projection empties goes with its entries (IR-12) ────────
+#
+# IR-SPEC §8 as amended by DEC-43 (ratified 2026-11-22): a ``state`` entry carrying ``managed`` is
+# removed whole, the key with it, "and a ``state`` member whose entries — one or more — all carry
+# ``managed`` is removed with them, while any other ``state`` member stays, less its managed
+# entries, an empty one as written". The older document of such a source carries no ``state``
+# member — every release writes none for a Σ with no entry (DEC-43 §3.3, §5 rows 6–7) — so the
+# pair is a pure format migration only when the projection carries none either.
+
+#: A source whose Σ holds managed keys and nothing else, as its 1.0/1.1 extraction writes it: no
+#: ``state`` member. The declared ``input`` naming a managed key stays as written (DEC-40 §3.4).
+MANAGED_ONLY_OLDER: Final = {
+    "ir_version": "1.0",
+    "entry": "agent",
+    "finish": "tools",
+    "nodes": [{"id": "agent", "annotations": {"input": ["remaining_steps"]}}, {"id": "tools"}],
+    "edges": [{"from": "agent", "to": "tools"}],
+}
+
+REMAINING_STEPS: Final = {"type": "int", "managed": True}
+IS_LAST_STEP: Final = {"type": "bool", "managed": True}
+
+
+def _newer(state: Any) -> dict[str, Any]:
+    """The same source's 1.2 document, as JSON: ``MANAGED_ONLY_OLDER`` stamped ``"1.2"`` with Σ."""
+    return {**MANAGED_ONLY_OLDER, "ir_version": "1.2", "state": state}
+
+
+def _built_with(state: dict[str, Any]) -> WorkflowIR:
+    """The same source's 1.2 document built through the constructor, Σ handed in as it is.
+
+    Python mode, so an instance of a subclass of :class:`StateField` reaches the document
+    unre-validated, as pydantic admits it.
+    """
+    older = _load(MANAGED_ONLY_OLDER)
+    return WorkflowIR(
+        ir_version="1.2",
+        entry=older.entry,
+        finish=older.finish,
+        state=state,
+        nodes=older.nodes,
+        edges=older.edges,
+    )
+
+
+def _restamped(ir: WorkflowIR, stamp: str) -> WorkflowIR:
+    """``ir`` reloaded from its canonical bytes under another stamp (DEC-43 §3.5's restamping)."""
+    tree = json.loads(canonical_bytes(ir))
+    tree["ir_version"] = stamp
+    return WorkflowIR.model_validate_json(json.dumps(tree))
+
+
+#: The corner (DEC-43 §1): a Σ that holds one entry or more, every one managed.
+MANAGED_ONLY: Final[dict[str, Callable[[], WorkflowIR]]] = {
+    "one managed key": lambda: _load(_newer({"remaining_steps": REMAINING_STEPS})),
+    "two managed keys": lambda: _load(
+        _newer({"remaining_steps": REMAINING_STEPS, "is_last_step": IS_LAST_STEP})
+    ),
+    "managed StateField-subclass entries": lambda: _built_with(
+        {
+            "remaining_steps": SubState(type="int", managed=True),
+            "is_last_step": SubState(type="bool", managed=True),
+        }
+    ),
+}
+
+
+@pytest.mark.parametrize("floor", ["1.0", "1.1"])
+@pytest.mark.parametrize("name", sorted(MANAGED_ONLY))
+def test_a_state_whose_every_entry_is_managed_goes_with_its_entries(
+    name: str, floor: IrVersion
+) -> None:
+    """DEC-43 §3.1: the projection carries no ``state``, and the pair is a pure format migration —
+    byte-equal to the no-``state`` document apart from ``ir_version``, no component changed, a
+    stamp-only diff — and, restamped at its own floor, that document byte for byte (§3.5)."""
+    newer, older = MANAGED_ONLY[name](), _load(MANAGED_ONLY_OLDER)
+    assert newer.state is not None and len(newer.state) >= 1
+    assert lowest_ir_version(newer) == "1.2"
+
+    projected = down_project(newer, floor)
+
+    assert projected.state is None
+    assert _without_stamp(projected) == _without_stamp(older)
+    assert changed_components(older, projected) == frozenset()
+    assert workflow_diff(older, projected).stamp_only
+    assert projected.ir_version == "1.2"  # never re-stamped
+    assert lowest_ir_version(projected) == "1.0"
+    restamped = _restamped(projected, "1.0")
+    assert canonical_bytes(restamped) == canonical_bytes(older)
+    assert graph_version(restamped) == graph_version(older)
+    assert projected.nodes[0].annotations is not None
+    assert projected.nodes[0].annotations.input == ("remaining_steps",)  # stays as written
+
+
+@pytest.mark.parametrize(
+    "plain",
+    [{"messages": {"type": "list", "reducer": "operator.add"}}, {"note": "str"}],
+    ids=["object form", "bare type string"],
+)
+def test_a_plain_key_beside_a_managed_one_keeps_its_state(plain: dict[str, Any]) -> None:
+    """DEC-43 §3.2: a ``state`` that keeps a plain key stays, less its managed entries — as IR-09's
+    projection already left it — and the pair with the plain-key document is pure."""
+    newer = _load(_newer({**plain, "remaining_steps": REMAINING_STEPS}))
+    older = _load({**MANAGED_ONLY_OLDER, "state": plain})
+
+    for floor in IR_VERSIONS[:2]:
+        projected = down_project(newer, floor)
+
+        assert projected.state == older.state
+        assert _without_stamp(projected) == _without_stamp(older)
+        assert changed_components(older, projected) == frozenset()
+        assert workflow_diff(older, projected).stamp_only
+
+
+#: An authored ``state: {}``, at ``"1.0"`` and at ``"1.2"`` in a document whose only 1.2 construct
+#: is declared — ``join_key``, which no projection removes (§8).
+AUTHORED_EMPTY_STATE: Final = {
+    "at 1.0": {**MANAGED_ONLY_OLDER, "state": {}},
+    "at 1.2, a join_key its one 1.2 construct": {
+        **_newer({}),
+        "nodes": [
+            {"id": "agent", "annotations": {"input": ["remaining_steps"], "join_key": "session"}},
+            {"id": "tools"},
+        ],
+    },
+}
+
+
+@pytest.mark.parametrize("floor", ["1.0", "1.1"])
+@pytest.mark.parametrize("name", sorted(AUTHORED_EMPTY_STATE))
+def test_an_authored_empty_state_projects_to_itself(name: str, floor: IrVersion) -> None:
+    """DEC-43 §3.2: an authored ``state: {}`` holds no entry to remove, so it stays as written,
+    with its canonical bytes and its digest — distinct from the member's absence (IR-SPEC §6.3,
+    unchanged)."""
+    source = AUTHORED_EMPTY_STATE[name]
+    document = _load(source)
+    absent = _load({key: value for key, value in source.items() if key != "state"})
+    assert lowest_ir_version(document) == document.ir_version  # "1.0", or "1.2" by the join_key
+
+    projected = down_project(document, floor)
+
+    assert projected.state == {}
+    assert canonical_bytes(projected) == canonical_bytes(document)
+    assert graph_version(projected) == graph_version(document) != graph_version(absent)
+
+
+#: Every tree that holds committed IR payloads — the vendored corpus and the IR, extraction and
+#: version-drift golden trees (the IR-D7 probe's sweep; DEC-43 §5 row 4).
+COMMITTED_TREES: Final = (
+    Path(__file__).parents[1] / "fixtures" / "properties",
+    IR_GOLDEN,
+    Path(__file__).parents[1] / "extraction" / "golden",
+    Path(__file__).parents[1] / "version_drift" / "golden",
+)
+
+#: The members that mark a mapping as an IR payload, wherever it sits in a committed file.
+PAYLOAD_MEMBERS: Final = frozenset({"ir_version", "entry", "finish", "nodes", "edges"})
+
+#: The committed payloads with no canonical form: round-trip golden 05's three surfaces, each
+#: holding the out-of-range integer PD-004 pins (a valid document ``graph_version`` refuses).
+NO_CANONICAL_FORM: Final = frozenset(
+    f"tests/ir/golden/roundtrip/05-scalars-and-foreign-content.{surface}#"
+    for surface in ("authored.yaml", "surface.json", "surface.yaml")
+)
+
+#: The committed payloads the loader refuses: none at this card. A vector committed to be refused
+#: at load — IR-10 names a containment breach and a one-member or empty ``barriers`` group — has
+#: no canonical form either, so it is outside the sweep and is named here when it lands.
+REFUSED_AT_LOAD: Final[frozenset[str]] = frozenset()
+
+
+def _payloads_in(value: Any, trail: tuple[str, ...] = ()) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every IR payload inside one parsed committed file, labelled by where it sits."""
+    if isinstance(value, dict):
+        if PAYLOAD_MEMBERS <= value.keys():
+            yield "/".join(trail), value
+            return
+        for key, member in value.items():
+            yield from _payloads_in(member, (*trail, str(key)))
+    elif isinstance(value, list):
+        for index, member in enumerate(value):
+            yield from _payloads_in(member, (*trail, str(index)))
+
+
+def _committed_payloads() -> Iterator[tuple[Path, str, dict[str, Any]]]:
+    """Every committed IR payload as written, with its tree and label.
+
+    Pure data (WA-07): YAML and JSON read off disk, never imported, executed or written.
+    """
+    root = Path(__file__).parents[2]
+    for tree in COMMITTED_TREES:
+        for path in sorted(tree.rglob("*")):
+            if not path.is_file() or path.suffix not in {".yaml", ".yml", ".json"}:
+                continue
+            if path.name == "schema.yaml":
+                continue
+            text = path.read_text(encoding="utf-8")
+            parsed = [json.loads(text)] if path.suffix == ".json" else yaml.safe_load_all(text)
+            for document in parsed:
+                for trail, block in _payloads_in(document):
+                    yield tree, f"{path.relative_to(root).as_posix()}#{trail}", block
+
+
+def test_every_committed_payload_at_or_below_the_floor_projects_to_itself() -> None:
+    """DEC-43 §3.2: a document carrying nothing above the floor is its own projection.
+
+    For every committed IR payload with a canonical form whose floor (``lowest_ir_version``) is
+    at or below ``f``, ``down_project(doc, f)`` equals ``doc`` in canonical form, for ``f`` in
+    ``"1.0"`` and ``"1.1"``. A payload with no canonical form — refused at load, or refused
+    canonical form for PD-004's reason — is named in its pin, so nothing leaves the sweep unseen.
+    """
+    swept: Counter[Path] = Counter()
+    not_loaded: set[str] = set()
+    refused: set[str] = set()
+    pairs = 0
+    misses: list[str] = []
+    for tree, label, block in _committed_payloads():
+        try:
+            ir = WorkflowIR.model_validate_json(json.dumps(block))
+        except ValidationError:
+            not_loaded.add(label)
+            continue
+        try:
+            canonical = canonical_bytes(ir)
+        except CanonicalizationError as refusal:
+            assert refusal.reason is CanonicalizationErrorReason.INTEGER_OUT_OF_RANGE, label
+            refused.add(label)
+            continue
+        swept[tree] += 1
+        for target in IR_VERSIONS[:2]:
+            if IR_VERSIONS.index(lowest_ir_version(ir)) > IR_VERSIONS.index(target):
+                continue
+            pairs += 1
+            if canonical_bytes(down_project(ir, target)) != canonical:
+                misses.append(f"{label} at {target}")
+
+    assert misses == []
+    assert not_loaded == REFUSED_AT_LOAD
+    assert refused == NO_CANONICAL_FORM
+    assert all(swept[tree] for tree in COMMITTED_TREES), swept
+    # Measured at this card: 117 payloads with a canonical form, 116 floored at "1.0" and one at
+    # "1.1" — 233 pairs. A floor: a payload committed later with a canonical form adds a pair for
+    # each target at or above its floor (a "1.2" one adds none); one with no canonical form, or
+    # refused at load, is outside the sweep and must be named in its pin above.
+    assert pairs >= 233, pairs
+
+
+def test_the_branch_counts_the_walk_and_runs_no_method_of_the_mapping() -> None:
+    """The member's removal reads nothing new: the branch counts the entries the existing unbound
+    ``dict.items`` walk yields. A ``dict`` subclass with ``str``-subclass keys planted as Σ past
+    validation runs no hook, whether every entry is managed (the result carries no ``state``) or
+    the map is empty (``state: {}`` kept as written). The recorders' red half is
+    :func:`test_the_recorders_record_when_armed`."""
+    newer = _load(_newer({"remaining_steps": REMAINING_STEPS, "is_last_step": IS_LAST_STEP}))
+    assert newer.state is not None
+    all_managed = newer.model_copy(
+        update={"state": RecDict({RecStr(key): value for key, value in newer.state.items()})}
+    )
+    empty = _load({**MANAGED_ONLY_OLDER, "state": {}}).model_copy(update={"state": RecDict()})
+
+    removed = _armed(lambda: down_project(all_managed, "1.1"))
+    assert CALLS == []
+    kept = _armed(lambda: down_project(empty, "1.1"))
+    assert CALLS == []
+
+    assert isinstance(removed, WorkflowIR) and removed.state is None
+    assert isinstance(kept, WorkflowIR) and kept.state == {} and type(kept.state) is dict

@@ -511,6 +511,7 @@ def test_the_record_builder_refuses_an_inconsistent_emitter() -> None:
 
 
 @pytest.mark.parametrize("name", sorted(ss.PARENTS))
+@pytest.mark.drawing_gate_tripwire
 def test_the_document_is_untouched_and_carries_no_warning_for_the_unexpansion(name: str) -> None:
     """DEC-19 Ruling 1's first half stands: the parent node only — no child id, no ``/`` — and
     DEC-36 §3.8: the disclosure is not a warning, so the only warning the parents carry is the
@@ -778,14 +779,51 @@ def _trip_invoke(self, *a, **k):
 _invoke_owner.invoke = _guarded_invoke
 Runnable.invoke = _trip_invoke
 
+# DEC-47 §4 item (k): count, for each builder-primary extraction, the gate entries made for
+# its cross-check's drawing. Both wrappers call the library's own function with the same
+# arguments; they record and change nothing.
+import gebra.extraction.compiled as _compiled
+
+_entered = [0, 0]                 # builder-primary extractions made; how many are running
+_gate_inside = []
+_real_builder_primary = _compiled._extract_builder_primary
+_real_gate = _compiled._drawing_hazard
+
+
+def _counted_builder_primary(*a, **k):
+    _entered[0] += 1
+    _entered[1] += 1
+    try:
+        return _real_builder_primary(*a, **k)
+    finally:
+        _entered[1] -= 1
+
+
+def _counted_gate(*a, **k):
+    if _entered[1]:
+        _gate_inside.append(1)
+    return _real_gate(*a, **k)
+
+
+_compiled._extract_builder_primary = _counted_builder_primary
+_compiled._drawing_hazard = _counted_gate
+
 disclosed = 0
+gate_per_extraction = []
 for workflow in (*builders.values(), *compiled.values(), *pregels.values(), *builder_only.values()):
+    before = (_entered[0], len(_gate_inside))
     envelope = gebra.extract(workflow)
     assert envelope.ir.nodes
     envelope.graph_version()          # canonicalize and digest, still under the guard
     disclosed += len(envelope.disclosures)
+    if _entered[0] > before[0]:
+        gate_per_extraction.append(len(_gate_inside) - before[1])
 
 assert disclosed == %d, disclosed
+# Item (k)'s asked arm (DEC-47 §4), which today's default extraction is: every builder-primary
+# extraction entered the gate for its cross-check's drawing exactly once. A default that stops
+# entering the gate fails here.
+assert gate_per_extraction and set(gate_per_extraction) == {1}, gate_per_extraction
 
 
 def _claims():
@@ -834,7 +872,10 @@ def test_every_subgraph_shape_extracts_without_invoking_anything() -> None:
     ``Pregel.stream`` all raising. The child asserts the number of records it saw, so a run that
     stopped disclosing would fail rather than pass with nothing to prove; that no sentinel body
     fired, the armed ones recording before they raise; that the armed mount's interior was never
-    read; and that ``langgraph.pregel.remote`` was never imported.
+    read; and that ``langgraph.pregel.remote`` was never imported. Item (k) of DEC-47 §4 adds
+    that every builder-primary extraction entered the gate for its drawing exactly once —
+    today's default takes that drawing; once it stops, this child fails until it asks for
+    the cross-check.
     """
     result = _run_guarded()
 

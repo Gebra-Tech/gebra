@@ -34,6 +34,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entry; any other `state` stays, less its managed entries, and an authored `state: {}` is kept
   as written. The stamp is left as it is. A 1.2 document whose every node lies beneath such a
   frame has no projection — a document needs a node — and is refused with `ValueError`.
+- **The suite's gate and drawing tripwires fail when no gate for a drawing was entered** (card
+  EX-42; DEC-47 §4 item (k)). A test that pins the drawing gate or LangGraph's drawing on the
+  builder-primary path and extracts in its own process carries the `drawing_gate_tripwire` marker,
+  registered in `tests/conftest.py`, and the check in `tests/drawing_gate.py` fails such a test,
+  after its body has passed, when it made a builder-primary extraction and none of them entered
+  the gate for a drawing — or, having made none, when it entered no gate at all — so the test
+  fails, rather than passes, when neither the gate nor the drawing ran during it. For the marked
+  test's duration the check wraps the builder-primary extraction and the gate; each wrapper counts,
+  then calls the library's own function with the same arguments. Item (k)'s census lists every
+  test in which a default extraction enters the builder-primary cross-check and assigns each a
+  kind; in the five test modules that hold its first-kind tests, the marker is on 32 test
+  functions and one parameter, which between them hold every test it assigns the first kind alone,
+  and four of the check's armed controls, in `tests/extraction/test_drawing_gate.py`, carry it
+  too. The compiled path's, the runtime's and the disclosures' guarded children, which the census
+  assigns the first two kinds at once, extract in a child process, which the marker cannot count,
+  so they count the same two functions in the child and assert that each builder-primary
+  extraction entered the gate exactly once; the compiled path's child also pins which of its
+  fixtures take that path, the seven whose drawing the gate declines, and a non-zero `ChannelWrite`
+  count over those extractions. No existing test changes what it extracts, no golden or fixture
+  moved, and nothing in the installed package changed.
 
 ### Changed
 

@@ -142,7 +142,10 @@ def test_the_import_time_decoration_is_the_only_side_effect() -> None:
     assert FIRED == list(DECORATION_AT_IMPORT)
 
 
-@pytest.mark.parametrize("family", ["builder", "compiled"])
+@pytest.mark.parametrize(
+    "family",
+    ["builder", pytest.param("compiled", marks=pytest.mark.drawing_gate_tripwire)],
+)
 def test_the_named_four_hazards_never_fire_end_to_end(family: str) -> None:
     """Extracting the hostile workflow fires none of §1 rule 4's four hazards.
 

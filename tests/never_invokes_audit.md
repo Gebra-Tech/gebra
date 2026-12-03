@@ -1773,6 +1773,47 @@ own `isinstance` on a node's bound object (read from CPython's and `abc`'s sourc
 `tests/docs/test_cli_reference.py` pins the new sentences and the old ones' absence. Nothing in
 §1–§3, §5 or the entries above changed.
 
+### EX-42 — a gate or drawing tripwire fails when no gate for a drawing was entered
+
+No extraction path is added and nothing under `src/` changes. DEC-47 §4 item (k) asks that no
+test that is a tripwire for the drawing gate or for a drawing on the builder-primary path pass
+with neither run; its census — every test in which a default extraction enters the
+builder-primary cross-check, each assigned one of three kinds — is archived with the ruling's
+landing card. Every test it assigns the first kind alone (99 tests) now carries the
+`drawing_gate_tripwire` marker, and the three guarded children, which it assigns the first two
+kinds at once, count in the child (below). The marker is on 32 test functions and one parameter
+of `tests/extraction/` (in `test_builder.py`, `test_compiled.py`, `test_disclosures.py`,
+`test_never_invokes_adversarial.py` and `test_runtime.py`), so it is also on those functions'
+parameters that extract a builderless object, which enter the gate on the compiled-only path and
+are in no census; four of the check's own controls (below) carry it too. For a marked test, an
+autouse fixture in `tests/conftest.py` wraps two functions of `gebra.extraction.compiled` for the
+test's duration — `_extract_builder_primary` and the gate, `_drawing_hazard` — and each wrapper
+counts, then calls the library's own function with the same arguments and returns what it
+returns, reading none of its arguments (`tests/drawing_gate.py`); a test without the marker is not
+wrapped. After the body has passed, a `pytest_runtest_call` wrapper fails the test when it made a
+builder-primary extraction and no gate was entered inside one, when it made none and entered no
+gate at all, or when its ledger was never armed. A test process cannot count a child, so the three
+guarded children — `test_compiled.py`'s, `test_runtime.py`'s and `test_disclosures.py`'s
+`_TRIPWIRE` — wrap the same two functions inside the child, each wrapper again counting and then
+calling the library's own function, and assert that each builder-primary extraction entered the
+gate exactly once; the compiled path's child also asserts
+which fixtures took that path (every fixture of its table but the builderless `gated-pregel`),
+that the `ChannelWrite` invokes counted over those extractions alone number more than zero, and
+which seven fixtures the gate declines, by name and the opening words of each reason
+(`DECLINED_BY_THE_GATE`). `tests/extraction/test_drawing_gate.py` holds the check's armed
+controls: a marked test whose builder-primary extraction has the cross-check replaced by a record
+not performed — no gate, no drawing — expected to fail strictly with the check's own failure; its
+twin, which enters the gate and passes; two more marked tests expected to fail strictly, each
+making a builder-primary extraction that enters no gate — that replaced one, or one the builder
+reading refuses (`LABEL_COLLISION`) — and then extracting `sentinel_compiled.build_gated_pregel()`,
+a hand-built `Pregel` with no builder, on the compiled-only path, where LangGraph's drawing is
+taken behind the gate, so that the gate's entry there must not count for the extraction made
+before it; the ledger's verdicts; and the hook's never-armed branch. Every node and router body
+these tests build — the sentinel graph's, the refused builder's and the builderless object's one
+node — raises `SentinelExecutedError`, which records into `sentinel_graph.TRIPPED` as it is
+constructed, and the module asserts that ledger empty after each test. Nothing in §1–§3, §5 or
+the entries above changed.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 The `get_graph()` gate admits an object as stock-substrate by its `__module__` top-level package

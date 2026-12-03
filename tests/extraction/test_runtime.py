@@ -696,6 +696,7 @@ def test_an_armed_runtime_property_is_never_run_and_the_planted_declaration_is_r
     [(sr.build_armed_config_compiled, "compiled"), (sr.build_armed_config_pregel, "pregel")],
     ids=["compiled", "compiled-only"],
 )
+@pytest.mark.drawing_gate_tripwire
 def test_an_armed_config_property_is_never_read_by_gebra(
     factory: Callable[[], Any], recorder: str
 ) -> None:
@@ -1258,15 +1259,52 @@ def _trip_invoke(self, *a, **k):
 _invoke_owner.invoke = _guarded_invoke
 Runnable.invoke = _trip_invoke
 
+# DEC-47 §4 item (k): count, for each builder-primary extraction, the gate entries made for
+# its cross-check's drawing. Both wrappers call the library's own function with the same
+# arguments; they record and change nothing.
+import gebra.extraction.compiled as _compiled
+
+_entered = [0, 0]                 # builder-primary extractions made; how many are running
+_gate_inside = []
+_real_builder_primary = _compiled._extract_builder_primary
+_real_gate = _compiled._drawing_hazard
+
+
+def _counted_builder_primary(*a, **k):
+    _entered[0] += 1
+    _entered[1] += 1
+    try:
+        return _real_builder_primary(*a, **k)
+    finally:
+        _entered[1] -= 1
+
+
+def _counted_gate(*a, **k):
+    if _entered[1]:
+        _gate_inside.append(1)
+    return _real_gate(*a, **k)
+
+
+_compiled._extract_builder_primary = _counted_builder_primary
+_compiled._drawing_hazard = _counted_gate
+
 declared = 0
+gate_per_extraction = []
 for workflow in workflows:
     for path in (home / "absent.toml", sidecar):
+        before = (_entered[0], len(_gate_inside))
         envelope = gebra.extract(workflow, sidecar=path)
         envelope.graph_version()          # canonicalize and digest, still under the guard
         runtime = envelope.ir.runtime
         declared += runtime is not None and runtime.recursion_limit is not None
+        if _entered[0] > before[0]:
+            gate_per_extraction.append(len(_gate_inside) - before[1])
 
 assert declared == %d, declared
+# Item (k)'s asked arm (DEC-47 §4), which today's default extraction is: every builder-primary
+# extraction entered the gate for its cross-check's drawing exactly once. A default that stops
+# entering the gate fails here.
+assert gate_per_extraction and set(gate_per_extraction) == {1}, gate_per_extraction
 
 
 def _claims():
@@ -1318,7 +1356,10 @@ def test_every_runtime_shape_extracts_without_invoking_anything() -> None:
     number of extractions that carried a declaration, so a run that stopped reaching the shapes
     fails; that no sentinel fired; that every recording hook and every watched read came from a
     ``langgraph`` module — the substrate's own drawing, never gebra's code nor a standard-library
-    frame it called through; and that ``langgraph.pregel.remote`` was never imported.
+    frame it called through; and that ``langgraph.pregel.remote`` was never imported. Item (k)
+    of DEC-47 §4 adds that every builder-primary extraction entered the gate for its drawing
+    exactly once — today's default takes that drawing; once it stops, this child fails until
+    it asks for the cross-check.
     """
     result = _run_guarded()
 

@@ -1115,6 +1115,7 @@ def test_two_destinations_under_one_label_are_a_collision_never_a_merge() -> Non
     assert "'next'" in str(caught.value)
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_compiled_twin_of_a_destinations_dict_now_agrees_with_its_drawing() -> None:
     """The inverted reading surfaced as a ``builder-compiled-divergence`` on a well-formed graph.
 

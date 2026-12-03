@@ -275,6 +275,7 @@ def test_a_discovered_subgraph_is_its_parent_node_and_the_document_is_complete()
     ]
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_subgraph_bearing_workflow_reaches_the_strict_mode_bar() -> None:
     """The consequence DEC-19 rules on and DEC-36 §3.8 keeps, as the property §8 defines it by.
 
@@ -376,6 +377,7 @@ def test_the_provenance_names_the_compiled_object_not_its_builder() -> None:
 
 
 @pytest.mark.parametrize("name", _every_fixture())
+@pytest.mark.drawing_gate_tripwire
 def test_every_compiled_fixture_extracts_to_a_digestible_ir(name: str) -> None:
     """Extraction is total over these shapes, and every result has a ``graph_version``.
 
@@ -452,6 +454,7 @@ def test_a_direct_call_without_a_sidecar_reading_still_extracts() -> None:
 # ── §4.2 / §4.3 rules 2–3 — the cross-check and the disagreement rule ────────────────────
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_two_readings_that_agree_record_a_cross_check_and_warn_about_nothing() -> None:
     """The mainstream case: a declared ``path_map`` router draws exactly as it was declared.
 
@@ -468,6 +471,7 @@ def test_two_readings_that_agree_record_a_cross_check_and_warn_about_nothing() -
     assert _warnings_of(envelope, ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_seeded_divergence_is_warned_and_the_builder_ir_is_unchanged() -> None:
     """§4.3 rule 3, both halves, on a graph whose two levels genuinely disagree.
 
@@ -495,6 +499,7 @@ def test_a_seeded_divergence_is_warned_and_the_builder_ir_is_unchanged() -> None
     )
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_divergence_warning_never_moves_the_digest() -> None:
     """Warnings ride the envelope, outside hash scope (§8; IR-SPEC §6.4) — checked, not assumed.
 
@@ -510,6 +515,7 @@ def test_the_divergence_warning_never_moves_the_digest() -> None:
     assert graph_version(warned.ir.model_copy(update={"runtime": None})) == quiet.graph_version()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_implicit_edge_a_drawing_invents_is_reported_as_the_compiled_side_s() -> None:
     """§4.2's own warning made observable: the drawing terminates where nothing declared it.
 
@@ -525,6 +531,7 @@ def test_the_implicit_edge_a_drawing_invents_is_reported_as_the_compiled_side_s(
     assert envelope.ir.finish == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_an_xray_expanded_subgraph_is_not_reported_as_a_divergence() -> None:
     """§4.3 rule 2's "modulo … implicit-edge heuristics", applied to the one xray performs.
 
@@ -539,6 +546,7 @@ def test_an_xray_expanded_subgraph_is_not_reported_as_a_divergence() -> None:
     assert _warnings_of(envelope, ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_top_level_self_loop_still_diverges_when_the_drawing_lacks_it() -> None:
     """The folding rule excludes expansion artifacts, not genuine self-loops.
 
@@ -563,6 +571,7 @@ def test_a_top_level_self_loop_still_diverges_when_the_drawing_lacks_it() -> Non
     ],
     ids=["root", "subgraph"],
 )
+@pytest.mark.drawing_gate_tripwire
 def test_the_cross_check_declines_where_running_it_would_execute_user_code(
     factory: Any, level: str
 ) -> None:
@@ -589,6 +598,7 @@ def test_the_cross_check_declines_where_running_it_would_execute_user_code(
     assert _warnings_of(envelope, ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_decline_is_about_the_channel_class_not_about_what_its_body_does() -> None:
     """The precondition cannot be "decline only the dangerous ones" — that needs running them.
 
@@ -606,6 +616,7 @@ def test_the_decline_is_about_the_channel_class_not_about_what_its_body_does() -
     assert sc.TRIPPED == ["ValueType"] * len(sc.TRIPPED)
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_declined_cross_check_costs_the_diagnostic_and_nothing_else() -> None:
     """A declined cross-check still yields the whole IR, the runtime block and the digest."""
     envelope = extract(sc.build_armed_channel_graph())
@@ -615,6 +626,7 @@ def test_the_declined_cross_check_costs_the_diagnostic_and_nothing_else() -> Non
     assert envelope.graph_version().startswith("sha256:")
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_cross_check_declines_on_a_document_with_a_dynamic_router() -> None:
     """§4.3 rule 2 is a SHOULD, and on this document the drawn reading is a different graph.
 
@@ -644,6 +656,7 @@ def test_the_cross_check_declines_on_a_document_with_a_dynamic_router() -> None:
     assert envelope.graph_version().startswith("sha256:")
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_cross_check_still_runs_where_no_router_is_dynamic() -> None:
     """The decline is a test on the builder reading's own dynamic sources and nothing else."""
     envelope = extract(sr.build_send_forms_graph().compile())
@@ -651,6 +664,7 @@ def test_the_cross_check_still_runs_where_no_router_is_dynamic() -> None:
     assert _cross_check(envelope).performed is True
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_get_graph_that_raises_declines_rather_than_failing_the_extraction() -> None:
     """The drawing is a foreign 250-step symbolic execution; it may cost a diagnostic only."""
     compiled = sc.build_ungated_graph()
@@ -963,6 +977,7 @@ def test_the_error_handler_map_is_read_defensively(handlers: Any, recorded: Any)
     assert _surfaces(extract(workflow)).error_handlers == recorded
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_compiled_object_with_no_readable_channels_declines_the_cross_check() -> None:
     """The never-invokes precondition is conservative in the safe direction.
 
@@ -980,6 +995,7 @@ def test_a_compiled_object_with_no_readable_channels_declines_the_cross_check() 
     assert "no readable channel mapping" in check.declined
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_subgraph_entry_of_the_wrong_shape_is_skipped_by_the_precondition_scan() -> None:
     """The scan reads ``(name, graph)`` pairs; anything else contributes no level to check."""
     compiled = _paired(*_AGREEING_DRAWING)
@@ -988,6 +1004,7 @@ def test_a_subgraph_entry_of_the_wrong_shape_is_skipped_by_the_precondition_scan
     assert _cross_check(extract(compiled)).performed is True
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_subgraph_getter_that_raises_declines_the_cross_check() -> None:
     """The scan cannot see below, so it must not assume there is nothing there."""
     compiled = sc.build_subgraph_parent()
@@ -1049,6 +1066,7 @@ def _paired(nodes: Any, edges: Any) -> Any:
     return sc.drawn_compiled(sc.Drawing(nodes, edges))
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_compiled_object_with_no_subgraph_getter_still_cross_checks() -> None:
     """The scan covers what it can reach; an object with no getter has nothing below it."""
     compiled = _paired(*_AGREEING_DRAWING)
@@ -1061,6 +1079,7 @@ def test_a_compiled_object_with_no_subgraph_getter_still_cross_checks() -> None:
     assert _warnings_of(envelope, ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_compiled_object_with_no_callable_drawing_declines() -> None:
     """``get_graph`` is the cross-check's only surface; without one there is nothing to derive."""
     compiled = sc.build_ungated_graph()
@@ -1072,6 +1091,7 @@ def test_a_compiled_object_with_no_callable_drawing_declines() -> None:
     assert check.declined is not None
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_start_to_end_incidence_is_dropped_from_both_readings() -> None:
     """A sentinel-to-sentinel edge has no ir 1.0 carrier, so neither reading may carry one.
 
@@ -1090,6 +1110,7 @@ def test_a_start_to_end_incidence_is_dropped_from_both_readings() -> None:
     assert _warnings_of(envelope, ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_drawn_sentinel_incidence_on_an_unnameable_node_is_not_a_reading() -> None:
     """A drawn id with no §5 form contributes to neither reading, on either side.
 
@@ -1121,6 +1142,7 @@ def test_a_drawn_sentinel_incidence_on_an_unnameable_node_is_not_a_reading() -> 
     ],
     ids=["nodes-not-a-mapping", "edges-not-iterable", "edge-of-the-wrong-shape"],
 )
+@pytest.mark.drawing_gate_tripwire
 def test_a_cross_check_drawing_of_the_wrong_shape_diverges_rather_than_crashing(
     nodes: Any, edges: Any
 ) -> None:
@@ -1229,6 +1251,7 @@ def test_the_compiled_only_path_refuses_rather_than_drawing_a_foreign_object() -
         ("third-party-protocol-pregel", "protocol implementation"),
     ],
 )
+@pytest.mark.drawing_gate_tripwire
 def test_every_route_a_drawing_could_reach_user_code_by_is_gated(name: str, route: str) -> None:
     """One armed fixture per route, so the gate is a checked claim rather than a described one.
 
@@ -1267,6 +1290,7 @@ def test_every_route_a_drawing_could_reach_user_code_by_is_gated(name: str, rout
     ],
     ids=["unreadable-channels", "root-channel", "unreadable-nodes"],
 )
+@pytest.mark.drawing_gate_tripwire
 def test_every_unreadable_or_hazardous_surface_declines_the_cross_check(
     attribute: str, value: Any, fragment: str
 ) -> None:
@@ -1287,6 +1311,7 @@ def test_every_unreadable_or_hazardous_surface_declines_the_cross_check(
     assert fragment in check.declined
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_an_armed_root_value_type_is_never_constructed_builder_primary() -> None:
     """Route 5, genuinely armed on the cross-check side: the constructor must never run.
 
@@ -1452,6 +1477,7 @@ def _moduleless_instance() -> object:
     return instance
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_a_drawing_whose_routing_labels_are_not_strings_is_declined() -> None:
     """The cross-check stands down before the drawing that would hash the author's labels.
 
@@ -1566,6 +1592,7 @@ def test_a_builderless_object_whose_drawing_carries_an_enum_label_is_refused() -
     assert sg.LABEL_READS == []
 
 
+@pytest.mark.drawing_gate_tripwire
 def test_the_label_check_reaches_every_level_xray_would_draw() -> None:
     """A stock parent mounting the compiled twin: the drawing would draw the child too."""
     compiled = sc.build_drawn_enum_label_subgraph_parent()
@@ -1887,6 +1914,7 @@ def test_drawn_names_and_labels_are_read_as_built_in_strings() -> None:
 
 
 @pytest.mark.parametrize("name", _every_fixture())
+@pytest.mark.drawing_gate_tripwire
 def test_every_warning_this_path_emits_is_in_the_closed_vocabulary(name: str) -> None:
     """§8's vocabulary is closed: a construct is reported with one of the codes or not at all."""
     envelope = extract(sc.EXTRACTABLE_COMPILED[name]())
@@ -1897,6 +1925,7 @@ def test_every_warning_this_path_emits_is_in_the_closed_vocabulary(name: str) ->
 
 
 @pytest.mark.parametrize("name", _every_fixture())
+@pytest.mark.drawing_gate_tripwire
 def test_every_envelope_this_path_produces_round_trips(name: str) -> None:
     """An envelope that could not be serialized could not be reported (§8)."""
     data = to_data(extract(sc.EXTRACTABLE_COMPILED[name]()))
@@ -2039,12 +2068,51 @@ def _trip_invoke(self, *a, **k):
 _invoke_owner.invoke = _guarded_invoke
 Runnable.invoke = _trip_invoke
 
+# DEC-47 §4 item (k): count, for each builder-primary extraction, the gate entries made for
+# its cross-check's drawing and the ChannelWrite invokes it made. Both wrappers call the
+# library's own function with the same arguments; they record and change nothing.
+import gebra.extraction.compiled as _compiled
+
+_entered = [0, 0]                 # builder-primary extractions made; how many are running
+_gate_inside = []
+_real_builder_primary = _compiled._extract_builder_primary
+_real_gate = _compiled._drawing_hazard
+
+
+def _counted_builder_primary(*a, **k):
+    _entered[0] += 1
+    _entered[1] += 1
+    try:
+        return _real_builder_primary(*a, **k)
+    finally:
+        _entered[1] -= 1
+
+
+def _counted_gate(*a, **k):
+    if _entered[1]:
+        _gate_inside.append(1)
+    return _real_gate(*a, **k)
+
+
+_compiled._extract_builder_primary = _counted_builder_primary
+_compiled._drawing_hazard = _counted_gate
+
 extracted = 0
+builder_primary = {}
 for name, workflow in extractable.items():
+    before = (_entered[0], len(_gate_inside), len(channelwrite_invokes))
     envelope = gebra.extract(workflow)
     assert envelope.ir.nodes, name
     envelope.graph_version()          # canonicalize and digest, still under the guard
     extracted += 1
+    if _entered[0] > before[0]:
+        check = envelope.extracted_from.compiled.cross_check
+        builder_primary[name] = (
+            len(_gate_inside) - before[1],
+            len(channelwrite_invokes) - before[2],
+            check.performed,
+            " ".join((check.declined or "").split()[:7]),
+        )
 
 boundary = 0
 for name, workflow in refused.items():
@@ -2054,6 +2122,16 @@ for name, workflow in refused.items():
         boundary += 1
 
 assert (extracted, boundary) == (%d, %d), (extracted, boundary)
+# Item (k)'s asked arm (DEC-47 §4), which today's default extraction is: every fixture of the
+# table but the builderless gated-pregel took the builder-primary path, each such extraction
+# entered the gate for its drawing exactly once, the ChannelWrite count over those extractions
+# alone is non-empty, and the gate declined exactly the pinned fixtures, each with its own
+# reason. A default that stops entering the gate fails here.
+assert set(builder_primary) == set(extractable) - {"gated-pregel"}, sorted(builder_primary)
+assert all(entries == 1 for entries, _, _, _ in builder_primary.values()), builder_primary
+assert sum(writes for _, writes, _, _ in builder_primary.values()) > 0, builder_primary
+declined = {name: why for name, (_, _, done, why) in builder_primary.items() if not done}
+assert declined == %r, declined
 # The drawing of a stock Pregel runs LangGraph's own ChannelWrite.invoke — the one invoke this
 # path licenses. A non-empty count is the proof the allow-list was exercised (else the guard
 # above would have proven nothing); every other invoke would have tripped `attempts`.
@@ -2072,9 +2150,28 @@ assert sg.LABEL_READS == [], sg.LABEL_READS
 
 _REPORT = "print(attempts)\n"
 
+#: The builder-primary fixtures whose drawing the gate declines today, with the first seven
+#: words of the gate's own reason — measured the same on the three pinned langgraph lines
+#: (1.0.10, 1.1.10, 1.2.22) when DEC-47 §4 item (k)'s checks were written; the guarded child
+#: asserts them. A gate card that turns a decline into an admission, or the reverse, changes
+#: this pin with it.
+DECLINED_BY_THE_GATE = {
+    "armed-cache-policy": "the compiled graph binds the user-defined cache",
+    "armed-channel": "the compiled graph binds the user-defined channel",
+    "armed-channel-subgraph": "the subgraph at 'legs' binds the user-defined",
+    "armed-checkpointer": "the compiled graph binds the user-defined checkpointer",
+    "drawn-enum-label": "the compiled graph declares the routing label",
+    "drawn-enum-label-subgraph": "the subgraph at 'route' declares the routing",
+    "recording-channel": "the compiled graph binds the user-defined channel",
+}
+
 
 def _run_guarded(probe: str = "") -> subprocess.CompletedProcess[str]:
-    body = _TRIPWIRE % (len(sc.EXTRACTABLE_COMPILED), len(sc.REFUSED_COMPILED))
+    body = _TRIPWIRE % (
+        len(sc.EXTRACTABLE_COMPILED),
+        len(sc.REFUSED_COMPILED),
+        DECLINED_BY_THE_GATE,
+    )
     return subprocess.run(
         [sys.executable, "-c", body + probe + _REPORT],
         cwd=REPO_ROOT,
@@ -2107,6 +2204,13 @@ def test_compiled_extraction_invokes_nothing_and_compiles_nothing() -> None:
     each such drawing before it ran.
 
     The counts come from the fixture tables, so a shape added there joins this claim with it.
+
+    Item (k) of DEC-47 §4 adds the gate's own ledger: every fixture of the table but the
+    builderless ``gated-pregel`` took the builder-primary path, each such extraction entered
+    the gate for its drawing exactly once, the ``ChannelWrite`` count over those extractions
+    alone is non-empty, and the fixtures the gate declines are
+    :data:`DECLINED_BY_THE_GATE`. Today's default extraction enters that gate; once it stops,
+    this child fails until it asks for the cross-check.
     """
     result = _run_guarded()
 

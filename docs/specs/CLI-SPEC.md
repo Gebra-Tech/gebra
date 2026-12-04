@@ -146,11 +146,13 @@ consequences are worth stating explicitly, because the CLI is the one place a us
    exists precisely so that executing user code is something a user asked for by name.
 2. **What happens after that is `extract()`'s, and this document does not restate it.**
    INTROSPECTION-SPEC §1 is the never-invokes authority for extraction, including the one
-   substrate call its §4.2/§4.3 cross-check licenses — `get_graph()`, which the shipped
-   extractor makes behind the hazard gate `gebra.extraction.compiled` documents, on stock
-   substrate objects only. The CLI adds no call of its own to that surface and relaxes no gate;
-   claiming here that extraction makes *no* substrate call would misstate the frozen rules it
-   defers to.
+   substrate call it licenses — `get_graph()`, which the shipped extractor makes behind the
+   hazard gate `gebra.extraction.compiled` documents: on a compiled graph with no builder, where
+   the drawing is the only surface, and on one with a builder only for the §4.3 rule-2
+   cross-check the caller asks for (DEC-47). The CLI hands `extract()` no such request — it takes
+   the library's default — so on a compiled graph with a builder no drawing is taken. The CLI
+   adds no call of its own to that surface and relaxes no gate; claiming here that extraction
+   makes *no* substrate call would misstate the frozen rules it defers to.
 3. **The tripwire lands with the path, per card.** WA-07 requires never-invokes coverage in the
    same change as each new extraction path, and three verbs can reach one:
 

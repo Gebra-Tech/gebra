@@ -46,7 +46,7 @@ rationale, including the one thing that *does* run at that module's own import a
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Protocol
 
 from langchain_core.runnables import Runnable
@@ -92,12 +92,19 @@ class Dispatch:
             builder, "with every §3-derived field downgraded one knowability class". The
             handler that takes this path owes one ``compiled-only-extraction`` warning per
             extraction (§8).
+        cross_check: Whether the caller asked for the §4.3 rule-2 cross-check (DEC-47 §3.2),
+            which :func:`extract` sets from its keyword of the same name. Only the
+            builder-primary path reads it: unset, that path takes no ``get_graph()`` drawing
+            and records the cross-check as not requested. The builder and LCEL paths have no
+            cross-check to take, and the compiled-only path takes its drawing behind the gate,
+            or refuses at the boundary, either way.
     """
 
     family: ObjectFamily
     workflow: object
     builder: StateGraph[Any] | None = None
     compiled_only: bool = False
+    cross_check: bool = False
 
 
 class Extractor(Protocol):
@@ -200,6 +207,7 @@ def extract(
     workflow: object,
     *,
     sidecar: str | os.PathLike[str] | None = None,
+    cross_check: bool = False,
 ) -> ExtractionEnvelope:
     """Extract ``workflow`` into the Gebra IR 1.0 and its provenance envelope.
 
@@ -210,14 +218,21 @@ def extract(
     ``compile()`` is never called on a builder handed in.
 
     **One scoped exception, stated rather than implied.** §1 rule 3 licenses ``get_graph()``,
-    and the §4 compiled path calls it. On langgraph 1.2.10 that call runs the Pregel loop
-    symbolically, which performs LangGraph's own ``ChannelWrite.invoke`` and asks LangGraph's
-    own channels for their values — library code, not the workflow's. Every surface through
-    which a *user-authored* body could be reached that way is gated by
-    :func:`gebra.extraction.compiled._drawing_hazard`, which names the six routes and either
-    declines the call (where it is the SHOULD-grade cross-check) or refuses at the boundary
-    (where it is the only extraction surface, including the ``RemoteGraph`` shape whose getter
-    would open a connection).
+    and the §4 compiled path calls it — on an object with no ``.builder``, where the drawing is
+    the only surface, and on a compiled graph with a builder **only when you pass**
+    ``cross_check=True`` (DEC-47). By default a compiled graph with a builder is read from its
+    builder and §4.1's compiled-level reads alone: no ``get_graph()`` is called on it or on any
+    level a drawing of it would recurse into, no hazard gate runs for a drawing, and the
+    envelope's cross-check record says the cross-check was not requested. Where the drawing is
+    taken, it runs the Pregel loop symbolically, which performs LangGraph's own
+    ``ChannelWrite.invoke`` and asks LangGraph's own channels for their values, and it can reach
+    code of yours at positions ``tests/never_invokes_audit.md`` lists. Each drawing is fronted
+    by :func:`gebra.extraction.compiled._drawing_hazard`, which names the routes it tests and
+    either declines the call (where it is the SHOULD-grade cross-check) or refuses at the
+    boundary (where it is the only extraction surface, including the ``RemoteGraph`` shape whose
+    getter would open a connection). A default extraction takes no drawing, and some reads of
+    gebra's own still run code of yours that the audit lists — a ``str``-subclass key's hash,
+    for one.
 
     **The §5 path has one surface of the same kind, gated the same way.** Finding the runnables
     a ``RunnableLambda`` captured means resolving the dotted names its body loads, and resolving
@@ -237,6 +252,15 @@ def extract(
             directories" true of every family at once. A sidecar that cannot be read or does
             not validate never raises: §2 puts the whole surface at warning grade, so the
             findings ride the returned envelope and extraction stays total.
+        cross_check: ``True`` asks for the §4.3 rule-2 cross-check of a compiled graph with a
+            builder: LangGraph's ``get_graph(xray=True)`` drawing, taken behind the hazard gate,
+            which may decline it, and compared with the builder reading — or, where it cannot
+            be compared, declined, the record saying which; a divergence is warned
+            ``builder-compiled-divergence`` and the document is unchanged (DEC-47).
+            ``False``, the default, takes no drawing on that path and records the cross-check
+            as not requested. It has no effect on a builder, an LCEL fragment or a compiled
+            object with no builder. Carried to the compiled path as
+            :attr:`Dispatch.cross_check`.
 
     Returns:
         The :class:`~gebra.extraction.envelope.ExtractionEnvelope`: the core IR, its
@@ -258,6 +282,8 @@ def extract(
     """
     version_check = check_version_once()
     dispatch = classify(workflow)
+    if cross_check:
+        dispatch = replace(dispatch, cross_check=True)
     _refuse_empty_node_set(dispatch)
     extractor = extractor_for(dispatch.family)
     if extractor is None:

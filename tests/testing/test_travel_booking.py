@@ -550,18 +550,56 @@ wedge = (
     "effect-safety",
     "determinism-replay",
 )
+# DEC-47 §4 item (k), a default-path tripwire: count the gate entries made inside a
+# builder-primary extraction. Both wrappers call the library's own function with the same
+# arguments; they record and change nothing.
+import gebra.extraction.compiled as _compiled
+
+_running, _gate_inside = [0], []
+_real_builder_primary = _compiled._extract_builder_primary
+_real_gate = _compiled._drawing_hazard
+
+
+def _counted_builder_primary(*a, **k):
+    _running[0] += 1
+    try:
+        return _real_builder_primary(*a, **k)
+    finally:
+        _running[0] -= 1
+
+
+def _counted_gate(*a, **k):
+    if _running[0]:
+        _gate_inside.append(1)
+    return _real_gate(*a, **k)
+
+
+_compiled._extract_builder_primary = _counted_builder_primary
+_compiled._drawing_hazard = _counted_gate
+
 verdicts = []
+records = []
 for workflow in (tb.build_travel_booking_agent(), compiled):
-    ir = gebra.extract(workflow).ir
+    envelope = gebra.extract(workflow)
+    ir = envelope.ir
     # Identity, not only health: a wedge-five pass over some *other* well-formed document
     # would satisfy the verdict check below, so the document is pinned to this agent first.
     assert tuple(node.id for node in ir.nodes) == tuple(sorted(tb.NODE_IDS)), ir.nodes
+    if envelope.extracted_from.compiled is not None:
+        records.append(envelope.extracted_from.compiled.cross_check)
     report = verify(ir)
     outcomes = {p.property: getattr(p, "result", None) for p in report.properties}
     verdicts.append([outcomes[slug] for slug in wedge])
     assert report.gate.exit_code == 0, outcomes
 
 assert verdicts == [["pass"] * 5] * 2, verdicts
+# The default call took no drawing on the compiled agent, and its record says the cross-check
+# was not requested; the count's control is the same extraction asked for.
+(check,) = records
+assert (check.requested, check.performed, check.declined) == (False, False, None), check
+assert _gate_inside == [], _gate_inside
+asked = gebra.extract(compiled, cross_check=True).extracted_from.compiled.cross_check
+assert (asked.requested, _gate_inside) == (True, [1]), (asked, _gate_inside)
 """
 
 #: Printed last, after any probe. Two things ride here rather than in the body.

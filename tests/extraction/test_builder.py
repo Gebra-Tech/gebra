@@ -1131,8 +1131,13 @@ def test_the_compiled_twin_of_a_destinations_dict_now_agrees_with_its_drawing() 
     builder.add_edge(START, "plan_step")
     builder.add_edge("review_step", END)
 
-    envelope = extract(builder.compile())
+    envelope = extract(builder.compile(), cross_check=True)
 
+    surfaces = envelope.extracted_from.compiled
+    assert surfaces is not None and surfaces.cross_check is not None
+    # DEC-47 §4 item (k): asked for, compared — and nothing diverged.
+    assert surfaces.cross_check.requested is True
+    assert surfaces.cross_check.performed is True
     assert not envelope.warnings_of(ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE)
     assert _routers(envelope) == {"plan_step": {"go review": "review_step"}}
 

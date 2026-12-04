@@ -183,23 +183,38 @@ class RecursionLimitBinding(ExtractionModel):
 
 
 class CrossCheck(ExtractionModel):
-    """Whether the §4.2 compiled-level cross-check ran, and at what level.
+    """Whether the §4.2 compiled-level cross-check was asked for, whether it ran, and at what level.
 
     §4.3 rule 2 grades the cross-check **SHOULD**, so "it did not run" is a conforming outcome
     and has to be legible: an extraction with no ``builder-compiled-divergence`` warning means
-    "no divergence found" only when this record says the comparison happened.
+    "no divergence found" only when this record says the comparison happened. Since DEC-47 the
+    builder-primary path takes LangGraph's drawing only when the caller asks for the
+    cross-check (``gebra.extract(..., cross_check=True)``); a default extraction takes none and
+    records the cross-check as not requested — ``requested`` false, ``performed`` false, no
+    ``declined`` (nothing was declined) and ``xray`` the level an asked-for cross-check passes.
+    The record is neither a warning nor a disclosure: a diagnostic that was not asked for says
+    nothing about what the document contains.
+
+    The rule below is the record's documented meaning; the model does not enforce it, so a
+    hand-built record that breaks it still constructs.
 
     Attributes:
         performed: Whether the drawn edge set was derived and compared.
         xray: The ``xray`` level passed to ``get_graph()`` — the §8 row's "xray level used",
-            recorded here as well so it is present even when nothing diverged.
-        declined: Why the cross-check did not run, when it did not. ``None`` iff
-            :attr:`performed`.
+            recorded here as well so it is present even when nothing diverged; on a record not
+            requested, or declined, the level an asked-for cross-check passes.
+        declined: Why a cross-check that was asked for did not run. ``None`` iff the
+            cross-check was performed or was not requested.
+        requested: Whether the caller asked for the cross-check (DEC-47 §3.3). Defaults to
+            ``True``, so a record written by a release that always took it loads as what it
+            was. Written on every cross-check record, asked or not; ``gebra`` 0.2.0 and the
+            releases before it refuse to load a record that carries it.
     """
 
     performed: bool
     xray: bool = True
     declined: str | None = None
+    requested: bool = True
 
 
 class CompiledSurfaces(ExtractionModel):
@@ -235,7 +250,8 @@ class CompiledSurfaces(ExtractionModel):
             read can see.
         folded_defaults: The graph-level defaults ``compile()`` folded into node specs.
         error_handlers: ``node_error_handler_map`` — node id → its error-handler node id.
-        cross_check: The §4.2 cross-check record, or ``None`` on a path that has no builder to
+        cross_check: The §4.2 cross-check record — on a default extraction, one that says the
+            cross-check was not requested (DEC-47) — or ``None`` on a path that has no builder to
             check against.
         recursion_limit_binding: The compiled object's ``with_config(recursion_limit=…)``
             binding and what it did beside the declarations (:class:`RecursionLimitBinding`),

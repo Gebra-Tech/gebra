@@ -158,8 +158,14 @@ def test_the_named_four_hazards_never_fire_end_to_end(family: str) -> None:
     if family == "compiled":
         workflow = build_hostile_builder().compile()
 
-    envelope = gebra.extract(workflow)
+    envelope = gebra.extract(workflow, cross_check=True)
 
+    surfaces = envelope.extracted_from.compiled
+    if surfaces is not None:
+        # DEC-47 §4 item (k): the compiled family asked for the cross-check, and says so.
+        check = surfaces.cross_check
+        assert check is not None and check.requested is True, check
+        assert check.performed is (check.declined is None), check
     assert [node.id for node in envelope.ir.nodes] == ["act_step", "plan_step"]
     assert envelope.graph_version().startswith("sha256:")
     assert FIRED == list(DECORATION_AT_IMPORT), FIRED

@@ -60,6 +60,18 @@ resolved out of `gebra.annotations` like the decorators.
   `annotation-conflict` at `detail.scope` `graph`, naming `runtime.recursion_limit` in
   `detail.slot`, and `annotation-invalid` at `detail.scope` `graph` or `runtime`; the ten-code
   warning vocabulary and the nine-slot `AnnotationSlot` are unchanged.
+- **The cross-check on request** (INTROSPECTION-SPEC §4.3 rule 2; DEC-47, the additive members
+  landed by EX-41, 2026-12-03) — `extract()`'s keyword-only `cross_check` (default `False`),
+  `Dispatch.cross_check` (default `False`), the member that carries the request to the compiled
+  path, and `CrossCheck.requested` (default `True`, written on every cross-check record): on a
+  compiled graph with a builder, LangGraph's drawing is taken only when the caller asks, and a
+  default extraction records the cross-check as not requested — `requested` false, `performed`
+  false, no `declined`. Unlike DEC-32's and DEC-36's additive members, the defaults of the
+  keyword and of `Dispatch.cross_check` change what an unchanged call of `extract()` or of
+  `extract_compiled` returns outside hash scope — its cross-check record and its
+  `builder-compiled-divergence` warnings — and move no byte of any document (DEC-47 §3.6); the
+  CHANGELOG names the change. `gebra` 0.2.0 and the releases before it refuse to load an
+  envelope whose cross-check record carries `requested`.
 - **Annotation-resolution bridge** (§7.4 digests; ANNOTATION-API-SPEC §5 slot grades) —
   `ANNOTATION_SLOTS`, `AnnotationSlot`, `SlotGrade`, `slot_grade`, `CarrierRule`,
   `config_form`, `prompt_form`, `digests_for`, `coerce`, `type_identity`, `to_data`,

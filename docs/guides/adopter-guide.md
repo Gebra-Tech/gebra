@@ -31,9 +31,10 @@ module-level `TRIPPED` list and raises; each example ends by printing that list,
     they run under a guard that refuses `StateGraph.compile()`, described in the last section
     of this page. A compiled graph is read through that same builder, plus what only the
     compiled object has — a `runtime` block with `checkpointer` and any interrupts, LangGraph's
-    own subgraph discovery, a recursion limit bound with `with_config`, and LangGraph's drawing
-    of the graph, which extraction cross-checks against the builder; where one of those changes
-    what a section shows, the section says so.
+    own subgraph discovery, and a recursion limit bound with `with_config`. LangGraph's drawing
+    of the graph is taken only when the caller asks for a cross-check against the builder
+    (`cross_check=True`); by default it is not taken, and the envelope records the cross-check
+    as not requested. Where one of those changes what a section shows, the section says so.
 
     One more thing about the examples' graphs. P-04 counts a graph input as written before any
     node runs, and `StateGraph(S)` makes every key of `S` an input — so on such a graph P-04 has

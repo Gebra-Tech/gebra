@@ -15,7 +15,7 @@ discipline.
   of) on the backreference rather than re-deriving any of it, which is what makes
   "builder-authoritative-when-available" true by construction instead of by agreement. What the
   compiled level adds is layered on: the ``runtime`` block (§4.1), the provenance facts ir 1.0
-  has no slot for, and the §4.2 cross-check.
+  has no slot for, and the §4.2 cross-check when the caller asks for it (below).
 
 **``runtime.recursion_limit`` is declared, never read off the compiled level** (ratified —
 DEC-36). The slot comes from the builder reading — the builder's own ``__gebra_runtime__`` over
@@ -42,11 +42,17 @@ which §4.1 puts "in provenance only — no ir 1.0 slot"
 (:class:`~gebra.extraction.envelope.FoldedDefault`). Identity is what tells the two apart, and
 it is the only thing that can: after the fold there is no other difference to read.
 
-**``get_graph()`` is the one call this module makes, and it is gated.** §4.3 rule 2 asks
-extraction to derive the ``get_graph(xray=True)`` edge set and compare; §4.2 demotes the getter
-to exactly that, on the grounds that at the pinned version it is a bounded *symbolic execution*
-of the Pregel loop. §1 rule 3 licenses the call and adds that it "stays within never-invokes (no
-user code runs)" — **and that parenthetical is false on langgraph 1.2.10**. One drawing reaches
+**``get_graph()`` is the one call this module makes, it is gated, and on the builder-primary
+path it is made only when the caller asks** (DEC-47). §4.3 rule 2 asks extraction to derive the
+``get_graph(xray=True)`` edge set and compare; §4.2 demotes the getter to exactly that, on the
+grounds that at the pinned version it is a bounded *symbolic execution* of the Pregel loop. A
+default extraction of a compiled graph with a builder takes no drawing — no ``get_graph()`` on
+the object or on any level a drawing of it would recurse into, no gate for a drawing — and
+records the cross-check as not requested; ``Dispatch.cross_check``, which
+``gebra.extract(..., cross_check=True)`` sets, asks for it. The compiled-only path takes its
+drawing behind the gate, or refuses, whether asked or not. §1 rule 3 licenses the call and adds
+that it "stays within never-invokes (no user code runs)" — **and that parenthetical is false on
+langgraph 1.2.10**. One drawing reaches
 user bodies by five routes (a channel's ``get()``, a checkpointer's ``get_next_version()``, a
 node's cache ``key_func``, a ``ChannelWrite`` entry's ``mapper`` — through a literal
 ``Runnable.invoke`` — and a ``__root__`` channel's ``ValueType()`` called as a constructor), and
@@ -76,10 +82,11 @@ object that is no write entry, which the gate does not read.
 
 The two call sites are then graded differently, because their costs are:
 
-* As a **cross-check** the call is SHOULD-grade, so a hazard simply declines it. A SHOULD
-  standing down costs a diagnostic; running foreign code costs the invariant the whole package
-  rests on. The decline is recorded (:class:`~gebra.extraction.envelope.CrossCheck`), so "no
-  divergence warning" never silently means "no comparison ran".
+* As a **cross-check** the call is SHOULD-grade and taken only when asked for, so a hazard
+  simply declines it. A SHOULD standing down costs a diagnostic; running foreign code costs the
+  invariant the whole package rests on. The decline is recorded
+  (:class:`~gebra.extraction.envelope.CrossCheck`), and so is a cross-check that was not asked
+  for, so "no divergence warning" never silently means "no comparison ran".
 * As the **compiled-only extraction surface** it is the only surface §4.3 rule 4 has, so a
   hazard is a boundary refusal instead. That is §2's own branch rather than a new posture: §2
   raises ``ExtractionError`` for "a Pregel-protocol object with neither ``.builder`` nor a
@@ -222,14 +229,16 @@ def extract_compiled(
 
     The §4 rule set. Which of §4.3's two readings applies is already decided — §2's dispatch
     put it in :attr:`~gebra.extraction.dispatch.Dispatch.builder`: present means rules 1–3
-    (builder-authoritative, compiled-level facts layered on, cross-check recorded), absent
-    means rule 4 (compiled-only, downgraded, warned once).
+    (builder-authoritative, compiled-level facts layered on, the cross-check taken when
+    :attr:`~gebra.extraction.dispatch.Dispatch.cross_check` asks for it and recorded either
+    way — DEC-47), absent means rule 4 (compiled-only, downgraded, warned once).
 
     Args:
         dispatch: The §2 classification decision. ``workflow`` is the compiled object every
             compiled-level surface is read off and every boundary refusal names; ``builder``
             is the ``.builder`` backreference §4.3 rule 1 routes topology through, or ``None``
-            for the rule-4 downgrade.
+            for the rule-4 downgrade; ``cross_check`` asks for the rule-2 cross-check, which a
+            dispatch with the member unset does not take.
         sidecar: The ANNOTATION §2 sidecar reading for this extraction, resolved once at the
             entry point. ``None`` — for a direct call that bypasses it — means "no sidecar".
 
@@ -264,13 +273,22 @@ def _extract_builder_primary(
     records absent by construction (``runtime``, §7.1) or has no slot for at all (provenance).
     A divergence is *recorded*, never resolved: the warning carries both readings and the IR
     keeps the builder's.
+
+    The rule-2 cross-check is taken only when the dispatch asks for it (DEC-47 §3.1). Not
+    asked, nothing here calls ``get_graph()`` or enters the gate for a drawing — neither the
+    gate's scan of the drawing's scope (``get_subgraphs(recurse=True)``) nor its tests of an
+    admitted object — and the record says the cross-check was not requested. §4.1's reads,
+    ``get_subgraphs()`` discovery among them, are made either way.
     """
     extraction = read_builder(dispatch, sidecar=sidecar)
     inner = extraction.envelope
     node_ids = tuple(node.id for node in inner.ir.nodes)
     runtime = _read_runtime(dispatch.workflow, node_ids, extraction.declared)
     ir = _with_runtime(inner.ir, runtime.runtime)
-    check, divergences = _cross_check(dispatch.workflow, ir)
+    if dispatch.cross_check:
+        check, divergences = _cross_check(dispatch.workflow, ir)
+    else:
+        check, divergences = _not_requested(), ()
     discovered = _discover_subgraphs(dispatch.workflow)
     subgraphs = () if discovered is None else discovered
     # DEC-36 §3.6's union: the builder reading's direct mounts and the getter's parents, one
@@ -623,6 +641,15 @@ class _Topology:
             "entry": tuple(sorted(self.entry)),
             "finish": tuple(sorted(self.finish)),
         }
+
+
+def _not_requested() -> CrossCheck:
+    """The record of a cross-check the caller did not ask for (DEC-47 §3.3).
+
+    ``requested`` false, ``performed`` false, no ``declined`` — nothing was declined — and
+    ``xray`` the level an asked-for cross-check passes. Made without reading the compiled object.
+    """
+    return CrossCheck(requested=False, performed=False, xray=CROSS_CHECK_XRAY)
 
 
 def _cross_check(

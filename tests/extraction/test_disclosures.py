@@ -516,7 +516,13 @@ def test_the_document_is_untouched_and_carries_no_warning_for_the_unexpansion(na
     """DEC-19 Ruling 1's first half stands: the parent node only — no child id, no ``/`` — and
     DEC-36 §3.8: the disclosure is not a warning, so the only warning the parents carry is the
     D-011 default every contract-free node gets, and none marks the IR partial."""
-    for envelope in (extract(ss.PARENTS[name]()), extract(ss.PARENTS[name]().compile())):
+    asked = extract(ss.PARENTS[name]().compile(), cross_check=True)
+    surfaces = asked.extracted_from.compiled
+    check = None if surfaces is None else surfaces.cross_check
+    # DEC-47 §4 item (k): the compiled extraction asked for the cross-check, and says so.
+    assert check is not None and check.requested is True, check
+    assert check.performed is (check.declined is None), check
+    for envelope in (extract(ss.PARENTS[name]()), asked):
         assert not any("/" in node.id for node in envelope.ir.nodes)
         assert {w.code for w in envelope.warnings} <= {ExtractionWarningCode.CONTRACT_DEFAULTED}
         assert all(w.detail.get("ir_partial") is not True for w in envelope.warnings)
@@ -780,14 +786,20 @@ _invoke_owner.invoke = _guarded_invoke
 Runnable.invoke = _trip_invoke
 
 # DEC-47 §4 item (k): count, for each builder-primary extraction, the gate entries made for
-# its cross-check's drawing. Both wrappers call the library's own function with the same
-# arguments; they record and change nothing.
+# its cross-check's drawing and the drawings it took. Each wrapper calls the library's own
+# function with the same arguments; they record and change nothing.
 import gebra.extraction.compiled as _compiled
 
 _entered = [0, 0]                 # builder-primary extractions made; how many are running
 _gate_inside = []
+_drawings_inside = []
 _real_builder_primary = _compiled._extract_builder_primary
 _real_gate = _compiled._drawing_hazard
+_real_draw = _compiled._draw
+_get_graphs_inside = []
+from langgraph.pregel import Pregel as _Pregel
+
+_real_get_graph = _Pregel.__dict__["get_graph"]
 
 
 def _counted_builder_primary(*a, **k):
@@ -805,25 +817,68 @@ def _counted_gate(*a, **k):
     return _real_gate(*a, **k)
 
 
+def _counted_draw(*a, **k):
+    if _entered[1]:
+        _drawings_inside.append(1)
+    return _real_draw(*a, **k)
+
+
+def _counted_get_graph(self, *a, **k):
+    if _entered[1]:
+        _get_graphs_inside.append(1)
+    return _real_get_graph(self, *a, **k)
+
+
 _compiled._extract_builder_primary = _counted_builder_primary
 _compiled._drawing_hazard = _counted_gate
+_compiled._draw = _counted_draw
+_Pregel.get_graph = _counted_get_graph
 
-disclosed = 0
-gate_per_extraction = []
-for workflow in (*builders.values(), *compiled.values(), *pregels.values(), *builder_only.values()):
-    before = (_entered[0], len(_gate_inside))
-    envelope = gebra.extract(workflow)
-    assert envelope.ir.nodes
-    envelope.graph_version()          # canonicalize and digest, still under the guard
-    disclosed += len(envelope.disclosures)
-    if _entered[0] > before[0]:
-        gate_per_extraction.append(len(_gate_inside) - before[1])
 
-assert disclosed == %d, disclosed
-# Item (k)'s asked arm (DEC-47 §4), which today's default extraction is: every builder-primary
-# extraction entered the gate for its cross-check's drawing exactly once. A default that stops
-# entering the gate fails here.
-assert gate_per_extraction and set(gate_per_extraction) == {1}, gate_per_extraction
+def _builder_primary_record(envelope, before):
+    # (gate entries, drawings, get_graph calls, requested, performed, no reason) for one
+    # builder-primary extraction.
+    check = envelope.extracted_from.compiled.cross_check
+    return (
+        len(_gate_inside) - before[1],
+        len(_drawings_inside) - before[2],
+        len(_get_graphs_inside) - before[3],
+        check.requested,
+        check.performed,
+        check.declined is None,
+    )
+
+def _arm(asked):
+    # One arm over every workflow: the default call, or the cross-check asked for (DEC-47 §3.2).
+    disclosed, records = 0, []
+    every = (*builders.values(), *compiled.values(), *pregels.values(), *builder_only.values())
+    for workflow in every:
+        before = (
+            _entered[0], len(_gate_inside), len(_drawings_inside), len(_get_graphs_inside)
+        )
+        envelope = gebra.extract(workflow, cross_check=True) if asked else gebra.extract(workflow)
+        assert envelope.ir.nodes
+        envelope.graph_version()          # canonicalize and digest, still under the guard
+        disclosed += len(envelope.disclosures)
+        if _entered[0] > before[0]:
+            records.append(_builder_primary_record(envelope, before))
+    assert disclosed == %d, (asked, disclosed)
+    return records
+
+
+# Item (k)'s default arm (DEC-47 §3.1, §3.3): no builder-primary extraction enters the gate for
+# a drawing or takes a drawing, and each records the cross-check as not requested.
+by_default = _arm(asked=False)
+assert by_default and set(by_default) == {(0, 0, 0, False, False, True)}, by_default
+# Item (k)'s asked arm: every builder-primary extraction entered the gate for its cross-check's
+# drawing exactly once and records the cross-check as requested, with a reason exactly when it
+# was not performed; every comparison performed took one drawing and called get_graph() — the
+# default arm's zero counts' control. Asking stops entering the gate: red here.
+asked = _arm(asked=True)
+assert asked and {(record[0], record[3]) for record in asked} == {(1, True)}, asked
+assert all(record[4] is record[5] for record in asked), asked
+assert all(record[1] == 1 and record[2] > 0 for record in asked if record[4]), asked
+assert any(record[4] for record in asked), asked
 
 
 def _claims():

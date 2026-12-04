@@ -43,20 +43,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails, rather than passes, when neither the gate nor the drawing ran during it. For the marked
   test's duration the check wraps the builder-primary extraction and the gate; each wrapper counts,
   then calls the library's own function with the same arguments. Item (k)'s census lists every
-  test in which a default extraction enters the builder-primary cross-check and assigns each a
-  kind; in the five test modules that hold its first-kind tests, the marker is on 32 test
-  functions and one parameter, which between them hold every test it assigns the first kind alone,
-  and four of the check's armed controls, in `tests/extraction/test_drawing_gate.py`, carry it
-  too. The compiled path's, the runtime's and the disclosures' guarded children, which the census
-  assigns the first two kinds at once, extract in a child process, which the marker cannot count,
-  so they count the same two functions in the child and assert that each builder-primary
-  extraction entered the gate exactly once; the compiled path's child also pins which of its
-  fixtures take that path, the seven whose drawing the gate declines, and a non-zero `ChannelWrite`
-  count over those extractions. No existing test changes what it extracts, no golden or fixture
-  moved, and nothing in the installed package changed.
+  test in which a default extraction entered the builder-primary cross-check before this
+  release's change of default (under Changed) and assigns each a kind; in the five test modules
+  that hold its first-kind tests, the marker is on 32 test functions and one parameter, which
+  between them hold every test it assigns the first kind alone, and four of the check's armed
+  controls, in `tests/extraction/test_drawing_gate.py`, carry it too. The compiled path's, the
+  runtime's and the disclosures' guarded children, which the census assigns the first two kinds
+  at once, extract in a child process, which the marker cannot count, so they count the same two
+  functions in the child and asserted that each builder-primary extraction entered the gate
+  exactly once — since that change of default, in the arm that asks for the cross-check; the
+  compiled path's child also pins which of its fixtures take that path, the seven whose drawing
+  the gate declines, and a non-zero `ChannelWrite` count over those extractions. That change altered no existing test's extractions, moved no
+  golden or fixture, and changed nothing in the installed package.
 
 ### Changed
 
+- **A compiled graph with a builder is extracted without LangGraph's drawing unless you ask for
+  the cross-check** (card EX-41; ratified DEC-47). A default `gebra.extract()` of a compiled
+  graph with a builder no longer calls LangGraph's `get_graph()` — on the compiled object or on
+  any level a drawing of it would recurse into — and runs no hazard gate for a drawing, nor does
+  `extract_compiled` handed a `Dispatch` whose `cross_check` is unset; `cross_check=True`, a new
+  keyword-only argument of `gebra.extract()` carried to the compiled path by the new
+  `Dispatch.cross_check` member, asks for it, and it is taken behind the gate as before, which
+  may decline it. The envelope's cross-check record gains `requested`, and a default
+  extraction's record says the cross-check was not requested (`requested` false, `performed`
+  false, no `declined`); `builder-compiled-divergence` appears in the warnings and in the run
+  report's notes only when it was asked for. A builder edited after `compile()` is one case of
+  it: the document is the builder's, as before, and the warning by which a default extraction
+  said that a node or an edge had been added to the builder after the compile is now raised only
+  when the cross-check is asked for (LangGraph's own log line at each such edit is unchanged; an
+  `END` edge added after the compile was reported under neither default). `requested` is
+  written on every cross-check record, asked or not, and `gebra` 0.2.0 and the releases before
+  it refuse to load an envelope that carries it. The record's documented rule — `declined`
+  absent iff the cross-check was performed or was not requested — is not enforced: a hand-built
+  record that breaks it still constructs, as before. The IR, `graph_version`, snapshots, diffs,
+  verdicts and exit codes are unchanged, and a graph with no builder is read from the drawing
+  behind the gate, or refused at the boundary, as before, whether or not the cross-check is
+  asked for. Why: the drawing can run an author's code at positions `tests/never_invokes_audit.md`
+  lists, and a default extraction of a `StateGraph`-built graph now takes no drawing, so it
+  reaches none of them through one; the reads of gebra's own that the audit lists still run. The
+  CLI's verbs that hand a live object to `gebra.extract()`, the pytest plugin and
+  `gebra.snapshot.snapshot()` take this default, and this change adds no flag to the CLI or to
+  the plugin. In the suite, the tests that pin the comparison, the gate or a drawing on this
+  path ask for the cross-check and assert its record; the compiled path's, the runtime's and
+  the disclosures' guarded children extract every builder-primary fixture both by default and
+  asked, and the compiled path's child extracts its builderless object, which enters the gate,
+  in both arms; and `tests/extraction/test_cross_check_on_request.py` holds the tripwires of
+  DEC-47 §4's items (a) to (e), (g) and (i), the part of item (h) that holds while the CLI and
+  the plugin have no flag, and a node whose runnable is a chain holding no graph, every
+  extraction arm and control run inside the compiled path's guarded child.
 - **The `ir_version` floor reads the whole document** (IR-SPEC §2.5 note 7 as amended at 1.2 —
   DEC-39 §3.3, DEC-40 §3.6). `lowest_ir_version` accepts a `WorkflowIR` and reads every level —
   `state` entries, nodes and edges — and still accepts an edge set, whose floor it reads from those

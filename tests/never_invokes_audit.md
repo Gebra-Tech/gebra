@@ -76,6 +76,19 @@ asserted in `tests/extraction/test_compiled.py`.
 | 5 | a `__root__` channel's `ValueType()`, **called as a constructor** | `ArmedRootValueType` |
 | 6 | a builderless `PregelProtocol` object's network call (`RemoteGraph`) | `SocketOpeningPregel`; the child also asserts `langgraph.pregel.remote` never enters `sys.modules` |
 
+Since DEC-47 (EX-41) a drawing on the builder-primary path is taken only when the caller asks
+for the cross-check (`cross_check=True`). A default extraction of a compiled graph with a builder
+calls no `get_graph()` on the compiled object or on any level a drawing of it would recurse into,
+and enters no gate for a drawing — neither the gate's scan of the drawing's scope
+(`get_subgraphs(recurse=True)`) nor its tests of an admitted object — and its record says the
+cross-check was not requested; `get_subgraphs()` discovery (§4.1) is made either way. The gate
+fronts every drawing that is taken: a cross-check that was asked for, and the compiled-only
+path's, where the drawing is the only surface, asked or not. The six routes in the table
+above, and the label read below, are reached, on either path, only through a drawing taken. Route
+3 is reached in an admitted drawing too: a cache policy of the author's class that hands the gate
+LangGraph's `default_cache_key` and the drawing its own key function has that function called
+(PD-089 §1; §4's EX-41 entry, row A1).
+
 The gate lets one thing through by design: a drawing of a *stock* `Pregel` runs LangGraph's own
 `ChannelWrite.invoke` on LangGraph's own objects — library code, not the workflow. The compiled
 guarded child arms `Runnable.invoke`, allow-lists `ChannelWrite`, and **counts** those calls, so
@@ -1814,6 +1827,92 @@ node — raises `SentinelExecutedError`, which records into `sentinel_graph.TRIP
 constructed, and the module asserts that ledger empty after each test. Nothing in §1–§3, §5 or
 the entries above changed.
 
+### EX-41 — the builder-primary path takes LangGraph's drawing only when asked
+
+No extraction path is added; one is narrowed. DEC-47 rules that a default `gebra.extract()` of a
+compiled graph with a builder takes no `get_graph()` drawing: `compiled.py`'s
+`_extract_builder_primary` calls the cross-check — the gate, then the drawing — only when
+`Dispatch.cross_check` is set, which `extract(..., cross_check=True)` sets, and otherwise records
+the cross-check as not requested without reading the compiled object. What the gate admits, the
+compiled-only path and the reads of gebra's own are unchanged (§2 above). The CLI's verbs that hand
+a live object to `extract()`, the pytest plugin and `gebra.snapshot.snapshot()` take the default.
+
+`tests/extraction/test_cross_check_on_request.py` holds the tripwires of DEC-47 §4's items (a)
+to (e), (g) and (i), the part of item (h) that holds while the CLI and the plugin have no flag,
+and the box beside DEC-47 §4's items (a node whose runnable is a chain holding no graph;
+`extract_compiled` handed a `Dispatch` with the member unset, and set); item (f) and the guarded
+children's two arms are in `test_compiled.py`'s, `test_runtime.py`'s and `test_disclosures.py`'s
+children. Every extraction arm and control of the module runs inside the compiled path's guarded child
+(`test_compiled.py`'s `_TRIPWIRE`, through a prelude that builds its shapes before the child takes
+`StateGraph.compile` away); the shapes are in `tests/sample_workflows/cross_check_shapes.py`, each
+recorder appending the hook and its calling function, each node, router and lambda body recording
+and raising. Item (b)'s tripwires — `Pregel.get_graph` at every level,
+`Pregel.get_subgraphs(recurse=True)`, the gate `_drawing_hazard`, its scan `_drawing_scope` and
+`_draw`, with every langchain-core and langgraph `get_graph` — record and raise a `BaseException`
+no `except Exception` in the library swallows, each shown recording by an armed control; a default
+extraction of each of DEC-47 §5's row-A shapes, rows B1–B5 and T and item (g)'s holders trips none,
+emits no divergence and records not requested. Rows B1–B5 and T record exactly the (hook, calling
+function) pairs of gebra's own reads, pinned per pinned line (item (c)). The asked arm, counted in
+the child, enters the gate once per extraction, asserts the record, and pins per line the outcome
+and the exact recorder set, less one pair a hash seed decides (row B2's drawing compares two
+`str`-subclass node names under some `PYTHONHASHSEED` values only; set aside by name); the control
+is the shape drawn by `get_graph(xray=True)` itself (item (d)).
+
+At this landing the gate admits every row-A shape, so a cross-check that is asked for runs, in its
+drawing, the author's code each one holds — the residue the gate cards (EX-31, EX-35) that test
+these positions remove, changing the module's `ASKED` pins (and `DEFAULT_PAIRS`, where a card
+removes one of gebra's own reads) in their own changes.
+Measured on the three pinned lines, the calling function in brackets:
+
+- A1 (PD-089 §1) — a cache policy of the author's class whose `key_func` hands the gate LangGraph's
+  `default_cache_key` and the drawing the author's own function: the property read by the gate
+  (`gebra.extraction.compiled:_node_hazard`) and by the drawing, and the author's key function
+  called (`langgraph.pregel._algo:prepare_single_task`) — route 3 reached in an admitted drawing.
+- A2, A3 (PD-089 §1) — a falsy author object as `cache_policy`, as `retry_policy`: its `__bool__`
+  (`prepare_single_task`).
+- A4 (PD-080) — an author `Runnable` node's `tools_by_name` property (`langgraph.pregel._draw:
+  draw_graph`), on 1.2 only.
+- A5 (A1-D44 route 9) — an author `Runnable` node's `get_name`
+  (`langchain_core.runnables.graph:node_data_str`).
+- A6b (DEC-38 §3.10; PD-079) — a `str`-subclass label in a `destinations=` dict: its `__hash__`
+  and `__ne__` (`draw_graph`).
+- A7 (A1-D44 route 13) — a reducer's value type of the author's class: its constructor
+  (`langgraph.channels.binop:__init__`).
+- A8 (A1-D44 route 8) — node metadata held in an author `Mapping`: its `__len__`, `keys` and
+  `__getitem__` (`prepare_single_task`, `draw_graph`).
+- A9 (A1-D44 route 7) — `with_config(tags=<a list subclass>)`: its `__iter__` and `__len__`; a
+  non-standard key bound to an author object: its `__bool__` (`langgraph._internal._config:
+  merge_configs`).
+- A10 (A1-D44 route 12; PD-076) — a mounted child of the author's `CompiledStateGraph` subclass:
+  its own `get_subgraphs` and `get_graph` (`langgraph.pregel.main`).
+- A11 (PD-087; A1-D44 route 14) — a mounted hand-built `Pregel` child's reducer operator
+  (`langgraph.channels.binop:update`).
+- A12 (DEC-44 §3.2) — a callable-instance node's `__getattr__` under `CachePolicy()`
+  (`langgraph.pregel._call:identifier`).
+- A13 (DEC-44 §3.2) — a falsy `trace_policy`'s `__bool__` (`langgraph._internal._runnable:
+  __init__`), on 1.2 only.
+
+An asked extraction also runs, in its gate and its drawing, rows B1–B3's and T's hooks beside
+gebra's own reads (a `str`-subclass state key's hash, a node name's `replace`, a root of the
+author's class's own getters, and a mounted child's `__bool__` — three times in all on row T: the
+gate's scan, the drawing and §4.1's discovery, which a default extraction also makes once), pinned
+in the same tables as pairs. None of the gate's or the drawing's runs in a default extraction,
+which takes no drawing.
+
+The builder and LCEL paths record nothing with or without the request, `StateGraph.compile`, the
+gate and every `get_graph` armed (item (e)); a builderless object enters the gate in both arms of
+the guarded child, and its document is the same in both (items (f), (i)); a held compiled graph is
+drawn only by the one call an admitted root drawing makes on the graph `find_subgraph_pregel`
+finds, and a chain holding none is drawn for no stitching (item (g), the box beside it); the
+document is equal with and without the request (item (i)). The guarded children now extract by
+default and asked: by default no gate entered for a drawing, no drawing, no `get_graph()` call and
+the record not requested; asked, one gate entry per builder-primary extraction, and one drawing
+with at least one `get_graph()` call where the gate admitted — the default arm's control (item
+(k)). The first-kind tests of item (k)'s census ask for the cross-check and assert its record; the
+two second-kind children (`test_dispatch.py`'s, `test_travel_booking.py`'s) keep the default call
+and assert the record not requested and no gate entered, with the asked extraction as the count's
+control.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 The `get_graph()` gate admits an object as stock-substrate by its `__module__` top-level package
@@ -1831,8 +1930,12 @@ boundary an author crosses by arranging to run their own code during their own e
 could call it directly). The invariant the tripwires hold is the one that matters in practice:
 extraction of an **honest** workflow — including one with honestly-custom channels, checkpointers,
 or mappers, which are correctly declined by provenance — runs no node, router, tool, LLM, or network
-call, and no user callable the six pinned routes would reach. Beyond that, what follows is a list of
-the reads measured so far, not a census — whether it is complete is not known: the drawing also
+call, and no user callable the six pinned routes would reach. Since DEC-47 (EX-41) a default
+extraction of a compiled graph with a builder takes no drawing at all, so none of the drawing's
+reads below runs through it; they run in a cross-check the caller asks for and in the
+compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Beyond that,
+what follows is a list of the reads measured so far, not a census — whether it is complete is not
+known: the drawing also
 reads the compiled object's `config` and merges its contents, so methods of non-plain values an
 author passed to `with_config()`, and members a `Pregel` subclass overrides, run in a drawing the
 gate admits (§4's EX-19 entry measures them; EX-31 and EX-D6 carry them); it hashes and compares

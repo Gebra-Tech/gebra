@@ -266,6 +266,7 @@ extract(
     workflow: object,
     *,
     sidecar: str | os.PathLike[str] | None = None,
+    cross_check: bool = False,
 ) -> ExtractionEnvelope
 ```
 
@@ -277,6 +278,7 @@ Extract `workflow` into the Gebra IR 1.0 and its provenance envelope.
 
 - `workflow` — A `StateGraph` builder, a `CompiledStateGraph` (or other Pregel-protocol object), or any other LCEL `Runnable`.
 - `sidecar` — An explicit `gebra.toml` path, which ANNOTATION §2's discovery rule 1 ranks above the directory walk; `None` runs the rule-2 walk from the current working directory to the repository root. Either way the file is resolved, read and validated **here**, once, and the reading is handed to the family's path — which is what makes "exactly one sidecar file per extraction, never merged across directories" true of every family at once. A sidecar that cannot be read or does not validate never raises: §2 puts the whole surface at warning grade, so the findings ride the returned envelope and extraction stays total.
+- `cross_check` — `True` asks for the §4.3 rule-2 cross-check of a compiled graph with a builder: LangGraph's `get_graph(xray=True)` drawing, taken behind the hazard gate, which may decline it, and compared with the builder reading — or, where it cannot be compared, declined, the record saying which; a divergence is warned `builder-compiled-divergence` and the document is unchanged (DEC-47). `False`, the default, takes no drawing on that path and records the cross-check as not requested. It has no effect on a builder, an LCEL fragment or a compiled object with no builder. Carried to the compiled path as `Dispatch.cross_check`.
 
 **Returns** — The `ExtractionEnvelope`: the core IR, its provenance, the structured warnings and the disclosures — one `subgraph-read-as-one-node` record per node that the §3 direct-mount read or §4.1's `get_subgraphs()` finds mounting or reaching a compiled subgraph the document carries as that one node, a set that is a lower bound and never a census (INTROSPECTION-SPEC §8; DEC-36). Reading a `graph_version` off it is `ExtractionEnvelope.graph_version()`; neither the warnings nor the disclosures reach that digest (IR-SPEC §6.4). If the installed substrate is outside gebra's supported version range, the warnings carry an `unsupported-construct` record naming it (VERSION-COMPAT §4) — see `gebra.extraction.compat`.
 
@@ -4314,7 +4316,7 @@ Extract a compiled graph (or any Pregel object) into the core IR and its envelop
 
 **Parameters**
 
-- `dispatch` — The §2 classification decision. `workflow` is the compiled object every compiled-level surface is read off and every boundary refusal names; `builder` is the `.builder` backreference §4.3 rule 1 routes topology through, or `None` for the rule-4 downgrade.
+- `dispatch` — The §2 classification decision. `workflow` is the compiled object every compiled-level surface is read off and every boundary refusal names; `builder` is the `.builder` backreference §4.3 rule 1 routes topology through, or `None` for the rule-4 downgrade; `cross_check` asks for the rule-2 cross-check, which a dispatch with the member unset does not take.
 - `sidecar` — The ANNOTATION §2 sidecar reading for this extraction, resolved once at the entry point. `None` — for a direct call that bypasses it — means "no sidecar".
 
 **Returns** — The envelope: the core IR (now carrying the `runtime` block §4.1 makes Full-knowable at this level), its provenance including the §4 compiled-only facts, the warnings, and one `subgraph-read-as-one-node` disclosure per node read as one node — over the union of the builder's direct-mount read and `get_subgraphs()` when a builder is reachable, over the getter's parents alone when it is not (DEC-36 §3.6).
@@ -4658,6 +4660,7 @@ class Dispatch:
     workflow: object
     builder: StateGraph[Any] | None = None
     compiled_only: bool = False
+    cross_check: bool = False
 ```
 
 *class*, defined in `gebra.extraction.dispatch`.
@@ -4670,6 +4673,7 @@ The classification decision for one object: which rules apply, and to what.
 - `workflow` — The object handed to `extract()`, unchanged.
 - `builder` — The `StateGraph` §3 applies to — `workflow` itself for `BUILDER`, the `.builder` backreference for a compiled object that has a reachable one, and `None` otherwise. "Builder-authoritative-when-available" (§4.3 rule 1) is exactly the statement that this member, when set, defines topology, state schema and per-node declarations.
 - `compiled_only` — The §4.3 rule-4 downgrade: a compiled-level object with no reachable builder, "with every §3-derived field downgraded one knowability class". The handler that takes this path owes one `compiled-only-extraction` warning per extraction (§8).
+- `cross_check` — Whether the caller asked for the §4.3 rule-2 cross-check (DEC-47 §3.2), which `extract()` sets from its keyword of the same name. Only the builder-primary path reads it: unset, that path takes no `get_graph()` drawing and records the cross-check as not requested. The builder and LCEL paths have no cross-check to take, and the compiled-only path takes its drawing behind the gate, or refuses at the boundary, either way.
 
 #### `gebra.extraction.Extractor`
 
@@ -4706,6 +4710,7 @@ extract(
     workflow: object,
     *,
     sidecar: str | os.PathLike[str] | None = None,
+    cross_check: bool = False,
 ) -> ExtractionEnvelope
 ```
 
@@ -4717,6 +4722,7 @@ Extract `workflow` into the Gebra IR 1.0 and its provenance envelope.
 
 - `workflow` — A `StateGraph` builder, a `CompiledStateGraph` (or other Pregel-protocol object), or any other LCEL `Runnable`.
 - `sidecar` — An explicit `gebra.toml` path, which ANNOTATION §2's discovery rule 1 ranks above the directory walk; `None` runs the rule-2 walk from the current working directory to the repository root. Either way the file is resolved, read and validated **here**, once, and the reading is handed to the family's path — which is what makes "exactly one sidecar file per extraction, never merged across directories" true of every family at once. A sidecar that cannot be read or does not validate never raises: §2 puts the whole surface at warning grade, so the findings ride the returned envelope and extraction stays total.
+- `cross_check` — `True` asks for the §4.3 rule-2 cross-check of a compiled graph with a builder: LangGraph's `get_graph(xray=True)` drawing, taken behind the hazard gate, which may decline it, and compared with the builder reading — or, where it cannot be compared, declined, the record saying which; a divergence is warned `builder-compiled-divergence` and the document is unchanged (DEC-47). `False`, the default, takes no drawing on that path and records the cross-check as not requested. It has no effect on a builder, an LCEL fragment or a compiled object with no builder. Carried to the compiled path as `Dispatch.cross_check`.
 
 **Returns** — The `ExtractionEnvelope`: the core IR, its provenance, the structured warnings and the disclosures — one `subgraph-read-as-one-node` record per node that the §3 direct-mount read or §4.1's `get_subgraphs()` finds mounting or reaching a compiled subgraph the document carries as that one node, a set that is a lower bound and never a census (INTROSPECTION-SPEC §8; DEC-36). Reading a `graph_version` off it is `ExtractionEnvelope.graph_version()`; neither the warnings nor the disclosures reach that digest (IR-SPEC §6.4). If the installed substrate is outside gebra's supported version range, the warnings carry an `unsupported-construct` record naming it (VERSION-COMPAT §4) — see `gebra.extraction.compat`.
 
@@ -4799,7 +4805,7 @@ The §4.1 compiled-level facts that ir 1.0 has no slot for, plus the cross-check
 - `subgraphs` — The node ids under which `get_subgraphs()` (§4.1) reports a subgraph, in node-id order (the ledger §6 comparator, UTF-16 code units) — the compiled getter's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when the getter is missing or could not be read. It is **not** the disclosure: ir 1.0/1.1 carries each subgraph as its parent node only, and every parent read as one node is disclosed by a `subgraph-read-as-one-node` record in `ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over the union of this tuple and the builder's direct-mount read — a node whose bound object is a compiled graph. The getter reaches a subgraph a node holds through a sequence, a lambda's `deps` or a closure, and skips any subgraph compiled with `checkpointer=False`; the direct-mount read still sees such a subgraph when it is a node's own bound object. **This tuple is a lower bound, never a census, and so is the union**: a subgraph compiled with `checkpointer=False` and reached only from inside a node body is invisible to both reads, and on the compiled-only path, where no builder exists to read, every `checkpointer=False` child is. Nothing can disclose what no read can see.
 - `folded_defaults` — The graph-level defaults `compile()` folded into node specs.
 - `error_handlers` — `node_error_handler_map` — node id → its error-handler node id.
-- `cross_check` — The §4.2 cross-check record, or `None` on a path that has no builder to check against.
+- `cross_check` — The §4.2 cross-check record — on a default extraction, one that says the cross-check was not requested (DEC-47) — or `None` on a path that has no builder to check against.
 - `recursion_limit_binding` — The compiled object's `with_config(recursion_limit=…)` binding and what it did beside the declarations (`RecursionLimitBinding`), or `None` when the object binds no usable limit (DEC-36 §3.3). Never a default: "the provenance record is empty when no binding exists, not 25" (DEC-36 §3.4) — nor 10007, the default LangGraph's own loop applies at the pins (INTROSPECTION-SPEC §4.1, correcting A1-D36's citation at A1-D39).
 
 #### `gebra.extraction.CrossCheck`
@@ -4809,19 +4815,23 @@ class CrossCheck(ExtractionModel):
     performed: bool
     xray: bool = True
     declined: str | None = None
+    requested: bool = True
 ```
 
 *model*, defined in `gebra.extraction.envelope`.
 
-Whether the §4.2 compiled-level cross-check ran, and at what level.
+Whether the §4.2 compiled-level cross-check was asked for, whether it ran, and at what level.
 
-§4.3 rule 2 grades the cross-check **SHOULD**, so "it did not run" is a conforming outcome and has to be legible: an extraction with no `builder-compiled-divergence` warning means "no divergence found" only when this record says the comparison happened.
+§4.3 rule 2 grades the cross-check **SHOULD**, so "it did not run" is a conforming outcome and has to be legible: an extraction with no `builder-compiled-divergence` warning means "no divergence found" only when this record says the comparison happened. Since DEC-47 the builder-primary path takes LangGraph's drawing only when the caller asks for the cross-check (`gebra.extract(..., cross_check=True)`); a default extraction takes none and records the cross-check as not requested — `requested` false, `performed` false, no `declined` (nothing was declined) and `xray` the level an asked-for cross-check passes. The record is neither a warning nor a disclosure: a diagnostic that was not asked for says nothing about what the document contains.
+
+The rule below is the record's documented meaning; the model does not enforce it, so a hand-built record that breaks it still constructs.
 
 **Attributes**
 
 - `performed` — Whether the drawn edge set was derived and compared.
-- `xray` — The `xray` level passed to `get_graph()` — the §8 row's "xray level used", recorded here as well so it is present even when nothing diverged.
-- `declined` — Why the cross-check did not run, when it did not. `None` iff `performed`.
+- `xray` — The `xray` level passed to `get_graph()` — the §8 row's "xray level used", recorded here as well so it is present even when nothing diverged; on a record not requested, or declined, the level an asked-for cross-check passes.
+- `declined` — Why a cross-check that was asked for did not run. `None` iff the cross-check was performed or was not requested.
+- `requested` — Whether the caller asked for the cross-check (DEC-47 §3.3). Defaults to `True`, so a record written by a release that always took it loads as what it was. Written on every cross-check record, asked or not; `gebra` 0.2.0 and the releases before it refuse to load a record that carries it.
 
 #### `gebra.extraction.ExtractedFrom`
 

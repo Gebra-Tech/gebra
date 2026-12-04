@@ -32,11 +32,12 @@ The §4 path is builder-primary (DEC-06): a compiled object's topology, state sc
 per-node declarations come from §3 on the ``.builder`` backreference, and the compiled level
 adds the ``runtime`` block (interrupt gates and checkpointer presence), the provenance facts ir
 1.0 has no slot for (discovered subgraphs, folded ``set_node_defaults``, the error-handler map)
-and the §4.2 cross-check, whose disagreements are warned and never resolved. A Pregel object
-with no backreference takes the §4.3 rule-4 downgrade, warned once. On every path but the LCEL
-one, each node a subgraph read finds — a node bound to a compiled graph, or one ``get_subgraphs()``
-reports — is disclosed as carried as that one node, never warned (DEC-36); the set is a lower
-bound, never a census.
+and, when the caller asks for it (``cross_check=True``; DEC-47), the §4.2 cross-check, whose
+disagreements are warned and never resolved; a default extraction records the cross-check as not
+requested. A Pregel object with no backreference takes the §4.3 rule-4 downgrade, warned once.
+On every path but the LCEL one, each node a subgraph read finds — a node bound to a compiled
+graph, or one ``get_subgraphs()`` reports — is disclosed as carried as that one node, never
+warned (DEC-36); the set is a lower bound, never a census.
 
 ``runtime.recursion_limit`` — P-02's witness form (b) — is declared, never read off the graph
 (ratified — DEC-36): :mod:`gebra.extraction.runtime` reads the ``gebra.recursion_limit``

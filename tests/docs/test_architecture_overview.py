@@ -443,8 +443,9 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
 
     The page used to say there were "three places", and that the audit carried the boundary
     "in full". The gated drawing was the place it left out: LangGraph's own code, taken for
-    the cross-check on a compiled graph with a builder and as the only surface on one
-    without, which reads an author's objects through their own attribute access and hashing
+    a cross-check the caller asks for on a compiled graph with a builder (since DEC-47, EX-41;
+    by default not at all) and as the only surface on one without, which reads an author's
+    objects through their own attribute access and hashing
     (PD-080 records the `tools_by_name` read; the audit's EX-28 entry measures it). DOC-21
     names the drawing — with the members a `Pregel` subclass overrides, which the gate admits
     and the audit's §5 names — marks the drawing's reads it gives as examples among those
@@ -459,8 +460,11 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
     assert "Importing a module runs that module's" in section
     assert "evaluates its annotation *expressions*" in section
     assert "LangGraph's own drawing of the graph" in section
-    assert "for a cross-check against the builder's reading where a builder is present" in section
-    assert "as the only surface to read where none is" in section
+    assert "as the only surface to read, once a provenance gate has admitted" in section
+    assert (
+        "only for a cross-check against the builder's reading that the caller asks for" in section
+    )
+    assert "by default it calls no `get_graph()`, enters no gate for a drawing" in section
     assert (
         "save for the members a `Pregel` subclass overrides, which run in a drawing the gate admits"
     ) in section

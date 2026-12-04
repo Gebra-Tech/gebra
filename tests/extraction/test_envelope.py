@@ -16,6 +16,8 @@ from pydantic import ValidationError
 
 import gebra
 from gebra.extraction import (
+    CompiledSurfaces,
+    CrossCheck,
     ExtractedFrom,
     ExtractionEnvelope,
     ExtractionModel,
@@ -228,6 +230,44 @@ def test_the_envelope_reloads_equal_to_itself() -> None:
 
     assert reloaded == original
     assert reloaded.graph_version() == original.graph_version()
+
+
+def test_a_cross_check_not_requested_is_written_and_reloads_as_such() -> None:
+    """DEC-47 §3.3: a default extraction's record — ``requested`` false, ``performed`` false, no
+    ``declined`` — is written with ``requested`` (the envelope's serializer drops ``None`` only)
+    and reloads equal to itself; the record is outside hash scope, so the digest does not move."""
+    not_requested = CrossCheck(requested=False, performed=False, xray=True)
+    original = envelope(
+        extracted_from=ExtractedFrom(
+            source="langgraph:CompiledStateGraph",
+            family=ObjectFamily.COMPILED,
+            compiled=CompiledSurfaces(cross_check=not_requested),
+        )
+    )
+
+    data = to_data(original)
+    reloaded = ExtractionEnvelope.model_validate_json(to_json(original))
+
+    assert data["extracted_from"]["compiled"]["cross_check"] == {
+        "performed": False,
+        "xray": True,
+        "requested": False,
+    }
+    assert reloaded == original
+    assert reloaded.graph_version() == envelope().graph_version()
+
+
+def test_a_record_written_before_the_member_existed_loads_as_requested() -> None:
+    """DEC-47 §3.3: ``requested`` defaults to ``True``, so a record a release before it wrote —
+    every one of which took the cross-check it records — loads as what it was."""
+    reason = "the compiled graph binds the user-defined channel"
+    performed = CrossCheck.model_validate_json('{"performed": true, "xray": true}')
+    declined = CrossCheck.model_validate_json(
+        '{"performed": false, "xray": true, "declined": "' + reason + '"}'
+    )
+
+    assert (performed.requested, performed.performed, performed.declined) == (True, True, None)
+    assert (declined.requested, declined.performed, declined.declined) == (True, False, reason)
 
 
 def test_the_envelope_is_frozen_and_never_built_unvalidated() -> None:

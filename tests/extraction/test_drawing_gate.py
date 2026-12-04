@@ -1,8 +1,9 @@
 """Armed controls for DEC-47 §4 item (k)'s check (``tests/drawing_gate.py``, ``tests/conftest.py``).
 
 A check nobody trips proves nothing. The first test is marked as a gate or drawing tripwire and
-extracts a compiled graph with the builder-primary cross-check replaced by a record not
-performed — no gate, no drawing — so its body passes and the check must fail it:
+extracts a compiled graph, asking for the cross-check (DEC-47), with the builder-primary
+cross-check replaced by a record that says it was not requested — no gate, no drawing — so its
+body passes and the check must fail it:
 ``xfail(strict=True)`` with ``raises`` set to the failure the check raises turns a check that
 did not fire into a red XPASS. The second is the same extraction left alone: the gate is entered
 and the check passes it. The third makes that replaced extraction and then extracts a builderless
@@ -52,12 +53,14 @@ def _clear_tripped() -> Iterator[None]:
 
 
 def _not_taken(workflow: object, ir: object) -> tuple[CrossCheck, tuple[ExtractionWarning, ...]]:
-    """The builder-primary cross-check replaced by a record not performed: no gate, no drawing."""
-    return CrossCheck(performed=False, xray=CROSS_CHECK_XRAY), ()
+    """The builder-primary cross-check replaced by the record of one not requested (DEC-47
+    §3.3): no gate, no drawing."""
+    return CrossCheck(requested=False, performed=False, xray=CROSS_CHECK_XRAY), ()
 
 
 def _cross_check_of(workflow: object) -> CrossCheck:
-    surfaces = extract(workflow).extracted_from.compiled
+    """The record of a builder-primary extraction that asks for the cross-check."""
+    surfaces = extract(workflow, cross_check=True).extracted_from.compiled
     assert surfaces is not None and surfaces.cross_check is not None
     return surfaces.cross_check
 
@@ -80,7 +83,9 @@ def test_the_check_fails_a_marked_test_whose_extraction_entered_no_gate(
 @pytest.mark.drawing_gate_tripwire
 def test_the_check_passes_a_marked_test_whose_extraction_entered_the_gate() -> None:
     """The same extraction left alone enters the gate for its drawing, and the check passes it."""
-    assert _cross_check_of(sg.build_sentinel_graph().compile()).performed is True
+    check = _cross_check_of(sg.build_sentinel_graph().compile())
+
+    assert (check.requested, check.performed, check.declined) == (True, True, None)
 
 
 @pytest.mark.drawing_gate_tripwire
@@ -130,7 +135,7 @@ def test_the_check_fails_a_marked_test_whose_only_gate_was_entered_after_a_raise
     builder.add_edge(START, "plan_step")
 
     with pytest.raises(ExtractionError) as refused:
-        extract(builder.compile())
+        extract(builder.compile(), cross_check=True)
 
     assert refused.value.reason is ExtractionErrorReason.LABEL_COLLISION
     assert extract(sc.build_gated_pregel()).ir.nodes

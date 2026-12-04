@@ -474,6 +474,33 @@ objects = [
     sentinel_graph.plan_step,
 ]
 
+# DEC-47 §4 item (k), a default-path tripwire: count the gate entries made inside a
+# builder-primary extraction. Both wrappers call the library's own function with the same
+# arguments; they record and change nothing.
+import gebra.extraction.compiled as _compiled
+
+_running, _gate_inside = [0], []
+_real_builder_primary = _compiled._extract_builder_primary
+_real_gate = _compiled._drawing_hazard
+
+
+def _counted_builder_primary(*a, **k):
+    _running[0] += 1
+    try:
+        return _real_builder_primary(*a, **k)
+    finally:
+        _running[0] -= 1
+
+
+def _counted_gate(*a, **k):
+    if _running[0]:
+        _gate_inside.append(1)
+    return _real_gate(*a, **k)
+
+
+_compiled._extract_builder_primary = _counted_builder_primary
+_compiled._drawing_hazard = _counted_gate
+
 classified = refused = 0
 for workflow in objects:
     for call in (lambda w: classify(w), lambda w: gebra.extract(w)):
@@ -485,6 +512,14 @@ for workflow in objects:
             classified += 1
 
 assert (classified, refused) == (10, 6), (classified, refused)
+# The default call took no drawing on the compiled graph with a builder, and its record says
+# the cross-check was not requested; the count's control is the same extraction asked for.
+assert _gate_inside == [], _gate_inside
+check = gebra.extract(compiled).extracted_from.compiled.cross_check
+assert (check.requested, check.performed, check.declined) == (False, False, None), check
+assert _gate_inside == [], _gate_inside
+asked = gebra.extract(compiled, cross_check=True).extracted_from.compiled.cross_check
+assert (asked.requested, _gate_inside) == (True, [1]), (asked, _gate_inside)
 """
 
 _REPORT = "print(attempts)\n"

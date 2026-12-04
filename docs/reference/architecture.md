@@ -340,11 +340,15 @@ an import reference. Reading a node's or router's type hints evaluates its annot
 specification licenses by name, resolved against module namespaces and degraded to an unknown
 hint when it fails.
 
-On a compiled graph, extraction takes LangGraph's own drawing of the graph — for a cross-check
-against the builder's reading where a builder is present, and as the only surface to read where
-none is — once a provenance gate has admitted the drawing. That drawing is LangGraph's code, not
-gebra's, save for the members a `Pregel` subclass overrides, which run in a drawing the gate
-admits; and it can read an author's objects through their own attribute access and hashing.
+On a compiled graph with no builder, extraction takes LangGraph's own drawing of the graph as
+the only surface to read, once a provenance gate has admitted the drawing. On a compiled graph
+with a builder it takes that drawing only for a cross-check against the builder's reading that
+the caller asks for — `gebra.extract(graph, cross_check=True)` — behind the same gate; by
+default it calls no `get_graph()`, enters no gate for a drawing, and the envelope's cross-check
+record says the cross-check was not requested (DEC-47). A drawing, where one is taken, is
+LangGraph's code, not gebra's, save for the members a `Pregel` subclass overrides, which run in a
+drawing the gate admits; and it can read an author's objects through their own attribute access
+and hashing.
 Among the reads measured, it hashes and compares the routing labels declared for it, so a
 `str`-subclass label's own hash and comparison run in it, and from langgraph 1.2.19 it reads
 `tools_by_name` from each node's bound object, which on langgraph 1.2.22 runs an author's

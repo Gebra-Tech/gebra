@@ -1,12 +1,13 @@
 """DEC-47 §4 item (k): a tripwire for the drawing gate fails when no gate for a drawing was entered.
 
-DEC-47 (ratified 2026-12-01) changes the builder-primary path's default: once EX-41 lands, a
+DEC-47 (ratified 2026-12-01; landed by EX-41) changed the builder-primary path's default: a
 default ``gebra.extract()`` of a compiled graph with a builder calls no ``get_graph()`` and
 enters no hazard gate for a drawing, and a caller asks for the cross-check with
 ``cross_check=True``. A test that pins the gate or LangGraph's drawing on that path — a *gate or
-drawing tripwire*, the first of item (k)'s three kinds — could then pass with neither run, which
-item (k) forbids. A test carrying the :data:`DRAWING_GATE_TRIPWIRE` marker carries the check that
-keeps it honest (``tests/conftest.py`` arms it): during the test, a gate for a drawing —
+drawing tripwire*, the first of item (k)'s three kinds — asks for it, and without the request
+would pass with neither run, which item (k) forbids. A test carrying the
+:data:`DRAWING_GATE_TRIPWIRE` marker carries the check that keeps it honest
+(``tests/conftest.py`` arms it): during the test, a gate for a drawing —
 :func:`gebra.extraction.compiled._drawing_hazard` — was entered at least once, and, where the
 test made a builder-primary extraction, at least once inside one. So a marked test whose
 extractions stop entering the gate turns red by itself, whatever else it asserts, and so does a
@@ -17,8 +18,9 @@ For the test's duration the check rebinds two functions of ``gebra.extraction.co
 builder-primary extraction and the gate — to wrappers, each counting, then calling the library's
 own function with the same arguments and returning its result, reading none of those arguments;
 the hook reads the test item's marker and stash. Which tests carry the marker comes from item
-(k)'s census (card EX-41) — every test in which a default extraction enters the builder-primary
-cross-check today, each assigned one of the three kinds: each test it assigns the first kind
+(k)'s census (card EX-41) — every test in which a default extraction entered the
+builder-primary cross-check before EX-41 changed the default, each assigned one of the three
+kinds: each test it assigns the first kind
 alone carries it, and where the mark sits on a whole test function, so do that function's other
 parameters; beside them, the check's four controls in ``tests/extraction/test_drawing_gate.py``
 carry it, by design and in no census. A test that extracts in a child process cannot be counted

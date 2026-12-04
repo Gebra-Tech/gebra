@@ -13,7 +13,9 @@ of thing:
 * the strict-flag refusal for the four verbs that do not take it. §3.3 scopes ``--strict``
   to ``gebra verify`` alone, and the pre-parse reading (:mod:`gebra.cli.invocation`)
   removes strict tokens before the parser sees them — so a verb without the flag must
-  refuse a non-empty reading itself, exactly as that module's docstring instructs.
+  refuse a non-empty reading itself, exactly as that module's docstring instructs;
+* the stderr lines about an extraction — its notes, and, on a run that passed
+  ``--cross-check``, the cross-check's outcome (DEC-47 §3.4).
 
 Nothing here resolves a subject, reaches a verdict, or renders anything (CLI-SPEC §0.1).
 """
@@ -25,7 +27,7 @@ from collections import Counter
 from typing import TYPE_CHECKING, Final, TextIO
 
 from gebra.report import did_you_mean, suggestion_sentence
-from gebra.report.notes import note_heading
+from gebra.report.notes import cross_check_line, note_heading
 
 if TYPE_CHECKING:
     from gebra.cli.invocation import StrictReading
@@ -38,6 +40,7 @@ __all__ = [
     "split_arguments",
     "strict_refusal_problems",
     "unknown_flag_problems",
+    "write_cross_check_outcome",
     "write_extraction_notes",
 ]
 
@@ -118,6 +121,28 @@ def write_extraction_notes(subject: ResolvedSubject) -> None:
     node_ids = tuple(node.id for node in subject.ir.nodes)
     for note in subject.notes:
         stream.write(_note_line(note, node_ids))
+
+
+def write_cross_check_outcome(subject: ResolvedSubject, *, side: str | None = None) -> None:
+    """The cross-check's outcome on stderr, for a run that passed ``--cross-check`` (§5.2).
+
+    DEC-47 §3.4: a surface that takes the flag shows, on a run that passes it, for each
+    extraction whose envelope carries a cross-check record, whether the comparison was
+    performed or declined, and a decline's reason as the record gives it — on stderr, where
+    the extraction's notes are, and not in the run report. One line, rendered from the
+    envelope's record alone (:func:`gebra.report.notes.cross_check_line`) under its own
+    ``cross-check`` label, neither a warning's nor a disclosure's. A compiled graph with a
+    builder carries a record; a builder, an LCEL fragment and a compiled graph with no builder
+    carry none, and get no line. ``side`` names the extraction on ``gebra diff``. The line is
+    no note and no finding, and it moves no exit code.
+    """
+    envelope = subject.envelope
+    if envelope is None:
+        return
+    surfaces = envelope.extracted_from.compiled
+    if surfaces is None or surfaces.cross_check is None:
+        return
+    _stderr().write(cross_check_line(surfaces.cross_check, where=side) + "\n")
 
 
 def _note_line(note: ExtractionNote, node_ids: tuple[str, ...]) -> str:

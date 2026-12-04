@@ -10,7 +10,10 @@ tool-error run report on the selected surface with the §2.6 stage named. **Then
 reference recorded verbatim. **Then the artifact**: the run report written on the selected
 surface — stdout, or ``--output`` — with extraction notes (the warnings, then the disclosures
 beside them) on stderr, in emission order, never dropped and never moving the exit code (§3.5,
-§5.2), and carried in the report itself as ``extraction_notes`` (CLI-12).
+§5.2), and carried in the report itself as ``extraction_notes`` (CLI-12). A run that passed
+``--cross-check`` asked extraction for the builder-primary cross-check (DEC-47 §3.2), and its
+outcome follows the notes on stderr — performed, or declined with the record's reason — and
+nowhere in the report (DEC-47 §3.4).
 
 The verb reaches no verdict of its own and returns ``gate.exit_code`` from the report it
 rendered (§3.1); the one exit outside the report is the §3.4 usage error's ``2``, raised
@@ -29,6 +32,7 @@ from gebra.cli.common import (
     UsageFailure,
     split_arguments,
     unknown_flag_problems,
+    write_cross_check_outcome,
     write_extraction_notes,
 )
 from gebra.cli.invocation import StrictReading
@@ -93,6 +97,8 @@ class VerifyRequest:
         color: ``--color``/``--no-color``, or ``None`` for auto-detection (§5.1).
         flag_vocabulary: The verb's declared flag spellings — §5.4's closed vocabulary for
             unknown-flag suggestions.
+        cross_check: ``--cross-check`` — ``extracted`` mode only: ask extraction for the
+            builder-primary cross-check and show its outcome on stderr (DEC-47 §3.2, §3.4).
     """
 
     arguments: tuple[str, ...]
@@ -108,6 +114,7 @@ class VerifyRequest:
     output: str | None
     color: bool | None
     flag_vocabulary: tuple[str, ...]
+    cross_check: bool = False
 
 
 def run_verify(request: VerifyRequest) -> int:
@@ -132,6 +139,10 @@ def run_verify(request: VerifyRequest) -> int:
         return report.gate.exit_code
 
     _write_extraction_notes(subject)
+    if request.cross_check:
+        # DEC-47 §3.4: the outcome of the cross-check this run asked for, beside the notes and
+        # never in the report — from the envelope's record, re-deriving nothing.
+        write_cross_check_outcome(subject)
     # The run report carries what extraction said (REPORT-FORMAT-SPEC §1.2, `extraction_notes`;
     # CLI-12), and stderr keeps saying it too (§5.2, unchanged): a report written to a file, a
     # pipe or a CI log is whole, and a terminal shows each note in both places.
@@ -214,14 +225,15 @@ def _mode_problems(
     unknown_flags: tuple[str, ...],
     selectors: list[tuple[str, str]],
 ) -> list[str]:
-    """The per-mode flag restrictions: ``--sidecar`` and ``--call`` are ``extracted``-only.
+    """The per-mode flag restrictions: ``--sidecar``, ``--call`` and ``--cross-check`` are
+    ``extracted``-only.
 
     Asked only when the invocation determines exactly one subject whose mode the grammar
     can name (§2.2 is pure grammar, so nothing is read or imported here); an invocation
     whose subject is already in question gets those problems instead, not a pile of
     dependent ones.
     """
-    if request.sidecar is None and not request.call:
+    if request.sidecar is None and not request.call and not request.cross_check:
         return []
     mode = _requested_mode(request, positional, unknown_flags, selectors)
     if mode is None or mode == "extracted":
@@ -236,6 +248,11 @@ def _mode_problems(
         problems.append(
             f"--call applies to an import-reference subject only (CLI-SPEC §2.4); "
             f"this subject is {mode}"
+        )
+    if request.cross_check:
+        problems.append(
+            f"--cross-check applies to an import-reference subject only (CLI-SPEC §4.1): "
+            f"only an extraction takes a cross-check, and this subject is {mode}"
         )
     return problems
 
@@ -280,7 +297,10 @@ def _resolve(request: VerifyRequest, positional: tuple[str, ...]) -> ResolvedSub
         return resolve_ir_document(request.ir_path)
     if request.import_ref is not None:
         return resolve_import_reference(
-            request.import_ref, call=request.call, sidecar=request.sidecar
+            request.import_ref,
+            call=request.call,
+            sidecar=request.sidecar,
+            cross_check=request.cross_check,
         )
     if request.snapshot_version is not None:
         return resolve_snapshot(request.snapshot_version, request.store_dir)
@@ -290,7 +310,9 @@ def _resolve(request: VerifyRequest, positional: tuple[str, ...]) -> ResolvedSub
         return resolve_ir_document(target)
     if mode == "snapshot":
         return resolve_snapshot(target, request.store_dir)
-    return resolve_import_reference(target, call=request.call, sidecar=request.sidecar)
+    return resolve_import_reference(
+        target, call=request.call, sidecar=request.sidecar, cross_check=request.cross_check
+    )
 
 
 def _tool_error_report(refusal: Refusal, strict: StrictPolicy) -> RunReport:

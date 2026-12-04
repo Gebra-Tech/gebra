@@ -1,10 +1,12 @@
 """The builder-primary path takes LangGraph's drawing only when asked (DEC-47; EX-41).
 
-The tripwires of DEC-47 §4's items (a) to (e), (g) and (i), the part of item (h) that holds while
-the CLI and the plugin have no flag, and the box beside §4's items — a node whose runnable is a
-chain holding no graph, and ``extract_compiled`` handed a dispatch whose request is unset. Item
-(f) and the guarded children's two arms of item (k) are in those children
-(``tests/extraction/test_compiled.py``, ``test_runtime.py``, ``test_disclosures.py``).
+The tripwires of DEC-47 §4's items (a) to (e), (g) and (i), the part of item (h) that holds of a
+CLI or plugin run without its cross-check flag, and the box beside §4's items — a node whose
+runnable is a chain holding no graph, and ``extract_compiled`` handed a dispatch whose request is
+unset. Item (f) and the guarded children's two arms of item (k) are in those children
+(``tests/extraction/test_compiled.py``, ``test_runtime.py``, ``test_disclosures.py``); item (h)
+whole — the surfaces run without and with their flag — is
+``tests/extraction/test_cross_check_flag_surfaces.py``'s.
 
 DEC-47 (ratified 2026-12-01) rules that a default ``gebra.extract()`` of a compiled graph with a
 builder calls no ``get_graph()`` on the compiled object or on any level a drawing of it would
@@ -396,7 +398,7 @@ def test_a_chain_holding_no_graph_is_drawn_for_no_stitching_asked_or_not(
     assert asked["counts"][:4] == [1, 1, 0, 1], asked["counts"]
 
 
-# ── item (h)'s part at this landing: the CLI, the plugin and snapshot() take the default ──────
+# ── item (h), without the flag: the CLI, the plugin and snapshot() take the default ──────────
 
 
 @pytest.mark.parametrize(
@@ -430,11 +432,13 @@ def test_the_surfaces_control_is_an_asked_extraction_of_the_same_target(
     assert control["counts"][4] >= 1, control["counts"]
 
 
-#: The CLI verbs' option spellings and the plugin's options as they stand at this landing; the
-#: flag that asks for the cross-check is EX-43's to add.
+#: The CLI verbs' option spellings and the plugin's options: the three verbs that hand a live
+#: object to ``gebra.extract()`` carry ``--cross-check`` and the plugin ``--gebra-cross-check``
+#: (DEC-47 §3.2; EX-43), and ``display`` and ``history``, which reach no live object, carry none.
 CLI_OPTIONS = {
     "diff": [
-        "--call", "--color", "--exit-code", "--no-color", "--output", "--sidecar", "--store", "-o",
+        "--call", "--color", "--cross-check", "--exit-code", "--no-color", "--output", "--sidecar",
+        "--store", "-o",
     ],
     "display": [
         "--color", "--format", "--ir", "--no-color", "--output", "--report", "--snapshot",
@@ -445,18 +449,20 @@ CLI_OPTIONS = {
         "--store", "--until", "-o",
     ],
     "snapshot": [
-        "--call", "--color", "--import", "--ir", "--no-color", "--quiet", "--sidecar", "--store",
+        "--call", "--color", "--cross-check", "--import", "--ir", "--no-color", "--quiet",
+        "--sidecar", "--store",
     ],
     "verify": [
-        "--call", "--color", "--format", "--gebra-strict", "--import", "--ir", "--no-color",
-        "--output", "--sidecar", "--snapshot", "--store", "--strict", "-o",
+        "--call", "--color", "--cross-check", "--format", "--gebra-strict", "--import", "--ir",
+        "--no-color", "--output", "--sidecar", "--snapshot", "--store", "--strict", "-o",
     ],
 }  # fmt: skip
-PLUGIN_OPTIONS = ["--gebra-select", "--gebra-skip", "--gebra-strict"]
+PLUGIN_OPTIONS = ["--gebra-cross-check", "--gebra-select", "--gebra-skip", "--gebra-strict"]
 
 
-def test_the_verbs_option_lists_are_unchanged() -> None:
-    """Neither surface has a flag to ask with until EX-43 lands."""
+def test_the_verbs_carry_the_cross_check_flag_and_nothing_else_new() -> None:
+    """``--cross-check`` on the three verbs that hand a live object to ``extract()``, and every
+    other option as it was."""
     command = _command()
     verbs: dict[str, Any] = getattr(command, "commands", {})
     found = {
@@ -472,8 +478,8 @@ def test_the_verbs_option_lists_are_unchanged() -> None:
     assert found == CLI_OPTIONS
 
 
-def test_the_plugins_option_list_is_unchanged() -> None:
-    """The plugin's three D-10 flags, and no other."""
+def test_the_plugin_carries_its_cross_check_flag_beside_the_three_gate_flags() -> None:
+    """The plugin's three D-10 gate flags and ``--gebra-cross-check``, and no other."""
 
     class _Group:
         def __init__(self) -> None:

@@ -11,7 +11,9 @@ digest the gate saw. **Then the eligibility run**: :func:`gebra.verify.verify` o
 resolved IR. A run that reached no verdict records nothing and is exit ``2``. **Then the
 engine**: :func:`gebra.snapshot.record` (or :func:`~gebra.snapshot.record_document`, for
 the document mode), which applies §0.2's recording rule — this verb hands the report over
-and renders the answer; it re-derives nothing and has no bypass flag.
+and renders the answer; it re-derives nothing and has no bypass flag. With ``--cross-check``
+the one extraction asks for the builder-primary cross-check (DEC-47 §3.2), and its outcome
+follows the notes on stderr (DEC-47 §3.4); what is recorded does not carry it.
 
 **Exit codes are §3.2's ``snapshot`` row.** ``0`` — the store call completed, a snapshot
 recorded or nothing moved; ``1`` — only the §0.2 refusal, a reached verdict whose FATAL
@@ -39,6 +41,7 @@ from gebra.cli.common import (
     split_arguments,
     strict_refusal_problems,
     unknown_flag_problems,
+    write_cross_check_outcome,
     write_extraction_notes,
 )
 from gebra.cli.render import elide_digest, heading, kv, write_lines
@@ -90,6 +93,8 @@ class SnapshotRequest:
             no gate).
         color: ``--color``/``--no-color``, or ``None`` for auto-detection (§5.1).
         flag_vocabulary: The verb's declared flag spellings, for §5.4 suggestions.
+        cross_check: ``--cross-check`` — ``extracted`` mode only: ask extraction for the
+            builder-primary cross-check and show its outcome on stderr (DEC-47 §3.2, §3.4).
     """
 
     arguments: tuple[str, ...]
@@ -103,6 +108,7 @@ class SnapshotRequest:
     strict: StrictReading
     color: bool | None
     flag_vocabulary: tuple[str, ...]
+    cross_check: bool = False
 
 
 def run_snapshot(request: SnapshotRequest) -> int:
@@ -126,6 +132,8 @@ def run_snapshot(request: SnapshotRequest) -> int:
         return 2
 
     write_extraction_notes(subject)
+    if request.cross_check:
+        write_cross_check_outcome(subject)  # DEC-47 §3.4: beside the notes, never recorded
     # The eligibility report is the run report of an extraction like any other, so it
     # carries what extraction said (CLI-12) — the refusal path below renders it whole.
     report = with_extraction_notes(
@@ -207,6 +215,11 @@ def _usage_problems(
                 f"--call applies to an import-reference subject only (CLI-SPEC §2.4); "
                 f"this subject is {mode}"
             )
+        if request.cross_check:
+            problems.append(
+                f"--cross-check applies to an import-reference subject only (CLI-SPEC §4.2): "
+                f"only an extraction takes a cross-check, and this subject is {mode}"
+            )
     return tuple(problems)
 
 
@@ -240,7 +253,10 @@ def _resolve(request: SnapshotRequest, positional: tuple[str, ...]) -> ResolvedS
         return resolve_ir_document(request.ir_path)
     if request.import_ref is not None:
         return resolve_import_reference(
-            request.import_ref, call=request.call, sidecar=request.sidecar
+            request.import_ref,
+            call=request.call,
+            sidecar=request.sidecar,
+            cross_check=request.cross_check,
         )
     target = positional[0]
     mode = detect_mode(target)
@@ -248,7 +264,9 @@ def _resolve(request: SnapshotRequest, positional: tuple[str, ...]) -> ResolvedS
         return resolve_ir_document(target)
     if mode == "snapshot":  # pragma: no cover - refused as usage before resolution
         raise AssertionError("a snapshot-mode target must be refused by usage validation")
-    return resolve_import_reference(target, call=request.call, sidecar=request.sidecar)
+    return resolve_import_reference(
+        target, call=request.call, sidecar=request.sidecar, cross_check=request.cross_check
+    )
 
 
 def _record(request: SnapshotRequest, subject: ResolvedSubject, report: RunReport) -> int:

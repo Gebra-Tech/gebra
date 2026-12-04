@@ -1011,7 +1011,8 @@ def run(built: Built) -> dict[str, Any]:
 
 
 def _surfaces(path: Any) -> dict[str, Any]:
-    """The part of item (h) that holds while neither surface has a flag, and its asked control."""
+    """Item (h) for a surface run without its flag, and its asked control (the surfaces run with
+    their flag are ``tests/sample_workflows/cross_check_surfaces.py``'s)."""
     import gebra
     from gebra.cli.app import main
     from gebra.pytest_plugin import verify_target

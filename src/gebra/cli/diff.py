@@ -55,6 +55,7 @@ from gebra.cli.common import (
     split_arguments,
     strict_refusal_problems,
     unknown_flag_problems,
+    write_cross_check_outcome,
     write_extraction_notes,
 )
 from gebra.cli.render import blank, elide_digest, heading, kv, render_lines, write_lines
@@ -114,6 +115,9 @@ class DiffRequest:
         strict: The pre-parse §3.3 reading, refused here — this verb has no gate.
         color: ``--color``/``--no-color``, or ``None`` for auto-detection (§5.1).
         flag_vocabulary: The verb's declared flag spellings, for §5.4 suggestions.
+        cross_check: ``--cross-check`` — every import-reference side's extraction asks for the
+            builder-primary cross-check, and each side's outcome is shown on stderr, the side
+            named (DEC-47 §3.2, §3.4).
     """
 
     arguments: tuple[str, ...]
@@ -126,6 +130,7 @@ class DiffRequest:
     strict: StrictReading
     color: bool | None
     flag_vocabulary: tuple[str, ...]
+    cross_check: bool = False
 
 
 def run_diff(request: DiffRequest) -> int:
@@ -214,8 +219,8 @@ def _usage_problems(
     The dependent-problem discipline is the other verbs': with an unknown flag in the
     invocation the positional picture is unreliable, so side-arity and per-side-mode
     problems wait for an invocation whose flags all parsed. The two flag rules that need
-    the sides' *modes* (``--sidecar``'s exactly-one-import-side rule and ``--call``'s
-    at-least-one) are asked only when both sides' grammar resolves — a side whose shape is
+    the sides' *modes* (``--sidecar``'s exactly-one-import-side rule, and ``--call``'s and
+    ``--cross-check``'s at-least-one) are asked only when both sides' grammar resolves — a side whose shape is
     already in question gets that diagnostic instead, at resolution.
     """
     problems: list[str] = strict_refusal_problems("diff", request.strict)
@@ -251,6 +256,11 @@ def _usage_problems(
         problems.append(
             "--call applies to an import-reference side (CLI-SPEC §2.4, §4.3), and "
             "neither side is one"
+        )
+    if request.cross_check and import_sides == 0:
+        problems.append(
+            "--cross-check applies to an import-reference side (CLI-SPEC §4.3): only an "
+            "extraction takes a cross-check, and neither side is one"
         )
     return tuple(problems)
 
@@ -308,7 +318,9 @@ def _resolve_side(
     """One side to a :data:`~gebra.diff.topology.DiffSubject`, with the side named on failure.
 
     ``--sidecar`` reaches only an import-reference side (usage validation held it to
-    exactly one), and ``--call`` reaches every import-reference side (§4.3).
+    exactly one), and ``--call`` and ``--cross-check`` reach every import-reference side
+    (§4.3); a side that asked for the cross-check has its outcome shown, named, after its
+    notes (DEC-47 §3.4).
     """
     try:
         mode = detect_mode(target)
@@ -316,10 +328,14 @@ def _resolve_side(
             return stored_snapshot(store, target)
         if mode == "ir-document":
             return resolve_ir_document(target).ir
-        subject = resolve_import_reference(target, call=request.call, sidecar=request.sidecar)
+        subject = resolve_import_reference(
+            target, call=request.call, sidecar=request.sidecar, cross_check=request.cross_check
+        )
     except Refusal as refusal:
         raise Refusal(refusal.stage, f"{side} {target!r}: {refusal.detail}") from refusal
     write_extraction_notes(subject)
+    if request.cross_check:
+        write_cross_check_outcome(subject, side=side)
     return subject.ir
 
 

@@ -77,7 +77,8 @@ asserted in `tests/extraction/test_compiled.py`.
 | 6 | a builderless `PregelProtocol` object's network call (`RemoteGraph`) | `SocketOpeningPregel`; the child also asserts `langgraph.pregel.remote` never enters `sys.modules` |
 
 Since DEC-47 (EX-41) a drawing on the builder-primary path is taken only when the caller asks
-for the cross-check (`cross_check=True`). A default extraction of a compiled graph with a builder
+for the cross-check — `cross_check=True`, or, since EX-43, the CLI's `--cross-check` and the
+pytest plugin's `--gebra-cross-check`, which hand `extract()` that keyword. A default extraction of a compiled graph with a builder
 calls no `get_graph()` on the compiled object or on any level a drawing of it would recurse into,
 and enters no gate for a drawing — neither the gate's scan of the drawing's scope
 (`get_subgraphs(recurse=True)`) nor its tests of an admitted object — and its record says the
@@ -1835,10 +1836,11 @@ compiled graph with a builder takes no `get_graph()` drawing: `compiled.py`'s
 `Dispatch.cross_check` is set, which `extract(..., cross_check=True)` sets, and otherwise records
 the cross-check as not requested without reading the compiled object. What the gate admits, the
 compiled-only path and the reads of gebra's own are unchanged (§2 above). The CLI's verbs that hand
-a live object to `extract()`, the pytest plugin and `gebra.snapshot.snapshot()` take the default.
+a live object to `extract()`, the pytest plugin and `gebra.snapshot.snapshot()` take the default —
+the CLI and the plugin unless their flag asks, which EX-43 adds (below).
 
 `tests/extraction/test_cross_check_on_request.py` holds the tripwires of DEC-47 §4's items (a)
-to (e), (g) and (i), the part of item (h) that holds while the CLI and the plugin have no flag,
+to (e), (g) and (i), the part of item (h) that holds of a CLI or plugin run without its flag,
 and the box beside DEC-47 §4's items (a node whose runnable is a chain holding no graph;
 `extract_compiled` handed a `Dispatch` with the member unset, and set); item (f) and the guarded
 children's two arms are in `test_compiled.py`'s, `test_runtime.py`'s and `test_disclosures.py`'s
@@ -1913,6 +1915,62 @@ two second-kind children (`test_dispatch.py`'s, `test_travel_booking.py`'s) keep
 and assert the record not requested and no gate entered, with the asked extraction as the count's
 control.
 
+### EX-43 — one flag each on the CLI and the pytest plugin asks for the cross-check
+
+No extraction path is added, and none reaches further than `extract(..., cross_check=True)` has
+since EX-41. `gebra verify`, `gebra snapshot` and `gebra diff` take `--cross-check`, which
+`gebra.cli.resolve.resolve_import_reference` hands to `extract()` as its `cross_check` keyword for
+an import-reference subject; the pytest plugin takes `--gebra-cross-check`, which
+`gebra.pytest_plugin.resolve_ir` hands to `extract()` the same way for every extraction the session
+makes. Neither surface calls anything of its own: the drawing a flagged run takes is the
+cross-check's, behind the gate, with the residue §5 and EX-41's entry record — rows A1 to A13, and
+rows B1 to B3 and T beside gebra's own reads, a list of what was measured and not a census — and
+without its flag every surface takes the library's default and takes no drawing. The line a
+flagged run shows is rendered by `gebra.report.notes.cross_check_line` from the envelope's record,
+reading its `requested`, `performed` and `declined` and nothing of the workflow; a reason that is a
+`str` subclass is copied through `str.__str__`, which runs none of its methods
+(`tests/report/test_cross_check_line.py`, a recording reason with its control).
+
+`tests/extraction/test_cross_check_flag_surfaces.py` holds DEC-47 §4's item (h): inside the
+compiled path's guarded child (`test_compiled.py`'s `_TRIPWIRE`, through its prelude), nine
+surface arms — `gebra verify` by reference with and without `--strict` and by `--import`, `gebra
+snapshot` by reference and by `--import`, the plugin's `verify_target` with and without a strict
+policy, its `resolve_ir` and its `check_freshness` — run over six targets (a compiled graph whose
+drawing the gate admits, one whose drawing it declines — `sentinel_compiled`'s armed channel —,
+one whose comparison diverges, a builder, a builderless `Pregel` and an LCEL runnable), with `gebra
+diff` over two pairs, each without and with the flag, and `gebra.snapshot.snapshot()`, which has no
+flag, once. Wrappers that record and then call the library's own function with
+the same arguments count the builder-primary extractions, the gate entries inside and outside one,
+the drawings and every `Pregel.get_graph` and `Pregel.get_subgraphs` call, and keep what each
+`gebra.extract()` the surface made returned. Unflagged: no gate entered for a drawing, no drawing,
+no `get_graph()`, each record not requested, no line. Flagged: the gate entered once for each
+builder-primary extraction, each record requested and performed or declined with the gate's own
+reason, and the line on the surface's stream for every `gebra verify`, `gebra snapshot` and
+`gebra diff` arm and the plugin's `verify_target`, with and without strict. Either way the document, the exit code and the run
+report outside its divergence notes are equal, with and without strict; no gate, drawing or getter
+call happens outside an extraction, and no target ledger grows after an arm's last extraction has
+returned or between two of its extractions, each check shown seeing what it looks for by an armed
+control in the same child (`_controls()`) — the line re-derives nothing.
+`tests/cli/test_cross_check_flag.py` and `tests/plugin/test_cross_check_flag.py` run the flags' own
+entry points — `gebra.cli.main`, and real inner pytest sessions over the marker, `gebra_graph`,
+`gebra_verification` and the freshness marker — in the test's own process: the flagged tests carry
+the `drawing_gate_tripwire` marker, and the unflagged ones count the gate by hand, with the flagged
+run as the count's control. Every node, router and lambda body the targets hold records and
+raises — into `cross_check_shapes.BODIES`, or, for the armed-channel graph and the builderless
+`Pregel`, into `sentinel_graph.TRIPPED` as its `SentinelExecutedError` is constructed — and each
+test asserts that no entry is added to those ledgers, nor to `sentinel_compiled.TRIPPED` but the
+licensed `ValueType` read. A mutation table on scratch copies forced ten sites that read either
+flag to `True`, then to `False`, one at a time — the call site at which each surface hands its
+flag on toward an extraction (the marker's items, the freshness marker, `gebra_graph`,
+`gebra_verification`, `gebra verify` and `gebra snapshot` by reference and by `--import`, and
+`gebra diff`'s sides) and the closing report's read of the plugin's flag: each of the twenty
+mutants left at least one test of the three modules red. The table is no census of the sites that
+read a flag: among those it did not force are the three verbs' hand-off of the parsed flag to their
+requests (`gebra.cli.app`), the CLI's three line gates and its usage checks, and the plugin's two
+conditions on recording a line. Besides
+this entry, §2's and §5's sentences on how a caller asks and EX-41's entry's sentences on the
+flags changed.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 The `get_graph()` gate admits an object as stock-substrate by its `__module__` top-level package
@@ -1932,8 +1990,9 @@ extraction of an **honest** workflow — including one with honestly-custom chan
 or mappers, which are correctly declined by provenance — runs no node, router, tool, LLM, or network
 call, and no user callable the six pinned routes would reach. Since DEC-47 (EX-41) a default
 extraction of a compiled graph with a builder takes no drawing at all, so none of the drawing's
-reads below runs through it; they run in a cross-check the caller asks for and in the
-compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Beyond that,
+reads below runs through it; they run in a cross-check the caller asks for —
+`cross_check=True`, or the CLI's `--cross-check` and the plugin's `--gebra-cross-check` (EX-43) —
+and in the compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Beyond that,
 what follows is a list of the reads measured so far, not a census — whether it is complete is not
 known: the drawing also
 reads the compiled object's `config` and merges its contents, so methods of non-plain values an

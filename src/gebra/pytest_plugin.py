@@ -115,6 +115,23 @@ finding (§P-02.3: "structured, display-adjacent, never gate-bearing"; §2.1: no
 a gate on their own"), so it never fails an item on its own and it carries no claim class; it
 fails one only by being promoted, and then it is the promotion that failed it.
 
+**The cross-check, on request.** ``--gebra-cross-check`` asks every extraction the session
+makes — the marker's items, ``gebra_graph``, ``gebra_verification`` and the freshness marker's —
+for the builder-primary cross-check (DEC-47 §3.2): LangGraph's drawing of a compiled graph with
+a builder, taken behind the hazard gate, which may decline it, and compared with the builder's
+reading. Off, the plugin takes the library's default, and a compiled graph with a builder is
+extracted with no drawing. On, the closing ``gebra`` section shows the cross-check's outcome
+where it shows an extraction's notes (DEC-47 §3.4): whether the comparison was performed or
+declined, and a decline's reason as the record gives it — one ``cross-check:`` line, under a
+label that is neither a warning's nor a disclosure's, rendered from the record alone. It is
+shown once per target block, where the target's notes are — the marker's items each extract the
+same target, and a block keeps the first item's — and once per item for ``gebra_graph``, beside
+its notes, and for the freshness marker, which shows no other extraction note, beside any
+``builder-compiled-divergence`` warning an asked-for comparison raised. A builder, an LCEL
+fragment and a compiled graph with no builder carry no record and show no line. The line is no extraction note and no finding: it fails no item, moves no exit code and
+adds nothing to the run report, which carries a ``builder-compiled-divergence`` note only when
+an asked-for comparison found one.
+
 **The freshness marker — has the store kept up with the definition?** ``@pytest.mark.
 gebra_freshness`` marks a graph-producing function the same way, and its one item fails when
 the workflow it returns is not the snapshot the store currently holds (brief D-11 In-Scope 7:
@@ -138,13 +155,15 @@ change is safe (P-12 ``evolution-safety`` has no validator in this release).
 :func:`check_freshness` is the
 same question programmatically, for a suite that would rather assert on the outcome.
 
-**Never-invokes (WA-07).** *gebra* runs nothing on this path. It calls the function you
+**Never-invokes (WA-07).** The plugin calls the function you
 marked — which is your code, called exactly as pytest would call any test function, and the
 marker asks you to make it a graph *producer* rather than enforcing that it is one — and hands
 what that returns to :func:`gebra.extract`, which imports and inspects but never invokes
 (INTROSPECTION-SPEC §1). From there on: no node body, router or tool is called, no model is
-contacted, no connection is opened, and a builder handed in is never compiled. Three tripwires,
-because the claim has two halves that one guard cannot hold both of, and two live-object
+contacted, no connection is opened, and a builder handed in is never compiled. LangGraph's
+drawing — taken for a compiled graph with no builder, and under ``--gebra-cross-check`` for the
+cross-check — can still run code of yours at the positions ``tests/never_invokes_audit.md``
+lists. Three tripwires, because the claim has two halves that one guard cannot hold both of, and two live-object
 surfaces.
 ``tests/plugin/test_plugin.py`` covers the **live-object** half for the ``gebra`` marker: it
 runs inner pytest sessions over the sentinel-guarded travel-booking agent — whose nine node
@@ -195,6 +214,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from gebra.audit.models import FreshnessOutcome
+    from gebra.extraction.envelope import ExtractionEnvelope
     from gebra.ir import WorkflowIR
     from gebra.verify import (
         Advisory,
@@ -222,6 +242,7 @@ if TYPE_CHECKING:
 __all__ = [
     "BLOCKING_SEVERITIES",
     "CHECK_PARAM",
+    "CROSS_CHECK_OPTION",
     "FRESHNESS_MARKER",
     "MARKER",
     "NOTES_KEY",
@@ -230,6 +251,7 @@ __all__ = [
     "SKIP_OPTION",
     "STRICT_OPTION",
     "WORKFLOW_FIXTURE",
+    "CrossCheckRecord",
     "ExtractionNote",
     "FreshnessCheck",
     "GatePolicy",
@@ -297,10 +319,15 @@ _BARE_STRICT: Final = object()
 SELECT_OPTION: Final = "--gebra-select"
 #: ``--gebra-skip`` — its complement.
 SKIP_OPTION: Final = "--gebra-skip"
+#: ``--gebra-cross-check`` — the request for the builder-primary cross-check (DEC-47 §3.2). Not a
+#: gate flag: it moves no exit code and fails no item.
+CROSS_CHECK_OPTION: Final = "--gebra-cross-check"
 
 #: The run's collected notes, keyed off the ``Config`` rather than a module global — D-10's
 #: plugin-conflict mitigation asks for no global state, and a module global would also leak
-#: between the nested sessions ``pytester`` runs in-process.
+#: between the nested sessions ``pytester`` runs in-process. On a run that passed
+#: ``--gebra-cross-check`` it also holds the cross-check outcome lines of the surfaces that have
+#: no report block (``gebra_graph``, the freshness marker), which are no extraction notes.
 NOTES_KEY: Final[pytest.StashKey[list[tuple[str, str]]]] = pytest.StashKey()
 
 #: The run's verified targets, in first-seen order, for the closing report. Keyed by the item
@@ -407,6 +434,33 @@ class ExtractionNote:
 
 
 @dataclass(frozen=True)
+class CrossCheckRecord:
+    """An extraction's cross-check record (DEC-47 §3.3), as plain values.
+
+    The flattened twin of :class:`gebra.extraction.envelope.CrossCheck`, for the reason
+    :class:`ExtractionNote` is flattened: this shape is annotated on the fixture-only path too,
+    where the extraction models are not importable without the substrate. The three members the
+    outcome line reads, copied from the envelope's record and nothing else.
+
+    Attributes:
+        requested: Whether the extraction asked for the cross-check.
+        performed: Whether the comparison ran.
+        declined: Why a cross-check that was asked for did not run, as the record gives it.
+    """
+
+    requested: bool
+    performed: bool
+    declined: str | None = None
+
+    def render(self) -> str:
+        """The outcome line of DEC-47 §3.4 — the one the CLI writes for an extraction, word for
+        word (D-12's shared vocabulary)."""
+        from gebra.report.notes import cross_check_line
+
+        return cross_check_line(self)
+
+
+@dataclass(frozen=True)
 class TargetVerification:
     """One target, resolved to IR and verified — the whole per-target answer, once.
 
@@ -418,11 +472,15 @@ class TargetVerification:
         extraction_notes: What this extraction said, flattened: the INTROSPECTION-SPEC §8
             warnings, then the disclosures beside them, the same records the report carries.
             Empty on the fixture-only path, where nothing was extracted.
+        cross_check: The extraction's cross-check record, flattened — ``None`` where the
+            envelope carries none (a builder, an LCEL fragment, a compiled graph with no
+            builder) and on the fixture-only path. Never part of :attr:`report` (DEC-47 §3.4).
     """
 
     target: str
     report: RunReport
     extraction_notes: tuple[ExtractionNote, ...] = ()
+    cross_check: CrossCheckRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -577,7 +635,10 @@ class GatePolicy:
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Declare the three D-10 In-Scope 2 gate flags.
+    """Declare the three D-10 In-Scope 2 gate flags, and the cross-check request beside them.
+
+    ``--gebra-cross-check`` is no gate flag: it asks the session's extractions for the
+    builder-primary cross-check (DEC-47 §3.2) and moves no gate — see this module's docstring.
 
     ``--gebra-strict`` takes an **optional** value because §0.2 specifies two forms under one
     spelling: bare promotes every WARNING in the run, ``=<slug>[,<slug>…]`` promotes only the
@@ -621,6 +682,20 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help=(
             f"Generate no item for these properties. Repeatable, comma-separated. Applied "
             f"after {SELECT_OPTION}."
+        ),
+    )
+    group.addoption(
+        CROSS_CHECK_OPTION,
+        action="store_true",
+        default=False,
+        help=(
+            "Ask every extraction this session makes for the builder-primary cross-check "
+            "(DEC-47): LangGraph's drawing of a compiled graph with a builder, taken behind the "
+            "hazard gate, which may decline it, and compared with the builder's reading. The "
+            "closing gebra report then shows whether it was performed or declined, once per "
+            "target block and once per gebra_graph or freshness item; a builder, an LCEL "
+            "fragment or a graph with no builder has no cross-check and shows no line. Fails "
+            "no item and moves no exit code."
         ),
     )
 
@@ -732,6 +807,12 @@ def gate_policy(config: pytest.Config | None = None) -> GatePolicy:
     return GatePolicy(strict=STRICT_OFF)
 
 
+def _cross_check_requested(config: pytest.Config) -> bool:
+    """Whether this session passed ``--gebra-cross-check`` (DEC-47 §3.2)."""
+    name = CROSS_CHECK_OPTION.removeprefix("--").replace("-", "_")
+    return bool(config.getoption(name, default=False))
+
+
 # ── The programmatic path: target → IR → run report → item outcomes ──────────────────────
 
 
@@ -789,6 +870,9 @@ class Resolution:
             the disclosures beside them — if anything.
         report_notes: The same notes as the run report carries them
             (:class:`gebra.verify.ExtractionNote`), for :func:`verify_target` to attach.
+        cross_check: The envelope's cross-check record, flattened, or ``None`` where it carries
+            none — a builder, an LCEL fragment, a compiled graph with no builder — and on the
+            fixture-only path.
     """
 
     ir: WorkflowIR
@@ -797,9 +881,12 @@ class Resolution:
     sidecar: str | None = None
     notes: tuple[ExtractionNote, ...] = ()
     report_notes: tuple[ReportExtractionNote, ...] = ()
+    cross_check: CrossCheckRecord | None = None
 
 
-def resolve_ir(target: object, *, sidecar: str | None = None) -> Resolution:
+def resolve_ir(
+    target: object, *, sidecar: str | None = None, cross_check: bool = False
+) -> Resolution:
     """Reduce ``target`` to a :class:`~gebra.ir.WorkflowIR`, extracting only if it must.
 
     Two branches and no probing. A ``WorkflowIR`` is used as it stands — that is fixture-only
@@ -823,6 +910,10 @@ def resolve_ir(target: object, *, sidecar: str | None = None) -> Resolution:
             that recommendation matter: sidecar-filled annotations sit inside the
             ``graph_version`` hash scope, and they move P-04 and P-06 verdicts as well as the
             digest.
+        cross_check: Ask the extraction for the builder-primary cross-check —
+            ``gebra.extract()``'s own keyword, handed on unchanged (DEC-47 §3.2) and what
+            ``--gebra-cross-check`` sets. Unused on the fixture-only path, which extracts
+            nothing.
 
     Raises:
         GebraTargetError: if extraction refused the object, naming the object type and the
@@ -837,7 +928,7 @@ def resolve_ir(target: object, *, sidecar: str | None = None) -> Resolution:
     from gebra.verify import extraction_notes_of
 
     try:
-        envelope = extract(target, sidecar=sidecar)
+        envelope = extract(target, sidecar=sidecar, cross_check=cross_check)
     except ExtractionError as error:
         # The type and the reason are what INTROSPECTION-SPEC §2 makes the refusal carry, and
         # `pytest.fail(pytrace=False)` drops the `__cause__` chain the exception object holds
@@ -855,6 +946,18 @@ def resolve_ir(target: object, *, sidecar: str | None = None) -> Resolution:
         sidecar=envelope.extracted_from.sidecar,
         notes=tuple(_flattened(note) for note in report_notes),
         report_notes=report_notes,
+        cross_check=_flattened_cross_check(envelope),
+    )
+
+
+def _flattened_cross_check(envelope: ExtractionEnvelope) -> CrossCheckRecord | None:
+    """The envelope's cross-check record as plain values, or ``None`` where it carries none."""
+    surfaces = envelope.extracted_from.compiled
+    record = None if surfaces is None else surfaces.cross_check
+    if record is None:
+        return None
+    return CrossCheckRecord(
+        requested=record.requested, performed=record.performed, declined=record.declined
     )
 
 
@@ -877,6 +980,7 @@ def verify_target(
     source: str,
     sidecar: str | None = None,
     strict: StrictPolicy | None = None,
+    cross_check: bool = False,
 ) -> TargetVerification:
     """Resolve ``target`` to IR and run :func:`gebra.verify.verify` over it, once.
 
@@ -890,18 +994,22 @@ def verify_target(
             unchanged; ``None`` is strict off. What ``--gebra-strict`` fills, and the reason
             §2.3's promotion reach is implemented once — inside ``verify()`` — instead of a
             second time here.
+        cross_check: Ask the extraction for the builder-primary cross-check, per
+            :func:`resolve_ir` — what ``--gebra-cross-check`` sets. The run report is the same
+            either way but for a ``builder-compiled-divergence`` note an asked-for comparison
+            may add; the record rides beside it, never in it.
 
     Returns:
         The :class:`TargetVerification`: the run report — carrying the extraction notes when
         the target was extracted (REPORT-FORMAT-SPEC §1.2; CLI-12) — plus the same notes,
-        flattened.
+        flattened, and the extraction's cross-check record, flattened, where it has one.
 
     Raises:
         GebraTargetError: if the target could not be reduced to IR.
     """
     from gebra.verify import STRICT_OFF, RunPolicy, SubjectRef, verify, with_extraction_notes
 
-    resolution = resolve_ir(target, sidecar=sidecar)
+    resolution = resolve_ir(target, sidecar=sidecar, cross_check=cross_check)
     reference = SubjectRef(
         source=source,
         input_mode=resolution.input_mode,
@@ -910,7 +1018,12 @@ def verify_target(
     )
     policy = RunPolicy(strict=strict if strict is not None else STRICT_OFF, subject=reference)
     report = with_extraction_notes(verify(resolution.ir, policy), resolution.report_notes)
-    return TargetVerification(target=name, report=report, extraction_notes=resolution.notes)
+    return TargetVerification(
+        target=name,
+        report=report,
+        extraction_notes=resolution.notes,
+        cross_check=resolution.cross_check,
+    )
 
 
 def owned_findings(report: PropertyReport) -> tuple[OwnedFinding, ...]:
@@ -1643,6 +1756,8 @@ def _render_run(
     where: str,
     verification: TargetVerification,
     itemized: tuple[PropertySlug, ...] | None = None,
+    *,
+    cross_check: bool = False,
 ) -> list[str]:
     """One verified target, carrying REPORT-FORMAT-SPEC §5.1's obligations onto a pytest run.
 
@@ -1669,6 +1784,10 @@ def _render_run(
     ``gebra_verification`` surface has no items at all), where the lines would describe
     something else.
 
+    ``cross_check`` is whether the session passed ``--gebra-cross-check``: on such a run the
+    extraction's cross-check outcome follows the subject line (DEC-47 §3.4), rendered from the
+    record the envelope carried — a run whose extraction carried none shows no line.
+
     What this is **not** is a machine format. PD-015 (the CLI-D1 ruling) puts the native JSON
     envelope and the SARIF projection on ``gebra verify --format`` — one emitter, owned by
     CLI-01/CLI-03 — and a second serialization invented in a pytest plugin would be a second
@@ -1688,6 +1807,8 @@ def _render_run(
             f"  {subject.source} · {_elide_digest(subject.graph_version)} · "
             f"ir {subject.ir_version} · {subject.input_mode}{version}{extractor}{sidecar}"
         )
+    if cross_check and verification.cross_check is not None:
+        lines.append(f"  {verification.cross_check.render()}")
     error = report.error
     if error is not None:
         # The §8 warnings come **before** the §2.4 early return, not after it. A run that
@@ -1852,9 +1973,16 @@ def pytest_terminal_summary(terminalreporter: Any) -> None:
     policy = config.stash.get(POLICY_KEY, None)
     subsetting = policy is not None and (policy.select is not None or policy.skip)
     itemized = enabled_properties_for(policy) if subsetting and policy is not None else None
+    cross_check = _cross_check_requested(config)
     terminalreporter.write_sep("=", "gebra")
     for where, block in verified.items():
-        for line in _render_run(where, block.verification, itemized if block.itemized else None):
+        lines = _render_run(
+            where,
+            block.verification,
+            itemized if block.itemized else None,
+            cross_check=cross_check,
+        )
+        for line in lines:
             terminalreporter.write_line(line)
     previous = None
     for where, note in collected:
@@ -2030,6 +2158,7 @@ def _verification_for(item: pytest.Function, check: GebraCheck) -> TargetVerific
         source=source,
         sidecar=check.sidecar,
         strict=gate_policy(item.config).strict,
+        cross_check=_cross_check_requested(item.config),
     )
 
 
@@ -2088,7 +2217,9 @@ def _read_freshness_marker(
     )
 
 
-def check_freshness(target: object, *, store: Path, sidecar: str | None = None) -> FreshnessOutcome:
+def check_freshness(
+    target: object, *, store: Path, sidecar: str | None = None, cross_check: bool = False
+) -> FreshnessOutcome:
     """Resolve ``target`` to IR and ask :func:`gebra.audit.freshness` about it.
 
     The programmatic half of the marker, for a suite that would rather hold the outcome than
@@ -2101,6 +2232,8 @@ def check_freshness(target: object, *, store: Path, sidecar: str | None = None) 
             written: a store that does not exist reads as an empty one, which is the
             ``unsnapshotted`` outcome rather than an error.
         sidecar: An explicit ``gebra.toml`` path, per :func:`resolve_ir`.
+        cross_check: Ask the extraction for the builder-primary cross-check, per
+            :func:`resolve_ir`. It changes no IR, so it changes no outcome.
 
     Returns:
         The :class:`~gebra.audit.models.FreshnessOutcome`.
@@ -2114,10 +2247,15 @@ def check_freshness(target: object, *, store: Path, sidecar: str | None = None) 
             (ir 1.1 — DEC-28) is checked like any other since card SD-13; the decline
             :func:`gebra.audit.freshness` used to make on it is lifted (PD-059).
     """
+    return _freshness_of(resolve_ir(target, sidecar=sidecar, cross_check=cross_check), store)
+
+
+def _freshness_of(resolution: Resolution, store: Path) -> FreshnessOutcome:
+    """:func:`gebra.audit.freshness` over an IR already resolved — the one engine call."""
     from gebra.audit import freshness
     from gebra.store import SnapshotStore
 
-    return freshness(resolve_ir(target, sidecar=sidecar).ir, store=SnapshotStore(store))
+    return freshness(resolution.ir, store=SnapshotStore(store))
 
 
 def _freshness_state_is_unsnapshotted(outcome: FreshnessOutcome) -> bool:
@@ -2192,7 +2330,22 @@ def _run_freshness(item: pytest.Function, marker: pytest.Mark) -> bool:
             "The function body must return the workflow whose snapshot is being checked — a "
             "StateGraph, a compiled graph, an LCEL Runnable, or a gebra WorkflowIR."
         )
-    outcome = check_freshness(target, store=check.store, sidecar=check.sidecar)
+    cross_check = _cross_check_requested(item.config)
+    resolution = resolve_ir(target, sidecar=check.sidecar, cross_check=cross_check)
+    if cross_check and resolution.cross_check is not None:
+        # DEC-47 §3.4: this item has no report block, so its extraction's cross-check outcome
+        # joins the closing report the way `gebra_graph`'s notes do — recorded before the
+        # comparison, so a check that cannot be made still shows what its extraction did. The
+        # `builder-compiled-divergence` warnings the comparison raised go beside it: this item
+        # shows no other extraction note, and a "performed" line with the divergence it found
+        # shown nowhere would read as a comparison that agreed.
+        divergences = [
+            f"note: {note.render()}"
+            for note in resolution.notes
+            if note.code == "builder-compiled-divergence"
+        ]
+        _record_notes(item.config, item.nodeid, [resolution.cross_check.render(), *divergences])
+    outcome = _freshness_of(resolution, check.store)
     if _freshness_state_is_restamped(outcome):
         # PD-059 D7b (ii) as ratified: the definition did not change — only its `ir_version`
         # stamp did — so the item passes, and the summary is surfaced as a warning attributed
@@ -2345,13 +2498,19 @@ def gebra_graph(
     Any extraction note — an INTROSPECTION-SPEC §8 warning or a disclosure — is recorded on
     this item and in the run's gebra summary rather than discarded: §8 makes them "never silently
     droppable", and this fixture returns only the IR, so dropping them here would be the
-    silent drop in a surface that never mentions it.
+    silent drop in a surface that never mentions it. Under ``--gebra-cross-check`` the
+    extraction's cross-check outcome is recorded in that summary too (DEC-47 §3.4).
     """
-    resolution = resolve_ir(gebra_workflow, sidecar=gebra_sidecar)
+    cross_check = _cross_check_requested(request.config)
+    resolution = resolve_ir(gebra_workflow, sidecar=gebra_sidecar, cross_check=cross_check)
     if resolution.notes:
         rendered = [f"  note: {note.render()}" for note in resolution.notes]
         _record_notes(request.config, request.node.nodeid, rendered)
         request.node.add_report_section("setup", _REPORT_SECTION, "\n".join(rendered))
+    if cross_check and resolution.cross_check is not None:
+        # DEC-47 §3.4: the outcome of the cross-check this session asked for, in the closing
+        # report beside this fixture's notes — never on the IR it returns.
+        _record_notes(request.config, request.node.nodeid, [resolution.cross_check.render()])
     return resolution.ir
 
 
@@ -2378,6 +2537,9 @@ def gebra_verification(
         # same run. `--gebra-select`/`--gebra-skip` deliberately do not — they subset *items*,
         # and this fixture's contract is the whole run, all thirteen outcomes included.
         strict=gate_policy(request.config).strict,
+        # `--gebra-cross-check` reaches this surface as it reaches the marker's items (DEC-47
+        # §3.2); the outcome is shown in this target's closing block.
+        cross_check=_cross_check_requested(request.config),
     )
     # Keyed off the *target* rather than the item, on the same terms as the marker path, so
     # that a marked function which also requests this fixture contributes one block here

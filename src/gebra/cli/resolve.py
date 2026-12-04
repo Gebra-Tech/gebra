@@ -281,7 +281,7 @@ def _unheld_label_detail(store: SnapshotStore, label: str) -> str:
 
 
 def resolve_import_reference(
-    reference: str, *, call: bool = False, sidecar: str | None = None
+    reference: str, *, call: bool = False, sidecar: str | None = None, cross_check: bool = False
 ) -> ResolvedSubject:
     """§2.1's ``extracted`` mode — §2.4's three steps, with its never-invokes boundary.
 
@@ -293,6 +293,12 @@ def resolve_import_reference(
     return value is the subject. The refusal is the default: without ``--call`` no
     attribute is ever called, so ``gebra verify pkg:main`` cannot start an application by
     accident.
+
+    ``cross_check`` is ``--cross-check`` (DEC-47 §3.2), handed to ``extract()`` as its own
+    keyword and nothing more: off, the extraction takes the library's default, which on a
+    compiled graph with a builder takes no drawing; on, it asks for the builder-primary
+    cross-check, taken behind the hazard gate, which may decline it. The record of what came
+    of it is the envelope's, carried here whole.
 
     Raises:
         Refusal: ``input`` for everything up to and including obtaining the object — a
@@ -354,7 +360,7 @@ def resolve_import_reference(
         workflow = attribute
 
     try:
-        envelope = extract(workflow, sidecar=sidecar)
+        envelope = extract(workflow, sidecar=sidecar, cross_check=cross_check)
     except ExtractionError as error:
         raise Refusal("extraction", str(error)) from error
     return ResolvedSubject(

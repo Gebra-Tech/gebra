@@ -378,8 +378,8 @@ subject under all three `verify` formats returns one exit code.
 
 ```
 gebra verify [TARGET] [--ir PATH | --import REF | --snapshot VERSION] [--store DIR]
-             [--sidecar PATH] [--call] [--strict[=SLUG,…]] [--format {human,json,sarif}]
-             [--output PATH] [--color | --no-color]
+             [--sidecar PATH] [--call] [--cross-check] [--strict[=SLUG,…]]
+             [--format {human,json,sarif}] [--output PATH] [--color | --no-color]
 ```
 
 Resolves a subject, obtains its IR, runs the registered validators over it, and writes the
@@ -392,6 +392,7 @@ code is the one the report's gate carries.
 | `--store` | directory | `./.gebra` | the store `--snapshot` resolves against |
 | `--sidecar` | path | discovered | the `gebra.toml` this extraction uses; `extracted` mode only |
 | `--call` | — | off | call the named attribute once, with no arguments, to obtain the workflow object |
+| `--cross-check` | — | off | ask the extraction for the cross-check and say on stderr whether it was performed or declined; `extracted` mode only ([below](#the-cross-check)) |
 | `--strict`, `--gebra-strict` | absent, bare, or `=<slug>[,<slug>…]` | absent | promote WARNING-grade records at the gate |
 | `--format` | `human`, `json`, `sarif` | `human` | which surface to write |
 | `--output`, `-o` | path | stdout | write the report to a file instead of stdout |
@@ -605,6 +606,36 @@ Both stderr and the report show a note, so an interactive terminal shows each on
 report written with `--output`, piped or captured by CI is whole on its own, and stderr stays the
 diagnostic channel a log reader has whatever surface stdout carries.
 
+### The cross-check
+
+A compiled graph that still has its builder is read from the builder. LangGraph can also draw
+the compiled graph, and comparing that drawing with the builder's reading — the
+**cross-check** — reports a topology on which the two disagree as a
+`builder-compiled-divergence` extraction warning; a builder edited after `compile()` is one way
+they come to disagree. The drawing is LangGraph's code, not gebra's: a provenance gate decides
+first whether to take it, and declines a graph that holds objects it does not admit, and a
+drawing the gate admits can still run code of yours at the positions
+`tests/never_invokes_audit.md` lists. So no verb takes it by default: without `--cross-check`
+its extraction records the cross-check as not requested and takes no drawing.
+
+`--cross-check` asks for it, on `verify`, `snapshot` and `diff`, for every import-reference
+subject the invocation extracts. A run that passes it says on stderr, after the extraction
+notes, what came of each extraction's cross-check — one line each, under the label
+`cross-check`, which is neither a warning's nor a disclosure's:
+
+- `cross-check: requested and performed — LangGraph's drawing was compared with the builder's reading`
+- `cross-check: requested and declined — ` followed by the gate's reason, as the extraction's
+  record gives it
+
+A comparison that finds the two disagree adds its `builder-compiled-divergence` warning, shown
+as any warning is — on stderr and in the report's `extraction_notes`. The `cross-check:` line
+itself is in no report, enters no count and moves no exit code, with or without `--strict`.
+`gebra diff` names the side each line is about (`cross-check (BEFORE): …`). A builder, an LCEL
+fragment and a compiled graph with no builder have no cross-check — the last is read from its
+drawing behind the gate, or refused at the boundary, flag or not — so a run on one shows no line. On an IR document or
+a stored snapshot nothing is extracted, and the flag is refused as a usage error rather than
+ignored.
+
 ### Strict mode
 
 ```
@@ -680,7 +711,7 @@ findings only, which promotion never reaches.
 
 ```
 gebra snapshot [TARGET] [--ir PATH | --import REF] [--store DIR] [--sidecar PATH]
-               [--call] [--quiet] [--color | --no-color]
+               [--call] [--cross-check] [--quiet] [--color | --no-color]
 ```
 
 Records a V.S.F.E-versioned snapshot of the resolved subject in the store, creating the store
@@ -692,6 +723,7 @@ on first write.
 | `--store` | directory | `./.gebra` | the store written to |
 | `--sidecar` | path | discovered | as `verify` |
 | `--call` | — | off | as `verify` |
+| `--cross-check` | — | off | as `verify`; what is recorded does not change |
 | `--quiet` | — | off | write only the recorded version label to stdout, or nothing when nothing was recorded |
 | `--color` / `--no-color` | — | auto-detected | force styled or plain output |
 | `--help`, `-h` | — | — | print usage and exit `0` |
@@ -767,8 +799,8 @@ is the guide to those rules.
 ## `gebra diff`
 
 ```
-gebra diff BEFORE AFTER [--store DIR] [--sidecar PATH] [--call] [--exit-code]
-           [--output PATH] [--color | --no-color]
+gebra diff BEFORE AFTER [--store DIR] [--sidecar PATH] [--call] [--cross-check]
+           [--exit-code] [--output PATH] [--color | --no-color]
 ```
 
 Renders the structural delta from `BEFORE` to `AFTER`. Both sides are positional and both are
@@ -783,6 +815,7 @@ definition.
 | `--store` | directory | `./.gebra` | the store a version-label side resolves against |
 | `--sidecar` | path | discovered | applies to an import-reference side; legal only when exactly one side is one |
 | `--call` | — | off | applies to every import-reference side of this invocation |
+| `--cross-check` | — | off | applies to every import-reference side; each side's stderr line names it |
 | `--exit-code` | — | off | return `1` when the two sides differ |
 | `--output`, `-o` | path | stdout | write the rendering to a file |
 | `--color` / `--no-color` | — | auto-detected | force styled or plain output |
@@ -1168,8 +1201,8 @@ schema to live.
 
 **stdout carries the artifact** — the run report, the Mermaid text or the HTML page carrying
 it, the history table, the diff rendering, the recorded label — and nothing else. **stderr carries diagnostics about the
-run**: extraction notes (the warnings, then the disclosures), tool-error messages, usage
-errors, suggestions, progress. So
+run**: extraction notes (the warnings, then the disclosures), the cross-check's outcome on a
+run that passed `--cross-check`, tool-error messages, usage errors, suggestions, progress. So
 `gebra verify --format json > report.json` writes exactly the report bytes, and a consumer
 parsing stdout never has to strip anything out of it.
 

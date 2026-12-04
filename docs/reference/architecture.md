@@ -122,10 +122,10 @@ gebra.audit             11
 gebra.report            31
 gebra.display            6
 gebra.testing           29
-gebra.pytest_plugin     34
+gebra.pytest_plugin     36
 gebra.cli                2
                       ----
-exported names         602
+exported names         604
 ```
 
 | Package | What it owns | Where it is documented |

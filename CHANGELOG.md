@@ -55,6 +55,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiled path's child also pins which of its fixtures take that path, the seven whose drawing
   the gate declines, and a non-zero `ChannelWrite` count over those extractions. That change altered no existing test's extractions, moved no
   golden or fixture, and changed nothing in the installed package.
+- **One flag each on the CLI and the pytest plugin asks for the cross-check, and a run that passes
+  it shows the outcome** (card EX-43; ratified DEC-47). `gebra verify`, `gebra snapshot` and
+  `gebra diff` take `--cross-check`, and the pytest plugin `--gebra-cross-check`, both off by
+  default. Each hands `gebra.extract()` `cross_check=True` for every extraction the run makes — on
+  the CLI every import-reference subject (on `diff`, every import-reference side), the flag a usage
+  error where nothing is extracted; on the plugin the marker's items, `gebra_graph`,
+  `gebra_verification` and the freshness marker — and the drawing is taken behind the gate, which
+  may decline it. A run that passes the flag shows whether the comparison was performed or
+  declined, and a decline's reason as the record gives it, in one line —
+  `cross-check: requested and performed — LangGraph's drawing was compared with the builder's
+  reading`, or `cross-check: requested and declined — ` and the reason — under a label of its own,
+  neither a warning's nor a disclosure's, rendered from the record alone: on the CLI's stderr, for
+  each extraction whose envelope carries a cross-check record, after its notes, `gebra diff`
+  naming the side; in the plugin's closing `gebra` section, once per target block where the
+  target's notes are, and once per item for `gebra_graph`, beside its notes, and for the freshness
+  marker, which shows no other extraction note, beside any `builder-compiled-divergence` warning an
+  asked-for comparison raised.
+  The line is no extraction note, no finding and no run-report member: the exit code, and the run
+  report outside the `builder-compiled-divergence` notes an asked-for comparison may add, are the
+  same with and without the flag, with and without `--strict` or a strict policy, and what
+  `gebra snapshot` records does not change. A builder, an LCEL fragment and a compiled graph with
+  no builder carry no record, so a flagged run on one shows no line. `gebra.snapshot.snapshot()`
+  keeps the library's default and takes no flag. The plugin gains `CROSS_CHECK_OPTION`,
+  `CrossCheckRecord` and a `cross_check` keyword on `resolve_ir`, `verify_target` and
+  `check_freshness`, the record carried on `Resolution.cross_check` and
+  `TargetVerification.cross_check`. The CI-gate action has no input for the flag and refuses
+  `--gebra-*` tokens in `pytest-args`, as it did; a `--gebra-cross-check` in the project's own
+  pytest configuration or in `PYTEST_ADDOPTS` still reaches the run it starts. In the suite,
+  `tests/extraction/test_cross_check_flag_surfaces.py` runs `gebra verify`, `gebra snapshot` and
+  `gebra diff` without and with `--cross-check` — the first two also by `--import` — and the
+  plugin's `verify_target`, `resolve_ir` and `check_freshness` without and with
+  `cross_check=True`, inside the compiled path's guarded child, the gate counted there;
+  `tests/cli/test_cross_check_flag.py` and `tests/plugin/test_cross_check_flag.py` run the flags'
+  own entry points — `gebra.cli.main`, and inner pytest sessions over the marker, `gebra_graph`,
+  `gebra_verification` and the freshness marker — in the test's process, the flagged tests under
+  the `drawing_gate_tripwire` check; and `tests/report/test_cross_check_line.py` renders each
+  shape of the record.
 
 ### Changed
 
@@ -64,7 +101,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any level a drawing of it would recurse into — and runs no hazard gate for a drawing, nor does
   `extract_compiled` handed a `Dispatch` whose `cross_check` is unset; `cross_check=True`, a new
   keyword-only argument of `gebra.extract()` carried to the compiled path by the new
-  `Dispatch.cross_check` member, asks for it, and it is taken behind the gate as before, which
+  `Dispatch.cross_check` member, asks for it — as do the CLI's `--cross-check` and the pytest
+  plugin's `--gebra-cross-check` (under Added) — and it is taken behind the gate as before, which
   may decline it. The envelope's cross-check record gains `requested`, and a default
   extraction's record says the cross-check was not requested (`requested` false, `performed`
   false, no `declined`); `builder-compiled-divergence` appears in the warnings and in the run
@@ -82,15 +120,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   asked for. Why: the drawing can run an author's code at positions `tests/never_invokes_audit.md`
   lists, and a default extraction of a `StateGraph`-built graph now takes no drawing, so it
   reaches none of them through one; the reads of gebra's own that the audit lists still run. The
-  CLI's verbs that hand a live object to `gebra.extract()`, the pytest plugin and
-  `gebra.snapshot.snapshot()` take this default, and this change adds no flag to the CLI or to
-  the plugin. In the suite, the tests that pin the comparison, the gate or a drawing on this
+  CLI's verbs that hand a live object to `gebra.extract()` and the pytest plugin take this default
+  unless their flag asks, and a CLI or plugin run that passes it shows whether the comparison was
+  performed or declined (under Added); `gebra.snapshot.snapshot()` takes it and has no flag. In
+  the suite, the tests that pin the comparison, the gate or a drawing on this
   path ask for the cross-check and assert its record; the compiled path's, the runtime's and
   the disclosures' guarded children extract every builder-primary fixture both by default and
   asked, and the compiled path's child extracts its builderless object, which enters the gate,
   in both arms; and `tests/extraction/test_cross_check_on_request.py` holds the tripwires of
-  DEC-47 §4's items (a) to (e), (g) and (i), the part of item (h) that holds while the CLI and
-  the plugin have no flag, and a node whose runnable is a chain holding no graph, every
+  DEC-47 §4's items (a) to (e), (g) and (i), the part of item (h) that holds of a CLI or plugin
+  run without its flag, and a node whose runnable is a chain holding no graph, every
   extraction arm and control run inside the compiled path's guarded child.
 - **The `ir_version` floor reads the whole document** (IR-SPEC §2.5 note 7 as amended at 1.2 —
   DEC-39 §3.3, DEC-40 §3.6). `lowest_ir_version` accepts a `WorkflowIR` and reads every level —

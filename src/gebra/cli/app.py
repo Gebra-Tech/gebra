@@ -219,6 +219,21 @@ def _verify(
             "--color/--no-color", help="Force styled or plain output, overriding auto-detection."
         ),
     ] = None,
+    cross_check: Annotated[
+        bool,
+        typer.Option(
+            "--cross-check",
+            help=(
+                "Ask the extraction for the builder-primary cross-check (off by default): "
+                "LangGraph's drawing of a compiled graph with a builder, taken behind the "
+                "hazard gate, which may decline it, and compared with the builder's reading. "
+                "stderr then says whether it was performed or declined; a builder, an LCEL "
+                "fragment or a graph with no builder has no cross-check and gets no line. "
+                "Import subjects only; the exit code is unchanged, and the report gains "
+                "only a builder-compiled-divergence note where the comparison finds one."
+            ),
+        ),
+    ] = False,
 ) -> int:
     """The parser side of ``gebra verify`` — everything after parsing is the verb module's."""
     invocation = ctx.obj if isinstance(ctx.obj, Invocation) else Invocation(argv=())
@@ -241,6 +256,7 @@ def _verify(
         output=output,
         color=color,
         flag_vocabulary=_flag_vocabulary(ctx),
+        cross_check=cross_check,
     )
     return run_verify(request)
 
@@ -315,6 +331,17 @@ def _snapshot(
             "--color/--no-color", help="Force styled or plain output, overriding auto-detection."
         ),
     ] = None,
+    cross_check: Annotated[
+        bool,
+        typer.Option(
+            "--cross-check",
+            help=(
+                "Ask the extraction for the builder-primary cross-check (off by default), as "
+                "verify does; stderr says whether it was performed or declined. Import "
+                "subjects only; what is recorded does not change."
+            ),
+        ),
+    ] = False,
 ) -> int:
     """The parser side of ``gebra snapshot`` — everything after parsing is the verb module's."""
     invocation = ctx.obj if isinstance(ctx.obj, Invocation) else Invocation(argv=())
@@ -330,6 +357,7 @@ def _snapshot(
         strict=invocation.strict,
         color=color,
         flag_vocabulary=_flag_vocabulary(ctx),
+        cross_check=cross_check,
     )
     return run_snapshot(request)
 
@@ -400,6 +428,18 @@ def _diff(
             "--color/--no-color", help="Force styled or plain output, overriding auto-detection."
         ),
     ] = None,
+    cross_check: Annotated[
+        bool,
+        typer.Option(
+            "--cross-check",
+            help=(
+                "Ask each import-reference side's extraction for the builder-primary "
+                "cross-check (off by default), as verify does; stderr says, per side, "
+                "whether it was performed or declined. The rendering and the exit code are "
+                "unchanged."
+            ),
+        ),
+    ] = False,
 ) -> int:
     """The parser side of ``gebra diff`` — everything after parsing is the verb module's."""
     invocation = ctx.obj if isinstance(ctx.obj, Invocation) else Invocation(argv=())
@@ -414,6 +454,7 @@ def _diff(
         strict=invocation.strict,
         color=color,
         flag_vocabulary=_flag_vocabulary(ctx),
+        cross_check=cross_check,
     )
     return run_diff(request)
 

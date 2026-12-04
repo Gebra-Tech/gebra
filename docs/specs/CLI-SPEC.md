@@ -149,10 +149,12 @@ consequences are worth stating explicitly, because the CLI is the one place a us
    substrate call it licenses — `get_graph()`, which the shipped extractor makes behind the
    hazard gate `gebra.extraction.compiled` documents: on a compiled graph with no builder, where
    the drawing is the only surface, and on one with a builder only for the §4.3 rule-2
-   cross-check the caller asks for (DEC-47). The CLI hands `extract()` no such request — it takes
-   the library's default — so on a compiled graph with a builder no drawing is taken. The CLI
-   adds no call of its own to that surface and relaxes no gate; claiming here that extraction
-   makes *no* substrate call would misstate the frozen rules it defers to.
+   cross-check the caller asks for (DEC-47). The CLI takes the library's default: without
+   `--cross-check` (§4.1–§4.3) it hands `extract()` no such request, so on a compiled graph with
+   a builder no drawing is taken; with it, it hands `extract()` that request and nothing more,
+   and the drawing is taken behind the same gate, which may decline it. The CLI adds no call of
+   its own to that surface and relaxes no gate; claiming here that extraction makes *no*
+   substrate call would misstate the frozen rules it defers to.
 3. **The tripwire lands with the path, per card.** WA-07 requires never-invokes coverage in the
    same change as each new extraction path, and three verbs can reach one:
 
@@ -574,8 +576,8 @@ and CLI-06's latitude within REPORT-FORMAT-SPEC §4/§5 and DIAGRAM-STYLE-GUIDE.
 
 ```
 gebra verify [TARGET] [--ir PATH | --import REF | --snapshot VERSION] [--store DIR]
-             [--sidecar PATH] [--call] [--strict[=SLUG,…]] [--format {human,json,sarif}]
-             [--output PATH] [--color | --no-color]
+             [--sidecar PATH] [--call] [--cross-check] [--strict[=SLUG,…]]
+             [--format {human,json,sarif}] [--output PATH] [--color | --no-color]
 ```
 
 Resolves a subject (§2), obtains its IR, runs the registered validators through the `verify()`
@@ -588,6 +590,7 @@ no verdict of its own and returns `gate.exit_code`.
 | `--store` | directory | `./.gebra` | the store `--snapshot` resolves against (§2.5) |
 | `--sidecar` | path | ANNOTATION-API-SPEC §2 discovery | the `gebra.toml` extraction uses; `extracted` mode only (§2.4) |
 | `--call` | — | off | call the named attribute once, with no arguments, to obtain the workflow object; `extracted` mode only, and the only path on which the CLI executes user code (§2.4) |
+| `--cross-check` | — | off | ask the extraction for the builder-primary cross-check (DEC-47 §3.2) and show its outcome on stderr (§5.2); `extracted` mode only — elsewhere nothing is extracted and the flag is a usage error. It moves no exit code and adds no run-report member; the report differs only by the `builder-compiled-divergence` note an asked-for comparison may add (§3.5) |
 | `--strict` | absent, bare, or `=<slug>[,<slug>…]` | absent | strict promotion (§3.3); alias `--gebra-strict` |
 | `--format` | `human`, `json`, `sarif` | `human` | which of REPORT-FORMAT-SPEC §0.1's three surfaces to write |
 | `--output`, `-o` | path | stdout | write the artifact to a file instead of stdout (§5.2) |
@@ -613,7 +616,7 @@ writes (REPORT-FORMAT-SPEC §6); the CLI does not write that file (Appendix B, O
 
 ```
 gebra snapshot [TARGET] [--ir PATH | --import REF] [--store DIR] [--sidecar PATH]
-               [--call] [--quiet] [--color | --no-color]
+               [--call] [--cross-check] [--quiet] [--color | --no-color]
 ```
 
 Records a V.S.F.E-versioned snapshot of the resolved subject in the store. `--snapshot` is not
@@ -625,6 +628,7 @@ a selector here: a stored version is already a snapshot.
 | `--store` | directory | `./.gebra` | the store written to; created on first write (§2.5) |
 | `--sidecar` | path | discovery | as `verify` (§2.4) |
 | `--call` | — | off | as `verify` (§2.4) |
+| `--cross-check` | — | off | as `verify`; the snapshot recorded carries no cross-check record, so what is recorded does not change |
 | `--quiet` | — | off | write only the recorded version label to stdout, or nothing when nothing was recorded |
 | `--color` / `--no-color` | — | auto-detected | as `verify` |
 
@@ -652,8 +656,8 @@ SD-03's; this verb reports the engine's answer.
 ### 4.3 `gebra diff`
 
 ```
-gebra diff BEFORE AFTER [--store DIR] [--sidecar PATH] [--call] [--exit-code]
-           [--output PATH] [--color | --no-color]
+gebra diff BEFORE AFTER [--store DIR] [--sidecar PATH] [--call] [--cross-check]
+           [--exit-code] [--output PATH] [--color | --no-color]
 ```
 
 Renders the structural delta from `BEFORE` to `AFTER`. Both sides are positional and both are
@@ -668,6 +672,7 @@ stored version against the working definition.
 | `--store` | directory | `./.gebra` | the store a version-label side resolves against |
 | `--sidecar` | path | discovery | applies to an import-reference side; a usage error when the sides that are import references number anything other than one (§2.4) |
 | `--call` | — | off | applies to every import-reference side of this invocation (§2.4) |
+| `--cross-check` | — | off | applies to every import-reference side, each side's outcome line naming it (§5.2); a usage error when neither side is one. The rendering and the exit code do not change |
 | `--exit-code` | — | off | return `1` when the two sides differ (§3.2) |
 | `--output`, `-o` | path | stdout | write the rendering to a file |
 | `--color` / `--no-color` | — | auto-detected | as `verify` |
@@ -852,8 +857,8 @@ same facts, and CLI-07 goldens both.
   `gebra verify --format json > report.json` writes exactly the report bytes, and
   `gebra display --ir ir.yaml | mmdc -i -` is a valid pipeline.
 - **stderr carries diagnostics about the run**: extraction warnings, tool-error messages, usage
-  errors, did-you-mean suggestions, progress. A machine-format consumer parsing stdout never
-  has to strip them.
+  errors, did-you-mean suggestions, progress, and the cross-check's outcome on a run that passed
+  `--cross-check`. A machine-format consumer parsing stdout never has to strip them.
 - `--output`/`-o` writes the artifact to a file instead of stdout. A report written to a file
   ends with a single trailing newline; one written to a stream does not add one
   (REPORT-FORMAT-SPEC §1.5). A file that cannot be written is the §3.4 exit-`2` case stated
@@ -869,6 +874,17 @@ same facts, and CLI-07 goldens both.
   (REPORT-FORMAT-SPEC A.2). Both stderr and the artifact show a note, so a terminal shows each
   twice; §7's CLI-12 note says why. *(Open item OI-2 until CLI-12, 2026-11-13: before it the
   run report carried no such member, and the warnings had no machine-format home.)*
+- **The cross-check's outcome is rendered on stderr, and only there** (DEC-47 §3.4). A run that
+  passed `--cross-check` shows, for each extraction whose envelope carries a cross-check record
+  — a compiled graph with a builder — one line after that extraction's notes:
+  `cross-check: requested and performed — LangGraph's drawing was compared with the builder's reading`, or `cross-check: requested and declined — ` followed by the reason the record
+  gives, verbatim; `gebra diff` names the side (`cross-check (BEFORE): …`). The label is the
+  line's own, neither a warning's nor a disclosure's, and the line is rendered from the
+  envelope's record alone, re-deriving nothing from the user's object. It is no extraction note,
+  no finding and no run-report member — whether a report format carries the record is
+  REPORT-FORMAT-SPEC's to rule (DEC-47 §3.4) — and it moves no exit code. A builder, an LCEL
+  fragment and a compiled graph with no builder carry no record, and a run on one shows no line,
+  flag or not. *(Added at EX-43, 2026-12-04.)*
 
 ### 5.3 Multi-error reporting in one run
 
@@ -1228,6 +1244,37 @@ Phase 0 as the present — and rewrote the rule help of P-01's `dead-end-node-no
 name the explicit edge to END, `builder.add_edge(<node>, END)`, the fix adopters needed when a
 builder ends its chain at a node with no outgoing edge. OI-2 is closed below.
 
+**EX-43 (the cross-check flag) — landed 2026-12-04**, a post-final landing note under §6 item 3 of
+the promotion record (a card plus a note here). **What moved.** DEC-47 (ratified 2026-12-01) has
+the builder-primary path take LangGraph's drawing only when the caller asks for the cross-check,
+and gives the CLI one flag that asks (its §3.2): `--cross-check`, off by default, on the three
+verbs that hand a live object to `extract()` — `verify`, `snapshot` and `diff` (§4.1–§4.3,
+Appendix A). It reaches an import-reference subject only — on `diff`, every import-reference side
+— and is a usage error where nothing is extracted, as `--call` is. A run that passes it hands
+`extract()` `cross_check=True` and nothing more (§0.5 item 2), and shows each extraction's
+cross-check outcome on stderr (§5.2's new bullet; DEC-47 §3.4). §0.5 item 2's sentence that the
+CLI hands `extract()` no such request, which EX-41 wrote while the CLI had no flag, now reads
+what holds with it. Why the flag rather than the drawing by default, in DEC-47's terms (§2,
+§3.7): the drawing can run an author's code at positions `tests/never_invokes_audit.md` lists, so
+a default extraction of a compiled graph with a builder takes no drawing, and a caller who wants
+the comparison asks for it. **What stayed.** Without the flag every verb takes the library's
+default, as since EX-41: on a compiled graph with a builder, no drawing. No exit code moves: the outcome line
+is no note and no finding, and a `builder-compiled-divergence` warning an asked-for comparison
+raises is an extraction note like any other (§3.5), carried in `extraction_notes` as before; the
+run report gains no member; `display` and `history`, which reach no live object, take no flag;
+and the snapshot `snapshot` records carries no cross-check record, flag or not. The surfaces'
+default stays the library's: option (c), the drawing by default from the CLI and the plugin, was
+declined at ratification (DEC-47 §2). The pytest plugin's own flag, `--gebra-cross-check`, is
+brief D-10's (§0.4) and lands in the same change. The tripwires are
+`tests/extraction/test_cross_check_flag_surfaces.py` — the three verbs without and with the flag,
+`verify` and `snapshot` also by `--import`, in the compiled path's guarded child, the gate counted
+there — and `tests/cli/test_cross_check_flag.py`, through `gebra.cli.main` in this process. **For this document's owner.** §3.5's first bullet says
+a warning-free extraction is a strict-mode bar for the extractor's conformance suite (EX-14);
+that suite compares canonical bytes and `graph_version` and asserts nothing of warnings, so the
+sentence names a bar the suite does not hold. It is left as it is — the distance was routed to
+this card from PD-091 §10 item 5, not ruled — and is named here for whoever owns this document's
+next amendment.
+
 ---
 
 ## Appendix A — the consolidated flag table
@@ -1244,6 +1291,7 @@ Every flag, every verb. `•` = accepted; blank = not accepted (giving it is a u
 | `--store DIR` | • | • | • | • | • |
 | `--sidecar PATH` | • | • | • | | |
 | `--call` | • | • | • | | |
+| `--cross-check` | • | • | • | | |
 | `--strict[=SLUG,…]` (alias `--gebra-strict`) | • | | | | |
 | `--format` | `human`, `json`, `sarif` | | | `mermaid`, `html` | `human`, `json` |
 | `--report PATH` | | | | • | |

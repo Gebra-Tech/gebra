@@ -490,6 +490,41 @@ fell outside the subset and naming the properties that own them. Skipping is for
 adoption, not for silencing a finding — and a slug outside the thirteen-property catalog is
 refused at configure time rather than dropped, so a typo cannot quietly widen what gates.
 
+## The cross-check, on request
+
+A compiled graph that still has its builder is extracted from the builder. LangGraph's own
+drawing of the compiled graph can be compared with that reading — the cross-check, which reports
+a topology on which the two disagree as a `builder-compiled-divergence` extraction warning — but
+the drawing is LangGraph's code, not gebra's, and a drawing the provenance gate admits can still
+run code of yours at the positions `tests/never_invokes_audit.md` lists. So the plugin does not
+take it by default: without a flag, the extraction of such a graph records the cross-check as not
+requested and takes no drawing. A compiled graph with no builder is read from LangGraph's drawing
+behind the same gate, or refused at the boundary, flag or not, and has no cross-check.
+
+`--gebra-cross-check` asks every extraction the session makes for it — the marker's items,
+`gebra_graph`, `gebra_verification` and the freshness marker's — and the gate may still decline
+the drawing. The closing `gebra` section then shows what came of the cross-check where it
+shows an extraction's notes — one line under the label `cross-check`, which is neither a
+warning's nor a disclosure's:
+
+- `cross-check: requested and performed — LangGraph's drawing was compared with the builder's reading`
+- `cross-check: requested and declined — ` followed by the gate's reason, as the extraction's
+  record gives it
+
+The line is shown once under the target's block, where the target's notes are, for the marker
+— whose items each extract the same target — and for `gebra_verification`; and under the test's
+own id for `gebra_graph` and the freshness marker. A comparison that finds a disagreement adds its
+`builder-compiled-divergence` warning, carried as any extraction warning is — in the target's
+block of the closing section, in `extraction_notes` on `gebra_verification.report`, and among
+`gebra_graph`'s notes — and, on the freshness marker, which shows no other extraction note, beside
+its line.
+The line itself fails no item, moves no exit code with or without `--gebra-strict`, and is not
+in the run report. A builder, an LCEL fragment and a compiled graph with no builder have no
+cross-check, so a session over them shows no line. The CI-gate action below has no input for the
+flag and refuses `--gebra-*` tokens in `pytest-args`; the pytest run it starts still reads your
+project's pytest configuration and the `PYTEST_ADDOPTS` environment variable, so a
+`--gebra-cross-check` set in either reaches it.
+
 ## The rollout: report-only → gate → strict
 
 The action wraps all of this as one CI step, and the ladder is one word in the workflow. The

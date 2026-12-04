@@ -540,8 +540,10 @@ def _read_mounted_subgraphs(builder: StateGraph[Any], reading: _Reading) -> None
     The concrete class, not ``PregelProtocol``, is DEC-36's ruling for this output (owner's
     ruling at PD-064 §11 item 6): it is the stock class the §4.3 drawing gate admits and the one
     the substrate's own ``checkpointer=False`` exclusion is keyed on. A non-``Pregel`` protocol
-    implementation mounted directly (``RemoteGraph``) is left to ``get_subgraphs()`` on the
-    compiled path.
+    implementation mounted directly (``RemoteGraph``) is left to the compiled path's discovery,
+    which since DEC-44 §3.1 is the order's own read wherever a node's ``subgraphs`` holds one: the
+    ``RemoteGraph`` fails INTROSPECTION-SPEC §1 rule 3's key, so the order withholds the getter
+    of the level holding it.
 
     This read sees what ``get_subgraphs()`` cannot — a subgraph compiled with
     ``checkpointer=False`` mounted directly — and cannot see what the getter can: a subgraph a

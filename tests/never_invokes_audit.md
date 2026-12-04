@@ -80,15 +80,23 @@ Since DEC-47 (EX-41) a drawing on the builder-primary path is taken only when th
 for the cross-check — `cross_check=True`, or, since EX-43, the CLI's `--cross-check` and the
 pytest plugin's `--gebra-cross-check`, which hand `extract()` that keyword. A default extraction of a compiled graph with a builder
 calls no `get_graph()` on the compiled object or on any level a drawing of it would recurse into,
-and enters no gate for a drawing — neither the gate's scan of the drawing's scope
-(`get_subgraphs(recurse=True)`) nor its tests of an admitted object — and its record says the
-cross-check was not requested; `get_subgraphs()` discovery (§4.1) is made either way. The gate
+and enters no gate for a drawing — neither the gate's walk of the drawing's scope (since EX-31
+the order's walk, which replaced the scan `get_subgraphs(recurse=True)` made) nor its tests of an
+admitted object — and its record says the cross-check was not requested; §4.1's subgraph
+discovery is made either way, keyed first (§4's EX-31 entry). The gate
 fronts every drawing that is taken: a cross-check that was asked for, and the compiled-only
 path's, where the drawing is the only surface, asked or not. The six routes in the table
 above, and the label read below, are reached, on either path, only through a drawing taken. Route
 3 is reached in an admitted drawing too: a cache policy of the author's class that hands the gate
 LangGraph's `default_cache_key` and the drawing its own key function has that function called
 (PD-089 §1; §4's EX-41 entry, row A1).
+
+Since EX-31 the gate's first test is INTROSPECTION-SPEC §1 rule 3's key (DEC-44 §3.1): a level
+is drawn only when its type is `Pregel` or `CompiledStateGraph` itself, by identity, and its
+instance dictionary holds no method set on the instance and the members the key names in
+LangGraph's shapes — at every level the drawing would reach, each keyed before any getter or
+drawing is called. Route 6's object, which has no `Pregel` on its type at all, keeps its own
+reason; every user subclass, whatever it defines, is foreign (§4's EX-31 entry).
 
 The gate lets one thing through by design: a drawing of a *stock* `Pregel` runs LangGraph's own
 `ChannelWrite.invoke` on LangGraph's own objects — library code, not the workflow. The compiled
@@ -1494,6 +1502,27 @@ refused by `StateGraph`'s descriptor and carries no readable declaration; on the
 the descriptor is `Runnable`'s, so an object that claims `Pregel` while being another real
 `Runnable` has its own dictionary read — harmlessly, since the read is the dictionary itself.
 
+**Since EX-31** (DEC-44 §3.1; §4's EX-31 entry). Closed, for the shapes EX-31's fixtures build —
+the subclass handed in with its builder, handed in without one, and mounted under a stock parent:
+the three members of a user `Pregel` subclass this entry routed — its own `get_graph` and
+`get_subgraphs`, and a `config` property — are called or read by no extraction of them, the
+subclass being foreign under the key whatever its body defines (one that defines none of the
+three included), so its cross-check is declined and, with no builder, it is refused at the object
+boundary; a method set on a stock instance makes it foreign too; and `config` content that is not plain data declines the drawing before LangGraph's
+merge could run it, at every level the drawing would reach. So `ArmedConfigCompiled` is declined
+— its records attributed to `langgraph` modules are no records now, asked or by default — and
+`ArmedConfigPregel`, `ArmedRuntimePregel`, the planted `Pregel` dictionary and the planted
+`Pregel` key are refused before the declaration or the binding is read (`sr.REFUSED_BY_THE_KEY`
+names each with its clause). The compiled-only binding read's tripwire for an armed `config`
+property now lives in `read_compiled_only_declaration` and `read_binding` called directly on
+`ArmedConfigPregel` (`test_an_armed_config_property_on_a_builderless_pregel_is_refused_before_any_read`),
+and on the builder-primary path on `ArmedConfigCompiled`, asked and by default. Not closed, as
+DEC-44 leaves them: the extractor's own reads of a foreign object — the §2 dispatch's `builder`
+read and `get_graph` test, the §4.1 reads, the contract walk and the class checks with the `abc`
+hooks they reach (DEC-44 §3.5, §3.10) — which a subclass's `__getattribute__` still answers; and
+what the drawing reads of an admitted object beyond the members the key names, which DEC-44 §3.2
+tests (EX-35's).
+
 ### VAL-17 — P-04 over `Send` payloads, and two executed examples over hand-built documents
 
 No extraction path is added, and nothing under `src/gebra/extraction/`, `annotations/`,
@@ -2036,10 +2065,125 @@ and `langgraph.pregel.main`: the drawing's reads of the compiled object's `confi
 card that removes one, or that changes what the gate admits over the samples, changes the census's
 pins in its own change. Besides this entry nothing in §1–§3, §5 or the entries above changed.
 
+### EX-31 — the drawing gate's key, the order, and the getter-free discovery
+
+The compiled path's gate admitted any object that passed `isinstance(graph, Pregel)` and scanned
+the drawing's scope with `get_subgraphs(recurse=True)`, and §4.1's discovery called
+`get_subgraphs()` — so for a user subclass of `Pregel` or `CompiledStateGraph`,
+`gebra.extraction.compiled` called the subclass's own `get_graph` and `get_subgraphs`, the scan a
+mounted child's own getter, and LangGraph's drawing read a `config` property (PD-076 item 1;
+DEC-44 §5 row 2). INTROSPECTION-SPEC §1 rule 3's key and order (DEC-44 §3.1, ratified 2026-11-28)
+are what `compiled.py` tests first now (`_key_level`, `_order_walk`, `_discover_subgraphs`).
+
+**The key.** (i) `type(obj) is Pregel or type(obj) is CompiledStateGraph`, against the two classes
+the module's imports bind — no `==`, `in`, hashing lookup, `issubclass` or `isinstance`; an object
+with no `Pregel` on its type's MRO keeps route 6's reason. (ii) the instance dictionary, read
+through the owner-checked descriptor found at import on LangGraph's own classes (`Runnable`'s for
+a graph at the pins, `PregelNode`'s own for a node), is an exact `dict` keyed by exact `str`s
+holding no method set on the instance — a key naming a `function`, `staticmethod` or
+`classmethod` a class on the type's MRO defines, the namespaces iterated through
+`mappingproxy.items` — with `nodes` and `channels` exact `dict`s keyed by exact `str`s, each node
+a `PregelNode` by identity, and `config`, `input_channels`, the two interrupt lists and
+`trigger_to_nodes` plain data, walked through `dict.items`, `list.__iter__` and `tuple.__iter__`
+with its own stack (a container met twice on the walk's path is not plain). No attribute of the
+object is read to decide either clause; a reason names a type through `type_label` (the EX-19
+entry), which reads it through `type`'s own descriptors.
+
+**The order.** The gate's scope is the order's walk: each node's first `subgraphs` entry, read
+from the node's instance dictionary as an exact `list` or `tuple`, is a level an `xray` drawing
+reaches, and each is keyed before any getter or drawing is called — once, on a visited set of
+`id()`s, so no level is hashed; a level met again on the walk's path is a cycle, and the `xray`
+drawing is declined there. The compiled-only drawing (`xray=False`) keys the object alone. §4.1's
+discovery keys the object and the children its own `get_subgraphs()` would test for truth before
+it calls that getter (DEC-47 §4 item (l): a default extraction keys no other level); where the
+order withholds the getter, the discovery is the order's own read — made only at a level whose
+type passes (i) and whose instance dictionary is exact, a child's type alone taken — named
+`node-subgraphs` in the record (`disclosures.SUBGRAPH_READS`); where neither can run, the record
+says the getter was withheld.
+
+**The fixtures** (`tests/sample_workflows/sentinel_gate_key.py`, asserted in
+`tests/extraction/test_gate_key.py`): `MeasuredCompiled` — its own `get_graph`, `get_subgraphs` and
+a `config` property — and its builderless twin `MeasuredPregel`, at the root and mounted under a
+stock parent; `BareCompiled` and `BarePregel` (a subclass defining nothing); `ForgedCompiled` (a
+body writing `langgraph.graph.state` as its module); `HookedCompiled` under `HookMeta`, whose
+`__eq__`, `__hash__`, `__instancecheck__`, `__subclasscheck__` and `__getattribute__` record;
+`ClassLiar` (no `Pregel`, its `__class__` claiming `CompiledStateGraph`), with and without a
+builder; `TruthCompiled` (recording `__bool__` and `__len__`) at depth one and two; a `get_graph`
+and a `get_subgraphs` set on a stock instance; a `RecDict` planted as the instance dictionary;
+`DictBoundCompiled` (a class body binding `__dict__` as a recording property); a cyclic mount, with
+`CompiledStateGraph`'s `__hash__` and `__eq__` and `Pregel`'s getter recording for the test; and a
+recording member for each shape the key names — `config` holding a `RecValue` at a top-level key,
+which LangGraph's merge tests for truth, a `RecNode` node, a
+`RecStr` node name and channel name, a `RecList` interrupt list, a `RecStr` `input_channels` and a
+`RecDict` `trigger_to_nodes` — each at the root and on a mounted child, asked and by default; a
+stock `with_config()` copy holding a `RecValue` at a top-level key, handed in and mounted (and one
+holding it in `callbacks`, outcome only: the merge passes that list on unread); and
+the discovery's tripwire, `ForeignChild` under `ForeignMeta` (recording `__bool__`, `__len__`,
+`__eq__`, `__hash__`, `__getattribute__`, both getters and the metaclass's hooks) beside a node
+whose body holds a stock compiled child. Each recorder writes `(hook, first frame outside the
+fixtures, nearest gebra frame)`; a control fires each hook family the fixtures record, directly,
+and a census test parses the fixtures' `record(...)` calls so that none goes uncontrolled. Red
+against the library at `53e725b`, on the project environment and the cell venvs of CI's three
+pinned lines: 66 of the module's 161 tests on each (the 95 that pass there are the 65 controls,
+the four stock graphs that still draw, and 26 default-path twins whose recorders that library's
+default extraction does not reach); and by record, every fixture extracted asked and by default
+against that library, 50 of the 82 fixture-arms on each of the four environments made a record
+from a `langgraph` frame or from its gate, scan, discovery or drawing — none of the 82 on the
+tree. A subclass that defines nothing, and the `dict`-subclass instance dictionary, have nothing of
+their own run under either library — they carry no recorder of their own, or one that library's
+drawing does not reach — so they are red by outcome; the subclass's root asked arm also recorded
+other fixtures' metaclass hooks, which `abc` ran during that library's drawing. Nineteen mutants of the key, the walk and the discovery — a subclass admitted, the
+method-set test or the plain-data walk dropped, a node of another type or a key of another type
+admitted, the walk one level deep or without its cycle test or keyed on the levels themselves,
+`isinstance` before the key, the getter called without its children keyed or by a §4.1 read, the
+order's read at a level foreign by (i) or named as the getter — each turn a test red. Green, each
+shape is declined when asked, or refused with no builder, with no record
+whose nearest gebra frame is the key, the walk, the discovery, the gate or the drawing and none
+made from a `langgraph` frame; each record the fixtures make is attributed to one of the
+extractor's own reads DEC-44 §3.5 names, listed in the test module (`OWN_READS`): the §2
+dispatch's class checks and `builder` read, the §4.1 reads of `checkpointer`, the interrupt lists
+and `node_error_handler_map`, the direct-mount read's `isinstance`, the stock-runnable
+classification's, and the contract and digest walks' reads of a bound object.
+
+**Existing fixtures the key newly declines**, each named with its clause in the test module
+(`NEWLY_DECLINED`) and pinned where it was pinned before: the sample factories
+`sentinel_runtime.build_armed_config_compiled` ((i)), `build_planted_config_compiled` and
+`build_planted_config_key_compiled` (non-plain `config`, (ii)) and
+`build_planted_config_attribute_key_compiled` (a key that is not an exact `str`, (ii)) — EX-44's
+census pins each as declined, its former `langgraph` ledger records gone; the builderless
+`ArmedConfigPregel` and `ArmedRuntimePregel` ((i)), the planted `Pregel` dictionary and key ((ii)),
+refused (`sr.REFUSED_BY_THE_KEY`); EX-41's rows A9a and A9b (non-plain `config`), A10, B3, T,
+S-step and S-capture (a user subclass at the root or at a level the drawing reaches), B1 and B2 (a
+`str`-subclass channel or node name) — its `ASKED` pins declined, and its default pins of rows B3
+and T emptied, their recorders' control being LangGraph's own drawing (`DRAWN_PAIRS`); and the
+getters `test_compiled.py` set on stock instances ((ii)). The drawn-reading tests that handed in
+authored drawings through `drawn_pregel` and `drawn_compiled` — a `get_graph` set on the instance
+— hand stock objects to the key now and replace only `compiled._draw` (`sc.drawing_stand_in`);
+the tests of a raising, missing or odd getter replace `Pregel`'s own function for their duration,
+a stock class altered in the process, which DEC-44 §3.5 places outside the key. EX-41's guarded
+child arms the walk (`_order_walk`) where it armed the scan.
+
+**Not closed here** (DEC-44 §3.2, §3.5, §3.10): a user subclass bound as a node's object outside
+that node's `subgraphs` — one compiled with `checkpointer=False`, which LangGraph's discovery
+skips — is no level the walk keys, so its stock parent is admitted and, on langgraph 1.2.22, the
+drawing reads the bound subclass's `tools_by_name` through its own attribute access (measured on
+the project environment and cell 3; on 1.0.10 and 1.1.10 the drawing made no such read) — route 9, which
+DEC-44 §3.2 tests and EX-35 lands; the extractor's own reads made before or without the
+gate — the dispatch's `builder` read and `get_graph` test, the §4.1 reads, the contract walk, the
+class checks and the `abc` hooks they reach (the metaclass `__subclasscheck__` of every `Pregel`
+subclass in the process, the fixtures' own among the records) — run on a foreign object as
+before; what DEC-44 §3.2 tests of an admitted object — its bound objects, node `metadata`, value
+types, writers and entries by identity, cached node values and node members — is EX-35's; the
+module-name trust of `_from_substrate` (§5) stands for channels, savers, mappers and key
+functions; and a stock class or a module attribute altered in the process is outside the key.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
-The `get_graph()` gate admits an object as stock-substrate by its `__module__` top-level package
-(`compiled.py::_from_substrate`). This is a deliberate, load-bearing boundary, not an oversight:
+Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or
+`CompiledStateGraph` itself — with its instance dictionary in the shapes INTROSPECTION-SPEC §1
+rule 3's key names (DEC-44 §3.1; §4's EX-31 entry). Within an admitted level it admits a channel,
+a checkpointer, a cache key function or a write mapper as stock-substrate by its `__module__`
+top-level package (`compiled.py::_from_substrate`). This is a deliberate, load-bearing boundary, not an oversight:
 LangGraph's own write mapper for a `StateGraph`-compiled node is a **closure**
 (`CompiledStateGraph.attach_node.<locals>._get_updates`) with no `sys.modules`-resolvable
 identity, so a stricter identity check would decline the cross-check on *every* ordinary compiled
@@ -2060,9 +2204,13 @@ reads below runs through it; they run in a cross-check the caller asks for —
 and in the compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Beyond that,
 what follows is a list of the reads measured so far, not a census — whether it is complete is not
 known: the drawing also
-reads the compiled object's `config` and merges its contents, so methods of non-plain values an
-author passed to `with_config()`, and members a `Pregel` subclass overrides, run in a drawing the
-gate admits (§4's EX-19 entry measures them; EX-31 and EX-D6 carry them); it hashes and compares
+reads the compiled object's `config` and merges its contents — since EX-31 only `config` that is
+plain data, at every level the drawing would reach, and no user `Pregel` subclass is a level the
+gate admits, so a subclass's own `get_graph`, `get_subgraphs` and `config` property, and the
+methods of non-plain values an author passed to `with_config()`, run in no drawing the gate admits
+as that level's; a subclass bound as a node's object outside that node's `subgraphs` (one compiled
+with `checkpointer=False`) is no such level, and on langgraph 1.2.22 the drawing reads it through
+its own attribute access (route 9, EX-35's; §4's EX-19 and EX-31 entries); it hashes and compares
 every routing label a writer declares for it, so the hash and comparison a `str`-subclass label or
 `END` target defines run there too, and on a hand-built `Pregel` the truth test of a write entry's
 value and of `skip_none`, the value's hash, a `str`-subclass channel's comparison and hash, an

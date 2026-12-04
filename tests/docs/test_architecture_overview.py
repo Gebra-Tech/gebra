@@ -447,8 +447,12 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
     by default not at all) and as the only surface on one without, which reads an author's
     objects through their own attribute access and hashing
     (PD-080 records the `tools_by_name` read; the audit's EX-28 entry measures it). DOC-21
-    names the drawing — with the members a `Pregel` subclass overrides, which the gate admits
-    and the audit's §5 names — marks the drawing's reads it gives as examples among those
+    names the drawing — and, since EX-31, the gate's key, which admits LangGraph's two graph
+    classes by identity and no subclass of them as a level (DEC-44 §3.1), so a subclass's own
+    `get_graph`, `get_subgraphs` and `config` property run in no drawing the gate admits as that
+    level's, while a subclass bound outside its node's `subgraphs` is read by the drawing through
+    its own attribute access (route 9, EX-35's), as the audit's §5 says — marks the drawing's
+    reads it gives as examples among those
     measured, names gebra's own reads that reach an author's objects, stops counting, and
     points at the audit as a list of the reads measured so far — the audit's own words —
     rather than as a complete account. The type-hint read stays named too: it is the one a
@@ -465,9 +469,9 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
         "only for a cross-check against the builder's reading that the caller asks for" in section
     )
     assert "by default it calls no `get_graph()`, enters no gate for a drawing" in section
-    assert (
-        "save for the members a `Pregel` subclass overrides, which run in a drawing the gate admits"
-    ) in section
+    assert "`Pregel` or `CompiledStateGraph` itself — never a subclass" in section
+    assert "checks each level before any getter or drawing is called (DEC-44)" in section
+    assert "save for the members a `Pregel` subclass overrides" not in section
     assert "can read an author's objects through their own attribute access and hashing" in section
     assert "Among the reads measured, it hashes and compares the routing labels" in section
     assert "`tools_by_name`" in section
@@ -489,7 +493,8 @@ def test_the_audit_still_says_what_the_page_says_it_says() -> None:
     assert AUDIT_LIST_NOT_CENSUS in audit
     assert "from langgraph 1.2.19 it reads `tools_by_name` from each node's bound object" in audit
     assert "runs a property's body and iterates the mapping it returns" in audit
-    assert "members a `Pregel` subclass overrides, run in a drawing the gate admits" in audit
+    assert "no user `Pregel` subclass is a level the gate admits" in audit
+    assert "run in no drawing the gate admits" in audit
     assert "`__class__` is read through the object's own attribute access" in audit
 
 

@@ -36,8 +36,9 @@ and, when the caller asks for it (``cross_check=True``; DEC-47), the §4.2 cross
 disagreements are warned and never resolved; a default extraction records the cross-check as not
 requested. A Pregel object with no backreference takes the §4.3 rule-4 downgrade, warned once.
 On every path but the LCEL one, each node a subgraph read finds — a node bound to a compiled
-graph, or one ``get_subgraphs()`` reports — is disclosed as carried as that one node, never
-warned (DEC-36); the set is a lower bound, never a census.
+graph, or one ``get_subgraphs()`` reports, or, where INTROSPECTION-SPEC §1 rule 3's order
+withholds that getter, one the order's own read finds (DEC-44 §3.1) — is disclosed as carried as
+that one node, never warned (DEC-36); the set is a lower bound, never a census.
 
 ``runtime.recursion_limit`` — P-02's witness form (b) — is declared, never read off the graph
 (ratified — DEC-36): :mod:`gebra.extraction.runtime` reads the ``gebra.recursion_limit``

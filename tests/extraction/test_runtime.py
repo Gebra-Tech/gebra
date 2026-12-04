@@ -34,11 +34,14 @@ from langgraph.pregel import Pregel
 from pydantic import ValidationError
 
 import gebra
+from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction import (
     BindingOutcome,
     CompiledSurfaces,
     ExtractionDisclosureCode,
     ExtractionEnvelope,
+    ExtractionError,
+    ExtractionErrorReason,
     ExtractionWarningCode,
     RecursionLimitBinding,
     extract,
@@ -49,6 +52,7 @@ from gebra.extraction.disclosures import (
     NO_WITNESS_FROM_A_BINDING,
     recursion_limit_binding_disclosure,
 )
+from gebra.extraction.runtime import read_binding, read_compiled_only_declaration
 from gebra.ir.models import RecursionLimit
 from gebra.verify import PropertyReport, TerminationWitness, run_property, verify
 from tests.sample_workflows import sentinel_graph as sg
@@ -172,8 +176,9 @@ def test_a_declaration_on_a_builderless_pregel_fills_the_slot_on_the_compiled_on
 def test_the_sidecar_runtime_table_fills_the_slot_on_every_path_it_reaches(
     factory: Callable[[], Any], sidecar: Path
 ) -> None:
-    """§2: "the table is read on every extraction path the sidecar tier reaches — builder,
-    compiled and compiled-only" — the surface for a graph an adopter cannot annotate in code."""
+    """§2 (as ratified — DEC-44 §3.8 row 4): "The table is read on the builder, compiled and
+    compiled-only extraction paths … and on no other" — the surface for a third-party or
+    builderless graph an adopter cannot annotate in code."""
     envelope = extract(factory(), sidecar=sidecar)
 
     assert _limit(envelope) == IN_SIDECAR
@@ -692,33 +697,68 @@ def test_an_armed_runtime_property_is_never_run_and_the_planted_declaration_is_r
 
 
 @pytest.mark.parametrize(
-    ("factory", "recorder"),
-    [(sr.build_armed_config_compiled, "compiled"), (sr.build_armed_config_pregel, "pregel")],
-    ids=["compiled", "compiled-only"],
+    "asked",
+    [
+        pytest.param(False, id="default"),
+        pytest.param(True, id="asked", marks=pytest.mark.drawing_gate_tripwire),
+    ],
 )
-@pytest.mark.drawing_gate_tripwire
-def test_an_armed_config_property_is_never_read_by_gebra(
-    factory: Callable[[], Any], recorder: str
-) -> None:
-    """DEC-36 §4's second vector, with its residue measured rather than hidden: the binding is
-    read from the instance dictionary, and the property refuses any read gebra's own code makes —
-    while LangGraph's ``get_graph()``, which the cross-check and the compiled-only path both run,
-    reads ``self.config`` through the object's own access once per drawing
-    (``langgraph/pregel/main.py``). That substrate read predates this card; it is pinned here."""
-    workflow = factory()
+def test_an_armed_config_property_is_never_read_by_gebra(asked: bool) -> None:
+    """DEC-36 §4's second vector on the builder-primary path, where its tripwire lives since
+    EX-31: the binding is read from the instance dictionary, and the property refuses any read
+    gebra's own code makes. Before EX-31 LangGraph's ``get_graph()`` read ``self.config`` through
+    the object's own access once per drawing (``langgraph/pregel/main.py``); the object is a
+    user ``CompiledStateGraph`` subclass, foreign under INTROSPECTION-SPEC §1 rule 3's key
+    (DEC-44 §3.1 (i)), so the cross-check is declined before any drawing and the property records
+    no read from any module, asked or not."""
+    workflow = sr.build_armed_config_compiled()
 
-    envelope = extract(workflow, cross_check=True)
+    envelope = extract(workflow, cross_check=asked)
 
-    # DEC-47 §4 item (k): a builder-primary extraction asked for the cross-check, and says so;
-    # the compiled-only path writes no record.
-    surfaces = envelope.extracted_from.compiled
-    check = None if surfaces is None else surfaces.cross_check
-    if check is not None:
-        assert check.requested is True, check
-        assert check.performed is (check.declined is None), check
+    # DEC-47 §4 item (k): asked, the record says requested and declined by the gate's own reason
+    # (the marker's ledger counts the asked arm's gate entry); by default it says not requested.
+    check = _surfaces(envelope).cross_check
+    assert check is not None
+    assert check.requested is asked, check
+    assert check.performed is False, check
+    if asked:
+        assert check.declined is not None
+        assert "a subclass rather than `Pregel` or `CompiledStateGraph` itself" in check.declined
+    else:
+        assert check.declined is None
     assert _limit(envelope) == DECLARED
     assert _binding(envelope) == (sr.LIMIT, BindingOutcome.CORROBORATES)
-    assert sr.CARRIER_READS == [("config", "langgraph.pregel.main")]
+    assert sr.CARRIER_READS == []
+    _assert_the_armed_config_property_is_armed(workflow, "compiled")
+
+
+def test_an_armed_config_property_on_a_builderless_pregel_is_refused_before_any_read() -> None:
+    """DEC-36 §4's second vector on the compiled-only path. The builderless object is a user
+    ``Pregel`` subclass, foreign under DEC-44 §3.1 (i), and the drawing is its only surface, so it
+    is refused at the object boundary before the declaration or the binding is read — and before
+    any drawing, so the property records nothing. The compiled-only binding read's tripwire is
+    carried by its two reads called directly on the same object — the declaration off the
+    handed object and the binding — the functions the compiled-only path calls on an object the
+    key admits; neither runs the property, from gebra or from anywhere."""
+    workflow = sr.build_armed_config_pregel()
+
+    with pytest.raises(ExtractionError) as raised:
+        extract(workflow)
+
+    assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
+    assert "a subclass rather than `Pregel` or `CompiledStateGraph` itself" in str(raised.value)
+    assert sr.CARRIER_READS == []
+    declaration = read_compiled_only_declaration(workflow, SidecarReading())
+    assert declaration.declared is not None
+    assert declaration.declared.limit == DECLARED
+    binding = read_binding(workflow, declaration.declared)
+    assert binding.record is not None
+    assert (binding.record.value, binding.record.outcome) == (sr.LIMIT, BindingOutcome.CORROBORATES)
+    assert sr.CARRIER_READS == []
+    _assert_the_armed_config_property_is_armed(workflow, "pregel")
+
+
+def _assert_the_armed_config_property_is_armed(workflow: Any, recorder: str) -> None:
     # The control: the same attribute read, made from a frame whose module is gebra's, raises.
     with pytest.raises(sg.SentinelExecutedError):
         _as_gebra_module(_read_config)(workflow)
@@ -806,16 +846,12 @@ def test_planted_config_objects_are_never_run_by_gebra(
         (lambda: sr.build_planted_dict_builder().compile(), DECLARED),
         (lambda: sr.build_planted_key_builder().compile(), None),
         (lambda: sr.build_hand_set_recording_declaration().compile(), DECLARED),
-        (sr.build_planted_dict_pregel, DECLARED),
-        (sr.build_planted_key_pregel, None),
         (sr.build_recording_declaration_pregel, DECLARED),
     ],
     ids=[
         "compiled-planted-dict",
         "compiled-planted-key",
         "compiled-recording-declaration",
-        "compiled-only-planted-dict",
-        "compiled-only-planted-key",
         "compiled-only-recording-declaration",
     ],
 )
@@ -824,7 +860,9 @@ def test_planted_dictionaries_keys_and_values_run_nothing_on_the_compiled_paths(
 ) -> None:
     """The same vectors on the builder-primary compiled path (the builder's dictionary, read
     through ``StateGraph``'s descriptor) and on the compiled-only path (the ``Pregel``'s own,
-    read through the descriptor its MRO carries): no hook runs, from any module at all."""
+    read through the descriptor its MRO carries): no hook runs, from any module at all. The
+    compiled-only path's planted dictionary and planted key are refused by INTROSPECTION-SPEC §1
+    rule 3's key since EX-31 (the next test)."""
     workflow = factory()
     sr.HOOKS.clear()
 
@@ -834,17 +872,57 @@ def test_planted_dictionaries_keys_and_values_run_nothing_on_the_compiled_paths(
     assert sr.HOOKS == []
 
 
+@pytest.mark.parametrize(
+    ("factory", "limit"),
+    [(sr.build_planted_dict_pregel, DECLARED), (sr.build_planted_key_pregel, None)],
+    ids=["compiled-only-planted-dict", "compiled-only-planted-key"],
+)
+def test_a_planted_dictionary_or_key_on_a_builderless_pregel_is_refused_before_any_read(
+    factory: Callable[[], Any], limit: RecursionLimit | None
+) -> None:
+    """A builderless ``Pregel`` whose instance dictionary is a ``dict`` subclass, or holds a key
+    that is not an exact ``str``, is foreign under INTROSPECTION-SPEC §1 rule 3's key (DEC-44
+    §3.1 (ii)); the drawing is its only surface, so it is refused at the object boundary, the
+    key's test running none of the planted hooks. The compiled-only declaration read's tripwire
+    for both vectors is carried by that read called directly on the same object — the function
+    the compiled-only path calls on an object the key admits: no hook runs there either."""
+    workflow = factory()
+    sr.HOOKS.clear()
+
+    with pytest.raises(ExtractionError) as raised:
+        extract(workflow)
+
+    clause, words = sr.REFUSED_BY_THE_KEY[
+        "planted-dict" if factory is sr.build_planted_dict_pregel else "planted-key"
+    ]
+    assert clause == "(ii)"
+    assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
+    assert words in str(raised.value)
+    assert sr.HOOKS == []
+    declaration = read_compiled_only_declaration(workflow, SidecarReading())
+    assert (None if declaration.declared is None else declaration.declared.limit) == limit
+    assert sr.HOOKS == []
+
+
 def test_an_armed_runtime_property_on_a_builderless_pregel_is_never_run() -> None:
-    """DEC-36 §4's first vector on the compiled-only path: the declaration planted in the
-    ``Pregel``'s own dictionary is read, its raising class property never answers, and the only
-    watched read is the substrate drawing's ``config``."""
+    """DEC-36 §4's first vector on the compiled-only path. Since EX-31 the object — a user
+    ``Pregel`` subclass, foreign under DEC-44 §3.1 (i) — is refused at the object boundary before
+    any read, and before any drawing, so no watched read is made, LangGraph's ``config`` read
+    included; the tripwire for the declaration read is carried by that read called directly on
+    the same object: the declaration planted in the ``Pregel``'s own dictionary is read, and its
+    raising class property never answers."""
     pregel = sr.build_armed_runtime_pregel()
 
-    envelope = extract(pregel)
+    with pytest.raises(ExtractionError) as raised:
+        extract(pregel)
 
-    assert _limit(envelope) == DECLARED
-    assert sr.CARRIER_READS == [("pregel.config", "langgraph.pregel.main")]
-    sr.CARRIER_READS.clear()
+    assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
+    assert sr.REFUSED_BY_THE_KEY["armed-runtime"][1] in str(raised.value)
+    assert sr.CARRIER_READS == []
+    declaration = read_compiled_only_declaration(pregel, SidecarReading())
+    assert declaration.declared is not None
+    assert declaration.declared.limit == DECLARED
+    assert sr.CARRIER_READS == []
     with pytest.raises(sg.SentinelExecutedError):
         pregel.__gebra_runtime__  # type: ignore[attr-defined]  # noqa: B018 - the control
     sg.TRIPPED.clear()
@@ -1137,10 +1215,6 @@ EXPECTED_LIMITS: dict[str, dict[str, tuple[int | None, int | None]]] = {
         "declared": (sr.LIMIT, sr.LIMIT),
         "bound-and-declared": (sr.LIMIT, sr.LIMIT),
         "declared-then-bound": (None, sr.SIDECAR_LIMIT),
-        "armed-config": (sr.LIMIT, sr.LIMIT),
-        "armed-runtime": (sr.LIMIT, sr.LIMIT),
-        "planted-dict": (sr.LIMIT, sr.LIMIT),
-        "planted-key": (None, sr.SIDECAR_LIMIT),
         "hand-set-recording": (sr.LIMIT, sr.LIMIT),
     },
 }
@@ -1151,10 +1225,35 @@ def _workflows() -> dict[str, dict[str, Callable[[], Any]]]:
 
 
 def test_the_expectations_cover_every_registered_shape() -> None:
-    """The table above and the fixture registries cannot drift apart."""
-    assert {family: set(table) for family, table in EXPECTED_LIMITS.items()} == {
-        family: set(table) for family, table in _workflows().items()
-    }
+    """The table above, the refused shapes and the fixture registries cannot drift apart: every
+    registered shape either extracts as the table says or — the builderless shapes the key
+    refuses since EX-31 (``sr.REFUSED_BY_THE_KEY``) — is refused, and none is both."""
+    expected = {family: set(table) for family, table in EXPECTED_LIMITS.items()}
+    assert set(sr.REFUSED_BY_THE_KEY).isdisjoint(expected["pregels"])
+    expected["pregels"] |= set(sr.REFUSED_BY_THE_KEY)
+    assert expected == {family: set(table) for family, table in _workflows().items()}
+
+
+@pytest.mark.parametrize("asked", [False, True], ids=["default", "asked"])
+@pytest.mark.parametrize("with_sidecar", [False, True], ids=["no-sidecar", "sidecar"])
+@pytest.mark.parametrize("name", sorted(sr.REFUSED_BY_THE_KEY))
+def test_every_shape_the_key_refuses_is_refused_at_the_object_boundary(
+    name: str, with_sidecar: bool, asked: bool, sidecar: Path
+) -> None:
+    """Each builderless shape INTROSPECTION-SPEC §1 rule 3's key declines (DEC-44 §3.1, the
+    clause named in ``sr.REFUSED_BY_THE_KEY``) is refused where the drawing is the only surface,
+    asked for a cross-check or not, with or without a sidecar, and none of its recorders runs."""
+    workflow = sr.PREGELS[name]()
+    sr.HOOKS.clear()
+    sr.CARRIER_READS.clear()
+
+    with pytest.raises(ExtractionError) as raised:
+        extract(workflow, sidecar=sidecar if with_sidecar else None, cross_check=asked)
+
+    assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
+    assert sr.REFUSED_BY_THE_KEY[name][1] in str(raised.value)
+    assert sr.HOOKS == []
+    assert sr.CARRIER_READS == []
 
 
 @pytest.mark.parametrize("with_sidecar", [False, True], ids=["no-sidecar", "sidecar"])
@@ -1224,7 +1323,10 @@ from tests.sample_workflows import sentinel_runtime as sr
 workflows = [factory() for factory in sr.BUILDERS.values()]
 workflows += [factory().compile() for factory in sr.BUILDERS.values()]
 workflows += [factory() for factory in sr.COMPILED.values()]
-workflows += [factory() for factory in sr.PREGELS.values()]
+workflows += [
+    factory() for name, factory in sr.PREGELS.items() if name not in sr.REFUSED_BY_THE_KEY
+]
+refused = [factory() for name, factory in sr.PREGELS.items() if name in sr.REFUSED_BY_THE_KEY]
 workflows += [
     build()
     for cls in sr.HOSTILE_NAMED.values()
@@ -1363,6 +1465,21 @@ assert asked and {(record[0], record[3]) for record in asked} == {(1, True)}, as
 assert all(record[4] is record[5] for record in asked), asked
 assert all(record[1] == 1 and record[2] > 0 for record in asked if record[4]), asked
 assert any(record[4] for record in asked), asked
+
+# The builderless shapes INTROSPECTION-SPEC §1 rule 3's key refuses (EX-31; DEC-44 §3.1): each
+# refused at the object boundary under the guard, asked or not, with or without the sidecar.
+from gebra.extraction import ExtractionError as _ExtractionError
+
+_refusals = 0
+for workflow in refused:
+    for path in (home / "absent.toml", sidecar):
+        for ask in (False, True):
+            try:
+                gebra.extract(workflow, sidecar=path, cross_check=ask)
+            except _ExtractionError as error:
+                assert error.reason.value == "no-extractable-surface", error
+                _refusals += 1
+assert _refusals == 4 * len(sr.REFUSED_BY_THE_KEY), _refusals
 
 
 def _claims():

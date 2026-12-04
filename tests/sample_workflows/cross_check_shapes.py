@@ -717,7 +717,11 @@ def tripwires(path: Any) -> Iterator[None]:
     """Item (b): ``get_graph`` at every level and the gate's entry for a drawing, armed to raise.
 
     ``get_subgraphs()`` without ``recurse`` — §4.1's discovery, made asked or not — passes
-    through; with ``recurse=True`` it is the gate's scan for a drawing's scope and is armed.
+    through; with ``recurse=True`` it was the gate's scan for a drawing's scope before EX-31 and
+    stays armed. Since EX-31 the gate's walk of the drawing's scope is DEC-44's order
+    (``_order_walk``), armed here; the keying §4.1's discovery makes before its own getter
+    (``_key_level`` and the walk's read of each node's ``subgraphs``) is not this tripwire's
+    (DEC-47 §4 item (b)) and passes through.
     """
     get_subgraphs = Pregel.__dict__["get_subgraphs"]
 
@@ -731,7 +735,7 @@ def tripwires(path: Any) -> Iterator[None]:
         _patched(Pregel, "get_graph", _tripwire("Pregel.get_graph")),
         _patched(Pregel, "get_subgraphs", armed_get_subgraphs),
         _patched(path, "_drawing_hazard", _tripwire("the gate: _drawing_hazard")),
-        _patched(path, "_drawing_scope", _tripwire("the gate's scan: _drawing_scope")),
+        _patched(path, "_order_walk", _tripwire("the gate's walk: _order_walk")),
         _patched(path, "_draw", _tripwire("the drawing: _draw")),
     ):
         yield
@@ -883,7 +887,7 @@ def run(built: Built) -> dict[str, Any]:
         "mounted get_graph": lambda: mounted_child.get_graph(),
         "get_subgraphs(recurse=True)": lambda: root.get_subgraphs(recurse=True),  # type: ignore[attr-defined]
         "gate": lambda: path._drawing_hazard(root, xray=True),
-        "scan": lambda: path._drawing_scope(root, xray=True),
+        "scan": lambda: path._order_walk(root, every_depth=True),
         "drawing": lambda: path._draw(root, xray=True),
         "lcel get_graph": lambda: RunnableLambda(step).get_graph(),
     }

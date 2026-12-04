@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langgraph.pregel import Pregel
 from langgraph.pregel._write import ChannelWriteEntry
 from langgraph.types import Send
 
@@ -41,6 +42,7 @@ from gebra.extraction import (
     extract_compiled,
     to_data,
 )
+from gebra.extraction import compiled as compiled_path
 from gebra.extraction.compiled import CROSS_CHECK_XRAY
 from gebra.ir.canonical import graph_version
 from gebra.ir.models import (
@@ -88,6 +90,22 @@ def _clear_tripped() -> Iterator[None]:
     sc.TRIPPED.clear()
     yield
     assert [call for call in sc.TRIPPED if not call.startswith("ValueType")] == [], sc.TRIPPED
+
+
+@pytest.fixture(autouse=True)
+def _authored_drawings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The stand-in that hands an authored drawing to the reading code (EX-31).
+
+    ``sc.drawn_pregel`` and ``sc.drawn_compiled`` make stock objects with nothing set on their
+    instances, so INTROSPECTION-SPEC §1 rule 3's key admits them (DEC-44 §3.1 declines a
+    method set on an instance, the technique they used before EX-31); the drawing they are
+    paired with replaces only the call the gate stands in front of. Every other object is drawn
+    by the library's own ``_draw``.
+    """
+    monkeypatch.setattr(compiled_path, "_draw", sc.drawing_stand_in(compiled_path._draw))
+    sc.AUTHORED_DRAWINGS.clear()
+    yield
+    sc.AUTHORED_DRAWINGS.clear()
 
 
 def _warnings_of(
@@ -689,22 +707,43 @@ def test_the_cross_check_still_runs_where_no_router_is_dynamic() -> None:
 
 
 @pytest.mark.drawing_gate_tripwire
-def test_a_get_graph_that_raises_declines_rather_than_failing_the_extraction() -> None:
-    """The drawing is a foreign 250-step symbolic execution; it may cost a diagnostic only."""
+def test_a_get_graph_that_raises_declines_rather_than_failing_the_extraction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The drawing is a foreign 250-step symbolic execution; it may cost a diagnostic only.
+
+    Reached through the class: since EX-31 a ``get_graph`` set on a stock *instance* is a
+    method set on the instance, which INTROSPECTION-SPEC §1 rule 3's key declines before any
+    call (DEC-44 §3.1 (ii); the second half below), so a raising drawing on an object the key
+    admits needs ``Pregel``'s own function replaced for the test's duration — a stock class
+    altered in the process, which DEC-44 §3.5 places outside the key.
+    """
     compiled = sc.build_ungated_graph()
+    ran: list[str] = []
 
     def _boom(*args: Any, **kwargs: Any) -> Any:
+        ran.append("get_graph")
         raise RuntimeError("the drawing blew up")
 
-    compiled.get_graph = _boom  # type: ignore[method-assign]
-
-    envelope = extract(compiled, cross_check=True)
+    with monkeypatch.context() as patched:
+        patched.setattr(Pregel, "get_graph", _boom)
+        envelope = extract(compiled, cross_check=True)
 
     check = _cross_check(envelope)
     assert check.performed is False
     assert check.declined is not None
     assert "did not return a readable drawing" in check.declined
+    assert ran == ["get_graph"]
     assert envelope.ir.nodes
+
+    instance = sc.build_ungated_graph()
+    instance.get_graph = _boom  # type: ignore[method-assign]
+    ran.clear()
+    check = _cross_check(extract(instance, cross_check=True))
+    assert check.performed is False
+    assert check.declined is not None
+    assert "carries a method set on the instance (`get_graph`)" in check.declined
+    assert ran == []
 
 
 def test_the_armed_channel_is_armed() -> None:
@@ -966,13 +1005,21 @@ def _raiser(*args: Any, **kwargs: Any) -> Any:
     ],
     ids=["no-getter", "getter-raises", "not-pairs", "wrong-members", "unnameable-parent"],
 )
-def test_unreadable_subgraph_discovery_costs_provenance_and_nothing_else(getter: Any) -> None:
-    """§4.1's discovery is provenance with no ir 1.0 slot, so it may never fail an extraction."""
+def test_unreadable_subgraph_discovery_costs_provenance_and_nothing_else(
+    getter: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.1's discovery is provenance with no ir 1.0 slot, so it may never fail an extraction.
+
+    The getter is ``Pregel``'s own, replaced for the test's duration: since EX-31 a getter set on
+    a stock instance makes the object foreign (DEC-44 §3.1 (ii)) and is never called, so only an
+    altered class (outside the key, DEC-44 §3.5) hands the discovery these shapes on an admitted
+    object.
+    """
     workflow = _drawn(
         {"__start__": None, "n1": None, "__end__": None},
         [sc.DrawnEdge("__start__", "n1"), sc.DrawnEdge("n1", "__end__")],
     )
-    workflow.get_subgraphs = getter
+    monkeypatch.setattr(Pregel, "get_subgraphs", getter)
 
     envelope = extract(workflow)
 
@@ -1007,7 +1054,9 @@ def test_a_compiled_object_with_no_readable_channels_declines_the_cross_check() 
 
     A compiled object whose channel mapping cannot be read is not "no user channels" — it is
     "unknown", and running a symbolic execution to find out is exactly what the precondition
-    exists to avoid.
+    exists to avoid. Since EX-31 the key declines it before the channel test reads anything:
+    ``channels`` held in another shape than an exact ``dict`` keyed by exact ``str``s makes the
+    object foreign (DEC-44 §3.1 (ii)).
     """
     compiled = sc.build_ungated_graph()
     compiled.channels = "not a mapping"  # type: ignore[assignment]
@@ -1016,33 +1065,57 @@ def test_a_compiled_object_with_no_readable_channels_declines_the_cross_check() 
 
     assert check.performed is False
     assert check.declined is not None
-    assert "no readable channel mapping" in check.declined
+    assert "holds `channels` that are not an exact `dict` keyed by exact `str`s" in check.declined
 
 
 @pytest.mark.drawing_gate_tripwire
-def test_a_subgraph_entry_of_the_wrong_shape_is_skipped_by_the_precondition_scan() -> None:
-    """The scan reads ``(name, graph)`` pairs; anything else contributes no level to check."""
-    compiled = _paired(*_AGREEING_DRAWING)
-    compiled.get_subgraphs = lambda *args, **kwargs: [("legs",), "not a pair"]
+def test_a_node_whose_subgraphs_are_of_the_wrong_shape_declines_the_cross_check() -> None:
+    """The order finds a level's children in each node's ``subgraphs`` without calling a getter
+    (DEC-44 §3.1); a ``subgraphs`` that is no exact ``list`` or ``tuple`` is a shape it cannot
+    read without the node's own methods, so the drawing that would recurse below is declined.
 
-    assert _cross_check(extract(compiled, cross_check=True)).performed is True
-
-
-@pytest.mark.drawing_gate_tripwire
-def test_a_subgraph_getter_that_raises_declines_the_cross_check() -> None:
-    """The scan cannot see below, so it must not assume there is nothing there."""
+    Before EX-31 the gate's scan called ``get_subgraphs(recurse=True)`` and skipped an entry of
+    the wrong shape; the scan is the order's walk now.
+    """
     compiled = sc.build_subgraph_parent()
-
-    def _boom(*args: Any, **kwargs: Any) -> Any:
-        raise RuntimeError("discovery blew up")
-
-    compiled.get_subgraphs = _boom  # type: ignore[method-assign]
+    compiled.nodes["legs"].subgraphs = "not a list"  # type: ignore[assignment]
 
     check = _cross_check(extract(compiled, cross_check=True))
 
     assert check.performed is False
     assert check.declined is not None
-    assert "could not be read" in check.declined
+    assert "holds the node 'legs' whose `subgraphs` is not an exact `list` or `tuple`" in (
+        check.declined
+    )
+
+
+@pytest.mark.drawing_gate_tripwire
+def test_a_subgraph_getter_set_on_the_instance_is_never_called() -> None:
+    """A getter set on a stock instance is a method set on the instance (DEC-44 §3.1 (ii)): the
+    key declines the object before any call, so the getter never runs — neither for the gate's
+    scope nor for §4.1's discovery, whose records then come from the order's own read.
+
+    Before EX-31 the gate's scan called this getter, and declined because it raised.
+    """
+    compiled = sc.build_subgraph_parent()
+    ran: list[str] = []
+
+    def _boom(*args: Any, **kwargs: Any) -> Any:
+        ran.append("get_subgraphs")
+        raise RuntimeError("discovery blew up")
+
+    compiled.get_subgraphs = _boom  # type: ignore[method-assign]
+
+    envelope = extract(compiled, cross_check=True)
+    check = _cross_check(envelope)
+
+    assert check.performed is False
+    assert check.declined is not None
+    assert "carries a method set on the instance (`get_subgraphs`)" in check.declined
+    assert ran == []
+    assert _surfaces(envelope).subgraphs == ("legs",)
+    (record,) = envelope.disclosures
+    assert record.detail["reads_performed"] == ("direct-mount", "node-subgraphs")
 
 
 def test_a_builder_with_no_defaults_member_records_no_folding() -> None:
@@ -1091,10 +1164,15 @@ def _paired(nodes: Any, edges: Any) -> Any:
 
 
 @pytest.mark.drawing_gate_tripwire
-def test_a_compiled_object_with_no_subgraph_getter_still_cross_checks() -> None:
-    """The scan covers what it can reach; an object with no getter has nothing below it."""
+def test_a_compiled_object_with_no_subgraph_getter_still_cross_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate's scope is the order's walk, which calls no getter: an object whose class has no
+    getter still cross-checks, and its discovery records no read (``Pregel``'s own getter
+    replaced for the test's duration — on an instance it would be a method set there, which the
+    key declines)."""
     compiled = _paired(*_AGREEING_DRAWING)
-    compiled.get_subgraphs = None
+    monkeypatch.setattr(Pregel, "get_subgraphs", None)
 
     envelope = extract(compiled, cross_check=True)
 
@@ -1104,15 +1182,29 @@ def test_a_compiled_object_with_no_subgraph_getter_still_cross_checks() -> None:
 
 
 @pytest.mark.drawing_gate_tripwire
-def test_a_compiled_object_with_no_callable_drawing_declines() -> None:
-    """``get_graph`` is the cross-check's only surface; without one there is nothing to derive."""
-    compiled = sc.build_ungated_graph()
-    compiled.get_graph = None  # type: ignore[assignment]
+def test_a_compiled_object_with_no_callable_drawing_declines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``get_graph`` is the cross-check's only surface; without one there is nothing to derive.
 
-    check = _cross_check(extract(compiled, cross_check=True))
+    With ``Pregel``'s own getter removed for the test's duration the gate admits the object and
+    the drawing yields nothing; a ``get_graph`` of ``None`` set on the instance is declined by
+    the key before that (DEC-44 §3.1 (ii)).
+    """
+    with monkeypatch.context() as patched:
+        patched.setattr(Pregel, "get_graph", None)
+        check = _cross_check(extract(sc.build_ungated_graph(), cross_check=True))
 
     assert check.performed is False
     assert check.declined is not None
+    assert "did not return a readable drawing" in check.declined
+
+    compiled = sc.build_ungated_graph()
+    compiled.get_graph = None  # type: ignore[assignment]
+    check = _cross_check(extract(compiled, cross_check=True))
+    assert check.performed is False
+    assert check.declined is not None
+    assert "carries a method set on the instance (`get_graph`)" in check.declined
 
 
 @pytest.mark.drawing_gate_tripwire
@@ -1310,9 +1402,17 @@ def test_every_route_a_drawing_could_reach_user_code_by_is_gated(name: str, rout
 @pytest.mark.parametrize(
     ("attribute", "value", "fragment"),
     [
-        ("channels", "not a mapping", "no readable channel mapping"),
+        (
+            "channels",
+            "not a mapping",
+            "holds `channels` that are not an exact `dict` keyed by exact `str`s",
+        ),
         ("channels", {"__root__": sc.LastValue(str)}, "calls as a constructor"),
-        ("nodes", "not a mapping", "no readable node mapping"),
+        (
+            "nodes",
+            "not a mapping",
+            "holds `nodes` that are not an exact `dict` keyed by exact `str`s",
+        ),
     ],
     ids=["unreadable-channels", "root-channel", "unreadable-nodes"],
 )
@@ -1325,7 +1425,9 @@ def test_every_unreadable_or_hazardous_surface_declines_the_cross_check(
     A surface it cannot read is a hazard, not the absence of one — the alternative is finding
     out by running the drawing, which is the thing the gate exists to avoid. The ``__root__``
     row is the sharpest: ``draw_graph`` reads that channel's ``ValueType`` **and calls the
-    result**, which is §1 rule 4's first named hazard rather than merely a body.
+    result**, which is §1 rule 4's first named hazard rather than merely a body. Since EX-31 an
+    unreadable ``channels`` or ``nodes`` is declined by the key, before the gate's tests read
+    either (DEC-44 §3.1 (ii)).
     """
     compiled = sc.build_ungated_graph()
     setattr(compiled, attribute, value)
@@ -1394,16 +1496,35 @@ def test_a_builder_whose_node_keys_do_not_order_records_no_folding() -> None:
     assert _folded_defaults(object()) == ()
 
 
-def test_a_drawing_that_is_not_returned_at_all_is_a_boundary_refusal() -> None:
-    """The gate passed and the call still yielded nothing — §2's "no usable surface"."""
-    workflow = sc.build_gated_pregel()
-    workflow.get_graph = lambda *args, **kwargs: None  # type: ignore[method-assign,assignment]
+def test_a_drawing_that_is_not_returned_at_all_is_a_boundary_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The gate passed and the call still yielded nothing — §2's "no usable surface".
 
-    with pytest.raises(ExtractionError) as raised:
-        extract(workflow)
+    ``Pregel``'s own getter answers nothing for the test's duration; the same getter set on the
+    instance is refused by the key before any call (DEC-44 §3.1 (ii)), never run.
+    """
+    with monkeypatch.context() as patched:
+        patched.setattr(Pregel, "get_graph", lambda *args, **kwargs: None)
+        with pytest.raises(ExtractionError) as raised:
+            extract(sc.build_gated_pregel())
 
     assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
     assert "did not return a readable drawing" in str(raised.value)
+
+    ran: list[str] = []
+
+    def _answer_nothing(*args: Any, **kwargs: Any) -> Any:
+        ran.append("get_graph")
+        return None
+
+    workflow = sc.build_gated_pregel()
+    workflow.get_graph = _answer_nothing  # type: ignore[method-assign]
+    with pytest.raises(ExtractionError) as raised:
+        extract(workflow)
+    assert raised.value.reason is ExtractionErrorReason.NO_EXTRACTABLE_SURFACE
+    assert "carries a method set on the instance (`get_graph`)" in str(raised.value)
+    assert ran == []
 
 
 def test_a_compiled_object_with_no_checkpointer_attribute_leaves_the_slot_absent() -> None:

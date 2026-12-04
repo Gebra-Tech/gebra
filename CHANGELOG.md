@@ -115,6 +115,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **LangGraph's drawing is taken only of LangGraph's own graph classes, each level checked before
+  any getter is called** (card EX-31; ratified DEC-44 §3.1). The gate in front of the drawing
+  admitted any object that passed `isinstance(graph, Pregel)`, so for a user subclass of `Pregel`
+  or `CompiledStateGraph` an extraction called the subclass's own `get_graph` and
+  `get_subgraphs` — the cross-check's scan of the drawing's scope and the compiled-level
+  subgraph discovery included — and the drawing read a `config` the subclass defines as a
+  property. A graph object is now drawn only when its type is `Pregel` or `CompiledStateGraph`
+  itself (compared by identity, never read from `__class__`), its instance dictionary is an
+  exact `dict` holding no method set on the instance, its `nodes` and `channels` are exact
+  `dict`s keyed by exact `str`s, each node LangGraph's `PregelNode` itself, and its `config`,
+  `input_channels`, interrupt lists and `trigger_to_nodes` are plain data; every level a drawing
+  or a getter would reach is checked first, found through each node's `subgraphs` in its
+  instance dictionary, so no getter is called on an object that fails, and a graph that mounts
+  itself ends the check. What moves: **a cross-check you ask for is declined**, its record's
+  `declined` naming the level and the reason, for a user subclass of either class whatever its
+  body defines (one that defines nothing, or names a `langgraph` module as its own, included),
+  for a stock object whose instance dictionary is not an exact `dict`, holds a key that is not an
+  exact `str` or a method set on the instance, or holds one of those members in another shape —
+  `with_config(callbacks=[…])`, or a `config` holding any value that is not plain data, among
+  them — and for a graph mounting any of these at a level its `xray` drawing would reach;
+  the IR and `graph_version` are unchanged, and a `builder-compiled-divergence` such a comparison
+  raised is no longer raised (so a `--strict` run whose only warning it was now passes). **A
+  builderless object of these kinds is refused** at the object boundary (`ExtractionError`,
+  `no-extractable-surface`) where it was extracted from the drawing before — hand in the graph's
+  builder, or a compiled graph that has one, where one exists; a builderless graph is drawn one
+  level deep, so what it mounts does not refuse it. **The compiled-level subgraph discovery**
+  calls `get_subgraphs()` only on an object that passes, and only when each graph LangGraph's
+  discovery holds under its nodes — mounted directly or reached from inside a node body, never one
+  compiled with `checkpointer=False` — passes too.
+  Otherwise, on an object whose type is still one of the two classes and whose instance
+  dictionary, nodes and their `subgraphs` it can read, it takes gebra's own read of each node's
+  `subgraphs`, which a `subgraph-read-as-one-node` record names `node-subgraphs` (beside
+  `direct-mount` and `get-subgraphs`); that read also names a node whose first mounted graph
+  tests false, which the getter omits. Elsewhere — a user subclass, for one — no compiled-level
+  read is made: the records keep the direct-mount read alone and say the getter was not called,
+  a mount only the getter found (one reached from inside a node body) is no longer disclosed,
+  and `extracted_from.compiled.subgraphs` is empty. No warning or disclosure code is added. The reads gebra
+  makes for its own surfaces before that check — the dispatch's `builder` read, the
+  compiled-level `runtime` reads, the contract walk and the class checks — still read a foreign
+  object through its own attribute access (`tests/never_invokes_audit.md`, EX-31's entry). In the
+  suite, the tests that handed an authored drawing to the reading code through a `get_graph` set
+  on a stock instance replace `gebra.extraction.compiled._draw` for their duration instead, and
+  `tests/extraction/test_gate_key.py` holds DEC-44 §3.1's recording fixtures.
 - **A compiled graph with a builder is extracted without LangGraph's drawing unless you ask for
   the cross-check** (card EX-41; ratified DEC-47). A default `gebra.extract()` of a compiled
   graph with a builder no longer calls LangGraph's `get_graph()` — on the compiled object or on

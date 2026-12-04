@@ -345,10 +345,13 @@ the only surface to read, once a provenance gate has admitted the drawing. On a 
 with a builder it takes that drawing only for a cross-check against the builder's reading that
 the caller asks for — `gebra.extract(graph, cross_check=True)` — behind the same gate; by
 default it calls no `get_graph()`, enters no gate for a drawing, and the envelope's cross-check
-record says the cross-check was not requested (DEC-47). A drawing, where one is taken, is
-LangGraph's code, not gebra's, save for the members a `Pregel` subclass overrides, which run in a
-drawing the gate admits; and it can read an author's objects through their own attribute access
-and hashing.
+record says the cross-check was not requested (DEC-47). The gate admits a graph object only when
+its type is LangGraph's `Pregel` or `CompiledStateGraph` itself — never a subclass, whatever the
+subclass defines — holding no method set on its instance and its members in the shapes LangGraph
+writes, at every level the drawing would reach, and it checks each level before any getter or
+drawing is called (DEC-44): a graph that fails declines the cross-check, or is refused where the
+drawing is the only surface. A drawing, where one is taken, is LangGraph's code, not gebra's,
+and it can read an author's objects through their own attribute access and hashing.
 Among the reads measured, it hashes and compares the routing labels declared for it, so a
 `str`-subclass label's own hash and comparison run in it, and from langgraph 1.2.19 it reads
 `tools_by_name` from each node's bound object, which on langgraph 1.2.22 runs an author's

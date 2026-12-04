@@ -21,9 +21,13 @@ carriers here are built to catch any read that is not one:
 * :class:`ArmedConfigCompiled` and :class:`ArmedConfigPregel` — a compiled graph and a builderless
   ``Pregel`` whose class defines ``config`` as a property that **raises when gebra's own code reads
   it** and records every other read with the module that made it. LangGraph's ``get_graph()``
-  reads ``self.config`` while it draws (``langgraph/pregel/main.py``), and the compiled path's
-  cross-check — the compiled-only path's topology surface — is that drawing, so the property
-  answers the substrate (recorded, so the read is pinned rather than narrated) and refuses gebra;
+  reads ``self.config`` while it draws (``langgraph/pregel/main.py``); since EX-31 neither object
+  is drawn — each is a user ``Pregel`` subclass, foreign under INTROSPECTION-SPEC §1 rule 3's key
+  (DEC-44 §3.1 (i)), so the first's cross-check is declined and the second is refused at the
+  object boundary — and the property records no read from any module during an extraction. The
+  binding read's tripwire for it lives on the first, on the builder-primary path, and on the
+  second through the compiled-only path's two reads called directly
+  (``tests/extraction/test_runtime.py``);
 * :class:`RecordingDict` — planted as an instance dictionary, as a ``config`` mapping and as a
   hand-set declaration: every read method it overrides records;
 * :class:`RecordingKey` — a ``str`` subclass planted as a key spelled ``__gebra_runtime__`` or
@@ -793,6 +797,20 @@ PREGELS: dict[str, Callable[[], Pregel[Any, Any, Any, Any]]] = {
     "hand-set-recording": build_recording_declaration_pregel,
 }
 
+#: The builderless shapes above that INTROSPECTION-SPEC §1 rule 3's key refuses at the object
+#: boundary since EX-31, each with the clause of DEC-44 §3.1 that declines it and the words its
+#: refusal carries: a user ``Pregel`` subclass whatever its body defines ((i)), and a stock
+#: ``Pregel`` whose instance dictionary is a ``dict`` subclass or holds a key that is not an exact
+#: ``str`` ((ii)). The drawing is the only surface there, so the refusal comes before any read of
+#: the declaration or the binding — the compiled-only reads' tripwires live where
+#: ``tests/extraction/test_runtime.py`` says.
+REFUSED_BY_THE_KEY: dict[str, tuple[str, str]] = {
+    "armed-config": ("(i)", "a subclass rather than `Pregel` or `CompiledStateGraph` itself"),
+    "armed-runtime": ("(i)", "a subclass rather than `Pregel` or `CompiledStateGraph` itself"),
+    "planted-dict": ("(ii)", "an instance dictionary that is not an exact `dict`"),
+    "planted-key": ("(ii)", "an instance-dictionary key that is not an exact `str`"),
+}
+
 __all__ = [
     "BUILDERS",
     "CARRIER_READS",
@@ -803,6 +821,7 @@ __all__ = [
     "LIMIT",
     "OTHER_BOUND",
     "PREGELS",
+    "REFUSED_BY_THE_KEY",
     "SIDECAR_JUSTIFICATION",
     "SIDECAR_LIMIT",
     "SIDECAR_TEXT",

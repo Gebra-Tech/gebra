@@ -231,10 +231,13 @@ class CompiledSurfaces(ExtractionModel):
     object.
 
     Attributes:
-        subgraphs: The node ids under which ``get_subgraphs()`` (§4.1) reports a subgraph, in
-            node-id order (the ledger §6 comparator, UTF-16 code units) — the compiled getter's
-            provenance record, which DEC-36 keeps where DEC-19 put it, and empty when the
-            getter is missing or could not be read. It is **not** the disclosure: ir 1.0/1.1
+        subgraphs: The node ids §4.1's discovery found carrying a subgraph, in node-id order
+            (the ledger §6 comparator, UTF-16 code units) — what ``get_subgraphs()`` reports, or,
+            where INTROSPECTION-SPEC §1 rule 3's order withholds that getter, the order's own
+            read of each node's ``subgraphs`` (``node-subgraphs``; DEC-44 §3.1): the compiled
+            level's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when
+            neither read ran — the getter withheld with no order's read possible, or missing or
+            unreadable. It is **not** the disclosure: ir 1.0/1.1
             carries each subgraph as its parent node only, and every parent read as one node
             is disclosed by a ``subgraph-read-as-one-node`` record in
             :attr:`ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over
@@ -330,8 +333,9 @@ class ExtractionEnvelope(ExtractionModel):
             of a fact about what this complete, conforming document does not contain, from
             the closed vocabulary of :mod:`gebra.extraction.disclosures` — in this build, one
             ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read or
-            §4.1's ``get_subgraphs()`` finds mounting or reaching a compiled subgraph the
-            document carries as that one node, and one graph-scoped
+            §4.1's discovery — ``get_subgraphs()``, or the order's own read where the order
+            withholds the getter (DEC-44 §3.1) — finds mounting or reaching a compiled subgraph
+            the document carries as that one node, and one graph-scoped
             ``recursion-limit-bound-without-justification`` record when a compiled graph binds
             a recursion limit through ``with_config`` and no surface declares one, so
             ``runtime.recursion_limit`` is absent (§4.1). **Not warnings**: no disclosure is

@@ -39,7 +39,14 @@ one node is disclosed (DEC-36 §3.7). Two reads find such a parent, and the disc
 union: the §3 direct-mount read — a node whose bound object is a ``langgraph.pregel.Pregel``
 instance — and §4.1's ``get_subgraphs()``, which also reaches a subgraph a node holds through a
 sequence, a lambda's ``deps`` or a closure, and which skips any subgraph compiled with
-``checkpointer=False``. So the set is a **lower bound, never a census**: a subgraph compiled with
+``checkpointer=False``. Where INTROSPECTION-SPEC §1 rule 3's order withholds that getter — from
+a foreign object, or from a level whose nodes' ``subgraphs`` hold a graph that is not a
+stock-substrate object — §4.1's discovery is the order's own read of each node's ``subgraphs``
+instead, made only at a level whose type is ``Pregel`` or ``CompiledStateGraph`` itself and
+whose instance dictionary, nodes and their ``subgraphs`` it can read in LangGraph's shapes, and
+named ``node-subgraphs`` in the record, never as the getter (ratified — DEC-44 §3.1); at any
+other level — a user subclass among them — neither read runs.
+So the set is a **lower bound, never a census**: a subgraph compiled with
 ``checkpointer=False`` and reached only from inside a node body is seen by neither read, on the
 compiled-only path every ``checkpointer=False`` child is invisible, and wherever
 ``get_subgraphs()`` was not read — an uncompiled builder offers none — so is every subgraph that
@@ -171,7 +178,10 @@ class ExtractionDisclosure(ExtractionModel):
         detail: The rest of the row's "what it carries" column, as JSON data — checked the way
             a warning's ``detail`` is, and required to hold the members the code's
             :class:`DisclosureRule` names. For ``subgraph-read-as-one-node``: ``seen_by`` (the
-            reads that saw this node — ``direct-mount``, ``get-subgraphs`` or both),
+            reads that saw this node — ``direct-mount``, and ``get-subgraphs`` or, where
+            INTROSPECTION-SPEC §1 rule 3's order withholds that getter at a level whose type is
+            ``Pregel`` or ``CompiledStateGraph`` itself and whose instance dictionary, nodes and
+            their ``subgraphs`` the order can read, ``node-subgraphs``),
             ``reads_performed`` (the reads this extraction ran, which is what the lower bound
             rests on), ``interior_not_read`` (the child's ``nodes``, ``edges``, ``entry``,
             ``finish`` and ``state``), ``lower_bound`` (the ruled sentence that the set of such
@@ -246,8 +256,16 @@ DIRECT_MOUNT_READ: Final = "direct-mount"
 #: §4.1's compiled-level discovery, ``get_subgraphs()``, as a record names it.
 GET_SUBGRAPHS_READ: Final = "get-subgraphs"
 
-#: The two reads in the order a record lists them, which is the order §8 names them in.
-SUBGRAPH_READS: Final = (DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ)
+#: §4.1's discovery where INTROSPECTION-SPEC §1 rule 3's order withholds the getter: the order's
+#: own read of each node's ``subgraphs``, made only where that rule makes it, as a record names
+#: it — never as the getter (ratified — DEC-44 §3.1).
+NODE_SUBGRAPHS_READ: Final = "node-subgraphs"
+
+#: The three reads in the order a record lists them, which is the order §8 names them in.
+SUBGRAPH_READS: Final = (DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ, NODE_SUBGRAPHS_READ)
+
+#: The two compiled-level reads, either of which a compiled extraction's discovery ran.
+COMPILED_SUBGRAPH_READS: Final = (GET_SUBGRAPHS_READ, NODE_SUBGRAPHS_READ)
 
 #: What a node read as one node leaves unread, by the IR member names of the graph it mounts.
 INTERIOR_NOT_READ: Final = ("nodes", "edges", "entry", "finish", "state")
@@ -280,49 +298,72 @@ GETTER_UNREADABLE: Final = (
     "node's bound object is invisible here whatever its checkpointer."
 )
 
+#: Appended to the message on a compiled graph whose ``get_subgraphs()`` INTROSPECTION-SPEC §1
+#: rule 3's order withheld where the order's own read could not be made either (DEC-44 §3.1).
+GETTER_WITHHELD: Final = (
+    "This graph's `get_subgraphs()` was not called — INTROSPECTION-SPEC §1 rule 3's order "
+    "withholds it here — and the order's own read could not be made, so a subgraph that is "
+    "not itself a node's bound object is invisible here whatever its checkpointer."
+)
+
 
 def subgraph_disclosures(
     *,
     direct: Iterable[str] = (),
     discovered: Iterable[str] = (),
+    discovered_by: str | None = None,
     reads_performed: Collection[str],
     unseen: str | None = None,
 ) -> tuple[ExtractionDisclosure, ...]:
-    """One ``subgraph-read-as-one-node`` record per node either read saw, in node-id order.
+    """One ``subgraph-read-as-one-node`` record per node a read saw, in node-id order.
 
-    The union DEC-36 §3.6 rules: a node is disclosed when the direct-mount read or
-    ``get_subgraphs()`` saw it, and its record names which. The message is §8's ruled wording
-    with its ``(<reason>)`` clause absent — §8 states that clause is absent in 1.0/1.1 output,
-    where every mount is left unexpanded — the pointer to child expansion DEC-36 §3.6 asks for,
-    and, when the caller names one, the sentence saying what this extraction's reads could not
-    see beyond the ruled remainder.
+    The union DEC-36 §3.6 rules, with DEC-44 §3.1's read beside the getter: a node is disclosed
+    when the direct-mount read, ``get_subgraphs()`` or — where §1 rule 3's order withholds that
+    getter — the order's own read saw it, and its record names which. The message is §8's
+    ruled wording with its ``(<reason>)`` clause absent — §8 states that clause is absent in
+    1.0/1.1 output, where every mount is left unexpanded — the pointer to child expansion
+    DEC-36 §3.6 asks for, and, when the caller names one, the sentence saying what this
+    extraction's reads could not see beyond the ruled remainder.
 
     Args:
         direct: The node ids whose bound object the direct-mount read found to be a compiled
             graph.
-        discovered: The node ids ``get_subgraphs()`` reported a subgraph under.
+        discovered: The node ids a compiled-level read reported a subgraph under.
+        discovered_by: The compiled-level read that found ``discovered`` — ``get-subgraphs``
+            or ``node-subgraphs`` (:data:`COMPILED_SUBGRAPH_READS`) — named by the caller, never
+            assumed; ``None``, the default, when none ran, and then ``discovered`` must be empty.
         reads_performed: The reads this extraction ran, from :data:`SUBGRAPH_READS`. Recorded
             on every record, because the lower bound rests on them: an empty record list means
             "these reads saw nothing", never "there is nothing".
         unseen: The sentence naming what a missing read leaves unseen —
-            :data:`NO_GETTER_ON_A_BUILDER` or :data:`GETTER_UNREADABLE` — appended to the
-            message only; ``detail`` keeps the ruled sentence alone, and ``reads_performed`` is
-            the structured fact.
+            :data:`NO_GETTER_ON_A_BUILDER`, :data:`GETTER_UNREADABLE` or
+            :data:`GETTER_WITHHELD` — appended to the message only; ``detail`` keeps the ruled
+            sentence alone, and ``reads_performed`` is the structured fact.
 
     Returns:
-        The records, in node-id order; empty when neither read saw a node.
+        The records, in node-id order; empty when no read saw a node.
 
     Raises:
         ValueError: if a node is attributed to a read that ``reads_performed`` does not name,
-            or ``reads_performed`` names a read that is not one of :data:`SUBGRAPH_READS` — an
-            emitter's inconsistency, never a property of the workflow.
+            ``reads_performed`` names a read that is not one of :data:`SUBGRAPH_READS`, or
+            ``discovered_by`` is not a compiled-level read — an emitter's inconsistency, never
+            a property of the workflow.
     """
     unknown = sorted(set(reads_performed).difference(SUBGRAPH_READS))
     if unknown:
         raise ValueError(f"no subgraph read is named {unknown}; the reads are {SUBGRAPH_READS}")
+    found = frozenset(discovered)
+    if discovered_by is None:
+        if found:
+            raise ValueError("nodes are attributed to no compiled-level read")
+    elif discovered_by not in COMPILED_SUBGRAPH_READS:
+        raise ValueError(
+            f"{discovered_by!r} is not a compiled-level read; those are {COMPILED_SUBGRAPH_READS}"
+        )
     seen: dict[str, frozenset[str]] = {
         DIRECT_MOUNT_READ: frozenset(direct),
-        GET_SUBGRAPHS_READ: frozenset(discovered),
+        GET_SUBGRAPHS_READ: found if discovered_by == GET_SUBGRAPHS_READ else frozenset(),
+        NODE_SUBGRAPHS_READ: found if discovered_by == NODE_SUBGRAPHS_READ else frozenset(),
     }
     unperformed = sorted(read for read, ids in seen.items() if ids and read not in reads_performed)
     if unperformed:
@@ -350,7 +391,10 @@ def subgraph_disclosures(
                 "child_expansion": CHILD_EXPANSION,
             },
         )
-        for node in sorted(seen[DIRECT_MOUNT_READ] | seen[GET_SUBGRAPHS_READ], key=node_id_order)
+        for node in sorted(
+            seen[DIRECT_MOUNT_READ] | seen[GET_SUBGRAPHS_READ] | seen[NODE_SUBGRAPHS_READ],
+            key=node_id_order,
+        )
     )
 
 

@@ -266,9 +266,10 @@ def extract(
         The :class:`~gebra.extraction.envelope.ExtractionEnvelope`: the core IR, its
         provenance, the structured warnings and the disclosures — one
         ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read or §4.1's
-        ``get_subgraphs()`` finds mounting or reaching a compiled subgraph the document carries
-        as that one node, a set that is a lower bound and never a census (INTROSPECTION-SPEC
-        §8; DEC-36). Reading a ``graph_version`` off it is
+        discovery — ``get_subgraphs()``, or the order's own read where INTROSPECTION-SPEC §1 rule
+        3's order withholds the getter (DEC-44 §3.1) — finds mounting or reaching a compiled
+        subgraph the document carries as that one node, a set that is a lower bound and never a
+        census (INTROSPECTION-SPEC §8; DEC-36). Reading a ``graph_version`` off it is
         :meth:`~gebra.extraction.envelope.ExtractionEnvelope.graph_version`; neither the
         warnings nor the disclosures reach that digest (IR-SPEC §6.4). If the installed substrate is outside
         gebra's supported version range, the warnings carry an ``unsupported-construct``

@@ -135,7 +135,7 @@ _TRIPWIRE_CONTROLS = {
     "mounted get_graph": [["Pregel.get_graph", _CHILD]],
     "get_subgraphs(recurse=True)": [["Pregel.get_subgraphs(recurse=True)", _CHILD]],
     "gate": [["the gate: _drawing_hazard", _CHILD]],
-    "scan": [["the gate's scan: _drawing_scope", _CHILD]],
+    "scan": [["the gate's walk: _order_walk", _CHILD]],
     "drawing": [["the drawing: _draw", _CHILD]],
     "lcel get_graph": [["RunnableLambda.get_graph", _CHILD]],
 }
@@ -170,8 +170,12 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     """Item (c): gebra's own reads, through no drawing, pinned per pinned line as exact sets.
 
     A card that removes a pair (EX-30, EX-31, EX-40) changes :data:`DEFAULT_PAIRS` in the same
-    change; a pair that appears is red. The set is non-empty on every row, so each row's
-    recorder is shown to record — its own armed control.
+    change; a pair that appears is red. EX-31 removed every pair of rows B3 and T: the author's
+    ``get_subgraphs`` that §4.1's discovery called on the B3 root, and the ``__bool__`` of T's
+    child that the root's getter ran — INTROSPECTION-SPEC §1 rule 3's order withholds both
+    getters now (DEC-44 §3.1), the discovery taking the order's own read. So a row's recorder is
+    shown to record by its non-empty set here or, for those two rows, by item (d)'s drawn control
+    (:data:`DRAWN_PAIRS`), where LangGraph's own drawing fires it.
     """
     default = report["default"][shape]
     found = frozenset((hook, caller) for hook, caller in default["ledger"])
@@ -180,7 +184,15 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     assert default["record"] == NOT_REQUESTED, default["record"]
     assert default["divergences"] == [], default["divergences"]
     assert found == DEFAULT_PAIRS[LINE][shape], sorted(found)
-    assert found, "an armed recorder that recorded nothing is no control"
+    if shape in EMPTIED_BY_THE_ORDER:
+        assert DRAWN_PAIRS[LINE][shape], "an armed recorder that recorded nothing is no control"
+    else:
+        assert found, "an armed recorder that recorded nothing is no control"
+
+
+#: The rows whose every default pair EX-31 removed (DEC-44 §3.1's order withholds the getter
+#: that made them): their recorders' control is item (d)'s drawn one.
+EMPTIED_BY_THE_ORDER = frozenset({"B3", "T"})
 
 
 # ── (d): the control draws the shape itself; asked, each shape has one outcome per line ────────
@@ -226,7 +238,10 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
 ) -> None:
     """Item (d)'s asked arm, with item (k) for it: the record, one gate entry inside the
     extraction (counted in the child), and the outcome pinned per line — admitted with its exact
-    recorder set, or declined with the gate's own reason and an empty recorder."""
+    recorder set, or declined with the gate's own reason and no drawing taken, the recorder then
+    holding exactly what the default extraction of the shape records: gebra's own reads, which
+    the asked arm makes too (empty on every row but B1 and B2, whose names and keys gebra's
+    builder and Σ readings hash and sort — EX-30's and EX-40's routes)."""
     asked = report["asked"][shape]
     outcome, pairs = ASKED[LINE][shape]
     found = frozenset((hook, caller) for hook, caller in asked["ledger"])
@@ -243,7 +258,9 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
     else:
         assert record["performed"] is False, record
         assert f"declined: {record['declined']}" == outcome, record
-        assert drawings == 0 and pairs == frozenset(), asked
+        default = report["default"][shape]["ledger"]
+        assert drawings == 0, asked
+        assert pairs == frozenset((hook, caller) for hook, caller in default), asked
     assert found == pairs, sorted(found)
 
 
@@ -330,18 +347,24 @@ def test_a_held_graph_is_drawn_only_by_the_one_call_the_roots_admitted_drawing_m
 ) -> None:
     """Item (g): by default no ``get_graph`` of the node's runnable or of what it holds is called
     — langchain-core's implementations raise if called, the author class's and the held graph's
-    own record — and asked, only the one call the root's admitted drawing makes on the graph it
-    recurses into; the asked arm's record and gate entry (item (k)) as in item (d)."""
+    own record — and asked, no such call either: the graph the root's drawing would recurse into
+    is a ``HeldChild``, a user ``CompiledStateGraph`` subclass, which INTROSPECTION-SPEC §1 rule
+    3's order keys from the node's ``subgraphs`` before any drawing and finds foreign (DEC-44
+    §3.1 (i)), so that drawing is declined (before EX-31 it was taken, and made the one call on
+    the held graph); a holder the drawing does not recurse into keeps its drawing, which calls
+    nothing it holds. The asked arm's record and gate entry (item (k)) as in item (d)."""
     default, asked = report["default"][shape], report["asked"][shape]
 
     assert default["tripwire"] == [] and default["ledger"] == [], default
     assert default["record"] == NOT_REQUESTED and default["divergences"] == [], default
-    assert asked["record"] == PERFORMED and asked["counts"][1] == 1, asked
+    assert asked["record"]["requested"] is True and asked["counts"][1] == 1, asked
+    assert asked["ledger"] == [] and asked["calls"] == 0, asked
     if shape in RECURSED:
-        assert asked["ledger"] == [["HeldChild.get_graph", "langgraph.pregel.main:get_graph"]]
-        assert asked["calls"] == 1, asked
+        assert asked["record"]["performed"] is False, asked
+        assert str(asked["record"]["declined"]).startswith("the subgraph at 'held' is a"), asked
+        assert asked["counts"][3] == 0, asked
     else:
-        assert asked["ledger"] == [] and asked["calls"] == 0, asked
+        assert asked["record"] == PERFORMED, asked
 
 
 @pytest.mark.parametrize("shape", HOLDERS)
@@ -521,9 +544,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecName.replace", "gebra.ir.identity:escape_segment"),
             }
         ),
-        "B3": frozenset(
-            {("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_discover_subgraphs")}
-        ),
+        "B3": frozenset(),
         "B4": frozenset(
             {
                 ("ClassLiar.__class__", "abc:__instancecheck__"),
@@ -531,7 +552,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "T": frozenset(),
     },
     (1, 1): {
         "B1": frozenset(
@@ -549,9 +570,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecName.replace", "gebra.ir.identity:escape_segment"),
             }
         ),
-        "B3": frozenset(
-            {("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_discover_subgraphs")}
-        ),
+        "B3": frozenset(),
         "B4": frozenset(
             {
                 ("ClassLiar.__class__", "abc:__instancecheck__"),
@@ -559,7 +578,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "T": frozenset(),
     },
     (1, 2): {
         "B1": frozenset(
@@ -578,9 +597,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecName.replace", "gebra.ir.identity:escape_segment"),
             }
         ),
-        "B3": frozenset(
-            {("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_discover_subgraphs")}
-        ),
+        "B3": frozenset(),
         "B4": frozenset(
             {
                 ("ClassLiar.__class__", "abc:__instancecheck__"),
@@ -588,7 +605,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "T": frozenset(),
     },
 }
 
@@ -602,23 +619,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("author key function", "langgraph.pregel._algo:prepare_single_task"),
             }
         ),
-        "A10": frozenset(
-            {
-                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-            }
-        ),
-        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        "A12": frozenset(
-            {
-                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-            }
-        ),
-        "A13": frozenset(),
-        "A14": frozenset(),
-        "A15": frozenset(),
-        "A16": frozenset(),
         "A2": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A3": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A4": frozenset(),
@@ -649,6 +649,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "A9b": frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
+        "A10": frozenset(
+            {
+                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
+                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
+            }
+        ),
+        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        "A12": frozenset(
+            {
+                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
+            }
+        ),
+        "A13": frozenset(),
+        "A14": frozenset(),
+        "A15": frozenset(),
+        "A16": frozenset(),
         "B1": frozenset(
             {
                 ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
@@ -665,29 +682,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         ),
         "B4": frozenset(),
         "B5": frozenset(),
-        "S-assign": frozenset(),
-        "S-assign own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableAssign.get_graph", "__main__:<module>"),
-                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
-            }
-        ),
-        "S-author": frozenset(),
-        "S-author own": frozenset(
-            {
-                ("AuthorHolder.get_graph", "__main__:<module>"),
-                ("HeldChild.get_graph", "__main__:<module>"),
-            }
-        ),
-        "S-bound": frozenset(),
-        "S-bound own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableBindingBase.get_graph", "__main__:<module>"),
-            }
-        ),
+        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
         "S-branch": frozenset(),
+        "S-assign": frozenset(),
+        "S-bound": frozenset(),
+        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-configurable": frozenset(),
+        "S-author": frozenset(),
+        "S-none": frozenset(),
+        "S-step own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-branch own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -696,14 +707,25 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableParallel.get_graph", "__main__:<module>"),
             }
         ),
-        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-assign own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableAssign.get_graph", "__main__:<module>"),
+                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
+            }
+        ),
+        "S-bound own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableBindingBase.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-capture own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
                 ("RunnableLambda.get_graph", "__main__:<module>"),
             }
         ),
-        "S-configurable": frozenset(),
         "S-configurable own": frozenset(
             {
                 ("DynamicRunnable.get_graph", "__main__:<module>"),
@@ -713,7 +735,12 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "langchain_core.runnables.configurable:get_graph"),
             }
         ),
-        "S-none": frozenset(),
+        "S-author own": frozenset(
+            {
+                ("AuthorHolder.get_graph", "__main__:<module>"),
+                ("HeldChild.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-none own": frozenset(
             {
                 ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -721,16 +748,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "__main__:<module>"),
             }
         ),
-        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        "S-step own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableSequence.get_graph", "__main__:<module>"),
-            }
-        ),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
     },
     (1, 1): {
         "A0": frozenset(),
@@ -740,23 +757,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("author key function", "langgraph.pregel._algo:prepare_single_task"),
             }
         ),
-        "A10": frozenset(
-            {
-                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-            }
-        ),
-        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        "A12": frozenset(
-            {
-                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-            }
-        ),
-        "A13": frozenset(),
-        "A14": frozenset(),
-        "A15": frozenset(),
-        "A16": frozenset(),
         "A2": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A3": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A4": frozenset(),
@@ -787,6 +787,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "A9b": frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
+        "A10": frozenset(
+            {
+                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
+                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
+            }
+        ),
+        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        "A12": frozenset(
+            {
+                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
+            }
+        ),
+        "A13": frozenset(),
+        "A14": frozenset(),
+        "A15": frozenset(),
+        "A16": frozenset(),
         "B1": frozenset(
             {
                 ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
@@ -803,29 +820,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         ),
         "B4": frozenset(),
         "B5": frozenset(),
-        "S-assign": frozenset(),
-        "S-assign own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableAssign.get_graph", "__main__:<module>"),
-                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
-            }
-        ),
-        "S-author": frozenset(),
-        "S-author own": frozenset(
-            {
-                ("AuthorHolder.get_graph", "__main__:<module>"),
-                ("HeldChild.get_graph", "__main__:<module>"),
-            }
-        ),
-        "S-bound": frozenset(),
-        "S-bound own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableBindingBase.get_graph", "__main__:<module>"),
-            }
-        ),
+        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
         "S-branch": frozenset(),
+        "S-assign": frozenset(),
+        "S-bound": frozenset(),
+        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-configurable": frozenset(),
+        "S-author": frozenset(),
+        "S-none": frozenset(),
+        "S-step own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-branch own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -834,14 +845,25 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableParallel.get_graph", "__main__:<module>"),
             }
         ),
-        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-assign own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableAssign.get_graph", "__main__:<module>"),
+                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
+            }
+        ),
+        "S-bound own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableBindingBase.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-capture own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
                 ("RunnableLambda.get_graph", "__main__:<module>"),
             }
         ),
-        "S-configurable": frozenset(),
         "S-configurable own": frozenset(
             {
                 ("DynamicRunnable.get_graph", "__main__:<module>"),
@@ -851,7 +873,12 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "langchain_core.runnables.configurable:get_graph"),
             }
         ),
-        "S-none": frozenset(),
+        "S-author own": frozenset(
+            {
+                ("AuthorHolder.get_graph", "__main__:<module>"),
+                ("HeldChild.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-none own": frozenset(
             {
                 ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -859,16 +886,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "__main__:<module>"),
             }
         ),
-        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        "S-step own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableSequence.get_graph", "__main__:<module>"),
-            }
-        ),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
     },
     (1, 2): {
         "A0": frozenset(),
@@ -878,23 +895,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("author key function", "langgraph.pregel._algo:prepare_single_task"),
             }
         ),
-        "A10": frozenset(
-            {
-                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-            }
-        ),
-        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        "A12": frozenset(
-            {
-                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-            }
-        ),
-        "A13": frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
-        "A14": frozenset(),
-        "A15": frozenset(),
-        "A16": frozenset(),
         "A2": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A3": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
         "A4": frozenset({("ToolsRunnable.tools_by_name", "langgraph.pregel._draw:draw_graph")}),
@@ -925,6 +925,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
         "A9b": frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
+        "A10": frozenset(
+            {
+                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
+                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
+            }
+        ),
+        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        "A12": frozenset(
+            {
+                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
+            }
+        ),
+        "A13": frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
+        "A14": frozenset(),
+        "A15": frozenset(),
+        "A16": frozenset(),
         "B1": frozenset(
             {
                 ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
@@ -941,29 +958,23 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         ),
         "B4": frozenset(),
         "B5": frozenset(),
-        "S-assign": frozenset(),
-        "S-assign own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableAssign.get_graph", "__main__:<module>"),
-                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
-            }
-        ),
-        "S-author": frozenset(),
-        "S-author own": frozenset(
-            {
-                ("AuthorHolder.get_graph", "__main__:<module>"),
-                ("HeldChild.get_graph", "__main__:<module>"),
-            }
-        ),
-        "S-bound": frozenset(),
-        "S-bound own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableBindingBase.get_graph", "__main__:<module>"),
-            }
-        ),
+        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
         "S-branch": frozenset(),
+        "S-assign": frozenset(),
+        "S-bound": frozenset(),
+        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-configurable": frozenset(),
+        "S-author": frozenset(),
+        "S-none": frozenset(),
+        "S-step own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-branch own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -972,14 +983,25 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableParallel.get_graph", "__main__:<module>"),
             }
         ),
-        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-assign own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableAssign.get_graph", "__main__:<module>"),
+                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
+            }
+        ),
+        "S-bound own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableBindingBase.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-capture own": frozenset(
             {
                 ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
                 ("RunnableLambda.get_graph", "__main__:<module>"),
             }
         ),
-        "S-configurable": frozenset(),
         "S-configurable own": frozenset(
             {
                 ("DynamicRunnable.get_graph", "__main__:<module>"),
@@ -989,7 +1011,12 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "langchain_core.runnables.configurable:get_graph"),
             }
         ),
-        "S-none": frozenset(),
+        "S-author own": frozenset(
+            {
+                ("AuthorHolder.get_graph", "__main__:<module>"),
+                ("HeldChild.get_graph", "__main__:<module>"),
+            }
+        ),
         "S-none own": frozenset(
             {
                 ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
@@ -997,16 +1024,6 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RunnableSequence.get_graph", "__main__:<module>"),
             }
         ),
-        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        "S-step own": frozenset(
-            {
-                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
-                ("RunnableSequence.get_graph", "__main__:<module>"),
-            }
-        ),
-        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
     },
 }
 
@@ -1024,33 +1041,6 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A10": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_subgraphs"),
-                }
-            ),
-        ),
-        "A11": (
-            "performed",
-            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        ),
-        "A12": (
-            "performed",
-            frozenset(
-                {
-                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-                }
-            ),
-        ),
-        "A13": ("performed", frozenset()),
-        "A14": ("performed", frozenset()),
-        "A15": ("performed", frozenset()),
-        "A16": ("performed", frozenset()),
         "A2": (
             "performed",
             frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
@@ -1090,58 +1080,48 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A9a": (
+        "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
+        "A11": (
+            "performed",
+            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        ),
+        "A12": (
             "performed",
             frozenset(
                 {
-                    ("ArmedList.__iter__", "langgraph._internal._config:merge_configs"),
-                    ("ArmedList.__len__", "langgraph._internal._config:merge_configs"),
+                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
                 }
             ),
         ),
-        "A9b": (
-            "performed",
-            frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
-        ),
+        "A13": ("performed", frozenset()),
+        "A14": ("performed", frozenset()),
+        "A15": ("performed", frozenset()),
+        "A16": ("performed", frozenset()),
         "B1": (
-            "performed",
+            "declined: the compiled graph holds `channels` that are",
             frozenset(
                 {
                     ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
                     ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:apply_writes"),
-                    ("RecKey.__hash__", "langgraph.pregel._checkpoint:channels_from_checkpoint"),
                     ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
                 }
             ),
         ),
         "B2": (
-            "performed",
+            "declined: the compiled graph holds `nodes` that are",
             frozenset(
                 {
                     ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
                     ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
                     ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
                     ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                    ("RecName.replace", "uuid:__init__"),
                 }
             ),
         ),
-        "B3": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "gebra.extraction.compiled:_draw"),
-                    (
-                        "AuthorCompiled.get_subgraphs",
-                        "gebra.extraction.compiled:_discover_subgraphs",
-                    ),
-                    ("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_drawing_scope"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                }
-            ),
-        ),
+        "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
             "performed",
             frozenset(
@@ -1155,24 +1135,15 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
             "performed",
             frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
         ),
-        "S-assign": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
+        "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
+        "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
         "S-branch": ("performed", frozenset()),
-        "S-capture": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
+        "S-assign": ("performed", frozenset()),
+        "S-bound": ("performed", frozenset()),
+        "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
         "S-configurable": ("performed", frozenset()),
+        "S-author": ("performed", frozenset()),
         "S-none": ("performed", frozenset()),
-        "S-step": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
-        "T": (
-            "performed",
-            frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
-        ),
     },
     (1, 1): {
         "A0": ("performed", frozenset()),
@@ -1186,33 +1157,6 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A10": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_subgraphs"),
-                }
-            ),
-        ),
-        "A11": (
-            "performed",
-            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        ),
-        "A12": (
-            "performed",
-            frozenset(
-                {
-                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-                }
-            ),
-        ),
-        "A13": ("performed", frozenset()),
-        "A14": ("performed", frozenset()),
-        "A15": ("performed", frozenset()),
-        "A16": ("performed", frozenset()),
         "A2": (
             "performed",
             frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
@@ -1252,112 +1196,9 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A9a": (
-            "performed",
-            frozenset(
-                {
-                    ("ArmedList.__iter__", "langgraph._internal._config:merge_configs"),
-                    ("ArmedList.__len__", "langgraph._internal._config:merge_configs"),
-                }
-            ),
-        ),
-        "A9b": (
-            "performed",
-            frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
-        ),
-        "B1": (
-            "performed",
-            frozenset(
-                {
-                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:apply_writes"),
-                    ("RecKey.__hash__", "langgraph.pregel._checkpoint:channels_from_checkpoint"),
-                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-                }
-            ),
-        ),
-        "B2": (
-            "performed",
-            frozenset(
-                {
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                    ("RecName.replace", "uuid:__init__"),
-                }
-            ),
-        ),
-        "B3": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "gebra.extraction.compiled:_draw"),
-                    (
-                        "AuthorCompiled.get_subgraphs",
-                        "gebra.extraction.compiled:_discover_subgraphs",
-                    ),
-                    ("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_drawing_scope"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                }
-            ),
-        ),
-        "B4": (
-            "performed",
-            frozenset(
-                {
-                    ("ClassLiar.__class__", "abc:__instancecheck__"),
-                    ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
-                }
-            ),
-        ),
-        "B5": (
-            "performed",
-            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
-        ),
-        "S-assign": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
-        "S-branch": ("performed", frozenset()),
-        "S-capture": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
-        "S-configurable": ("performed", frozenset()),
-        "S-none": ("performed", frozenset()),
-        "S-step": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
-        "T": (
-            "performed",
-            frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
-        ),
-    },
-    (1, 2): {
-        "A0": ("performed", frozenset()),
-        "A1": (
-            "performed",
-            frozenset(
-                {
-                    ("TwoFacedPolicy.key_func", "gebra.extraction.compiled:_node_hazard"),
-                    ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
-                    ("author key function", "langgraph.pregel._algo:prepare_single_task"),
-                }
-            ),
-        ),
-        "A10": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_subgraphs"),
-                }
-            ),
-        ),
+        "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
         "A11": (
             "performed",
             frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
@@ -1371,13 +1212,67 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A13": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
-        ),
+        "A13": ("performed", frozenset()),
         "A14": ("performed", frozenset()),
         "A15": ("performed", frozenset()),
         "A16": ("performed", frozenset()),
+        "B1": (
+            "declined: the compiled graph holds `channels` that are",
+            frozenset(
+                {
+                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
+                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
+                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
+                }
+            ),
+        ),
+        "B2": (
+            "declined: the compiled graph holds `nodes` that are",
+            frozenset(
+                {
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
+                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
+                }
+            ),
+        ),
+        "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
+        "B4": (
+            "performed",
+            frozenset(
+                {
+                    ("ClassLiar.__class__", "abc:__instancecheck__"),
+                    ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
+                }
+            ),
+        ),
+        "B5": (
+            "performed",
+            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        ),
+        "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
+        "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
+        "S-branch": ("performed", frozenset()),
+        "S-assign": ("performed", frozenset()),
+        "S-bound": ("performed", frozenset()),
+        "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
+        "S-configurable": ("performed", frozenset()),
+        "S-author": ("performed", frozenset()),
+        "S-none": ("performed", frozenset()),
+    },
+    (1, 2): {
+        "A0": ("performed", frozenset()),
+        "A1": (
+            "performed",
+            frozenset(
+                {
+                    ("TwoFacedPolicy.key_func", "gebra.extraction.compiled:_node_hazard"),
+                    ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
+                    ("author key function", "langgraph.pregel._algo:prepare_single_task"),
+                }
+            ),
+        ),
         "A2": (
             "performed",
             frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
@@ -1420,34 +1315,41 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "A9a": (
+        "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
+        "A11": (
+            "performed",
+            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        ),
+        "A12": (
             "performed",
             frozenset(
                 {
-                    ("ArmedList.__iter__", "langgraph._internal._config:merge_configs"),
-                    ("ArmedList.__len__", "langgraph._internal._config:merge_configs"),
+                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
                 }
             ),
         ),
-        "A9b": (
+        "A13": (
             "performed",
-            frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
+            frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
         ),
+        "A14": ("performed", frozenset()),
+        "A15": ("performed", frozenset()),
+        "A16": ("performed", frozenset()),
         "B1": (
-            "performed",
+            "declined: the compiled graph holds `channels` that are",
             frozenset(
                 {
                     ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
                     ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
-                    ("RecKey.__hash__", "langgraph.pregel._algo:apply_writes"),
-                    ("RecKey.__hash__", "langgraph.pregel._checkpoint:channels_from_checkpoint"),
                     ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
                 }
             ),
         ),
         "B2": (
-            "performed",
+            "declined: the compiled graph holds `nodes` that are",
             frozenset(
                 {
                     ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
@@ -1455,24 +1357,10 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                     ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
                     ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
                     ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                    ("RecName.replace", "uuid:__init__"),
                 }
             ),
         ),
-        "B3": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorCompiled.get_graph", "gebra.extraction.compiled:_draw"),
-                    (
-                        "AuthorCompiled.get_subgraphs",
-                        "gebra.extraction.compiled:_discover_subgraphs",
-                    ),
-                    ("AuthorCompiled.get_subgraphs", "gebra.extraction.compiled:_drawing_scope"),
-                    ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
-                }
-            ),
-        ),
+        "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
             "performed",
             frozenset(
@@ -1486,23 +1374,14 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
             "performed",
             frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
         ),
-        "S-assign": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
+        "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
+        "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
         "S-branch": ("performed", frozenset()),
-        "S-capture": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
+        "S-assign": ("performed", frozenset()),
+        "S-bound": ("performed", frozenset()),
+        "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
         "S-configurable": ("performed", frozenset()),
+        "S-author": ("performed", frozenset()),
         "S-none": ("performed", frozenset()),
-        "S-step": (
-            "performed",
-            frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
-        ),
-        "T": (
-            "performed",
-            frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
-        ),
     },
 }

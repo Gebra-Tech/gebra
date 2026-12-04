@@ -89,6 +89,15 @@ NOT_A_GRAPH = (
     "take (DEC-47 §3.2); two of them are refused at the boundary there (measured)"
 )
 
+#: EX-31's recording fixtures for the drawing gate's key (``sentinel_gate_key``).
+KEY_FIXTURES = (
+    "a recording fixture of the drawing gate's key (EX-31): its builder arms recorders that "
+    "attribute every record to the frame that made it, and tests/extraction/test_gate_key.py "
+    "extracts it in process and pins it there — build_cyclic asked, with its getter calls and "
+    "records, build_depth_two by the levels each extraction keys, the others asked and by default "
+    "with their outcomes and records; build_measured returns three objects, not a graph"
+)
+
 #: The builders the builder reading refuses at the boundary, by the error's reason.
 REFUSED_BY_REASON: dict[str, tuple[str, ...]] = {
     "construct-not-carried": (
@@ -142,6 +151,13 @@ EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "sentinel_runtime.build_recording_declaration_pregel",
         "sentinel_runtime.build_review_pregel",
         "sentinel_subgraphs.build_mounted_pregel",
+    ),
+    KEY_FIXTURES: (
+        "sentinel_gate_key.build_cyclic",
+        "sentinel_gate_key.build_depth_two",
+        "sentinel_gate_key.build_discovery_tripwire",
+        "sentinel_gate_key.build_foreign_root",
+        "sentinel_gate_key.build_measured",
     ),
     NOT_A_GRAPH: (
         "conformance.build_composite",
@@ -243,9 +259,12 @@ LEDGERS: tuple[str, ...] = (
     "sentinel_cli.FACTORY_CALLS",
     "sentinel_cli.IMPORTED",
     "sentinel_cli.TRIPPED",
+    "sentinel_compiled.AUTHORED_DRAWINGS",
     "sentinel_compiled.TRIPPED",
     "sentinel_digests.RESIDUE",
     "sentinel_digests.TRIPPED",
+    "sentinel_gate_key.BODIES",
+    "sentinel_gate_key.RECORDS",
     "sentinel_graph.DRAWN_LABEL_READS",
     "sentinel_graph.EVALUATED_READS",
     "sentinel_graph.LABEL_READS",
@@ -380,13 +399,25 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "sentinel_routing.build_send_to_end_graph": (PERFORMED, ("finish_only_in_compiled",)),
     "sentinel_routing.build_stringly_annotated_graph": (PERFORMED, ()),
     "sentinel_routing.build_unevaluable_node_hint_graph": (PERFORMED, ()),
-    "sentinel_runtime.build_armed_config_compiled": (PERFORMED, ()),
+    "sentinel_runtime.build_armed_config_compiled": (
+        "declined: the compiled graph is a tests:ArmedConfigCompiled, a",
+        (),
+    ),
     "sentinel_runtime.build_armed_runtime_loop": (PERFORMED, ()),
     "sentinel_runtime.build_declared_loop": (PERFORMED, ()),
     "sentinel_runtime.build_hand_set_recording_declaration": (PERFORMED, ()),
-    "sentinel_runtime.build_planted_config_attribute_key_compiled": (PERFORMED, ()),
-    "sentinel_runtime.build_planted_config_compiled": (PERFORMED, ()),
-    "sentinel_runtime.build_planted_config_key_compiled": (PERFORMED, ()),
+    "sentinel_runtime.build_planted_config_attribute_key_compiled": (
+        "declined: the compiled graph holds an instance-dictionary key",
+        (),
+    ),
+    "sentinel_runtime.build_planted_config_compiled": (
+        "declined: the compiled graph holds `config` content that",
+        (),
+    ),
+    "sentinel_runtime.build_planted_config_key_compiled": (
+        "declined: the compiled graph holds `config` content that",
+        (),
+    ),
     "sentinel_runtime.build_planted_dict_builder": (PERFORMED, ()),
     "sentinel_runtime.build_planted_key_builder": (PERFORMED, ()),
     "sentinel_runtime.build_review_loop": (PERFORMED, ()),
@@ -425,24 +456,6 @@ LEDGER_RECORDS: dict[str, dict[str, frozenset[str | tuple[str, ...]]]] = {
     },
     "sentinel_routing.build_arming_annotation_graph": {
         "sentinel_routing_futures.TRIPPED": frozenset({"annotation-expression-ran"}),
-    },
-    "sentinel_runtime.build_armed_config_compiled": {
-        "sentinel_runtime.CARRIER_READS": frozenset({("config", "langgraph.pregel.main")}),
-    },
-    "sentinel_runtime.build_planted_config_attribute_key_compiled": {
-        "sentinel_runtime.HOOKS": frozenset({("key.__eq__", "langgraph.pregel.main")}),
-    },
-    "sentinel_runtime.build_planted_config_compiled": {
-        "sentinel_runtime.HOOKS": frozenset(
-            {
-                ("dict.__getitem__", "langgraph._internal._config"),
-                ("dict.items", "langgraph._internal._config"),
-                ("int.__bool__", "langgraph._internal._config"),
-            }
-        ),
-    },
-    "sentinel_runtime.build_planted_config_key_compiled": {
-        "sentinel_runtime.HOOKS": frozenset({("key.__eq__", "langgraph._internal._config")}),
     },
 }
 # ── pins: generated from the guarded child's reports, then read (end) ─────────────────────────────

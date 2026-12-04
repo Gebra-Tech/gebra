@@ -874,33 +874,68 @@ class SocketOpeningPregel(DrawnPregel):
         raise ChannelSentinelError("a drawing opened a socket during extraction")
 
 
-def drawn_pregel(drawing: Any, **attributes: Any) -> Pregel[Any, Any, Any, Any]:
-    """A **real** builderless ``Pregel`` whose ``get_graph`` answers with ``drawing``.
+#: The authored drawings :func:`drawn_pregel` and :func:`drawn_compiled` hand out, each beside
+#: the stock object it stands for — found by identity (:func:`authored_drawing`), never by
+#: hashing the object. Cleared by the test module that installs :func:`drawing_stand_in`.
+AUTHORED_DRAWINGS: list[tuple[object, object]] = []
 
-    The object is genuine LangGraph — so it passes the §1 gate in front of the drawing — while
-    the drawing itself is authored, which is the only way to reach the reading code's guards: a
-    LangGraph drawing never carries an edge into a reserved sentinel or a node name with no
-    representable id, and a build whose guards were never exercised would discover them on the
-    first third-party substrate rather than here.
+
+def authored_drawing(workflow: object) -> object | None:
+    """The drawing authored for ``workflow`` by :func:`drawn_pregel` or :func:`drawn_compiled`."""
+    for held, drawing in AUTHORED_DRAWINGS:
+        if held is workflow:
+            return drawing
+    return None
+
+
+def drawing_stand_in(real_draw: Any) -> Any:
+    """A stand-in for ``gebra.extraction.compiled._draw`` that answers authored objects.
+
+    For an object :func:`drawn_pregel` or :func:`drawn_compiled` made, it returns the authored
+    drawing in place of calling ``get_graph()``; for any other object it calls ``real_draw``
+    with the same arguments. Installed by the test module for a test's duration, it is how an
+    authored drawing reaches the reading code since EX-31: the object handed in is stock —
+    nothing set on its instance — so it passes INTROSPECTION-SPEC §1 rule 3's key and the
+    gate's tests unchanged (DEC-44 §3.1, which declines a method set on an instance), and only
+    the call the gate stands in front of is replaced.
+    """
+
+    def draw(compiled: object, *, xray: bool) -> object | None:
+        drawing = authored_drawing(compiled)
+        return real_draw(compiled, xray=xray) if drawing is None else drawing
+
+    return draw
+
+
+def drawn_pregel(drawing: Any, **attributes: Any) -> Pregel[Any, Any, Any, Any]:
+    """A **real** builderless ``Pregel`` the stand-in draws as ``drawing``.
+
+    The object is genuine LangGraph, with nothing set on its instance but the plain members
+    named — so it passes the §1 gate in front of the drawing — while the drawing itself is
+    authored, which is the only way to reach the reading code's guards: a LangGraph drawing
+    never carries an edge into a reserved sentinel or a node name with no representable id, and
+    a build whose guards were never exercised would discover them on the first third-party
+    substrate rather than here. The drawing reaches the reading code through
+    :func:`drawing_stand_in`, which the test installs.
     """
     workflow = build_gated_pregel()
     workflow.interrupt_before_nodes = ()
     workflow.checkpointer = None
     for name, value in attributes.items():
         setattr(workflow, name, value)
-    workflow.get_graph = lambda *args, **kwargs: drawing  # type: ignore[method-assign]
+    AUTHORED_DRAWINGS.append((workflow, drawing))
     return workflow
 
 
 def drawn_compiled(drawing: Any) -> CompiledStateGraph[SentinelState]:
-    """A **real** compiled two-node graph whose ``get_graph`` answers with ``drawing``.
+    """A **real** compiled two-node graph the stand-in draws as ``drawing``.
 
     The cross-check's counterpart of :func:`drawn_pregel`: a known builder reading on one side
     and an authored compiled reading on the other, so each "modulo" rule of §4.3 rule 2 can be
     checked on its own instead of against whatever LangGraph happens to draw.
     """
     compiled = _linear(StateGraph(SentinelState), "plan_step", "act_step").compile()
-    compiled.get_graph = lambda *args, **kwargs: drawing  # type: ignore[method-assign]
+    AUTHORED_DRAWINGS.append((compiled, drawing))
     return compiled
 
 
@@ -1041,6 +1076,7 @@ __all__ = [
     "SubgraphlessPregel",
     "UndrawablePregel",
     "UnreadableSubgraphsPregel",
+    "authored_drawing",
     "build_agreeing_graph",
     "build_all_gates_graph",
     "build_armed_cache_policy_graph",
@@ -1073,6 +1109,7 @@ __all__ = [
     "build_subgraph_parent",
     "build_two_node_builder",
     "build_ungated_graph",
+    "drawing_stand_in",
     "drawn_compiled",
     "drawn_pregel",
     "pregel_step",

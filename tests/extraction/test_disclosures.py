@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.pregel import Pregel
 from pydantic import ValidationError
 
@@ -53,9 +54,12 @@ from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     GET_SUBGRAPHS_READ,
     GETTER_UNREADABLE,
+    GETTER_WITHHELD,
     INTERIOR_NOT_READ,
     LOWER_BOUND,
     NO_GETTER_ON_A_BUILDER,
+    NODE_SUBGRAPHS_READ,
+    SUBGRAPH_READS,
     node_id_order,
     subgraph_disclosures,
 )
@@ -433,12 +437,18 @@ def _unreadable_getter(*args: Any, **kwargs: Any) -> Any:
 
 
 @pytest.mark.parametrize("getter", [None, _unreadable_getter], ids=["missing", "raising"])
-def test_a_getter_that_could_not_be_read_is_not_recorded_as_a_read(getter: Any) -> None:
+def test_a_getter_that_could_not_be_read_is_not_recorded_as_a_read(
+    getter: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A record names the reads its extraction ran, because the lower bound rests on them; a
     getter that is missing or raised did not run, and the message says what that leaves unseen.
+
+    ``Pregel``'s own getter, replaced for the test's duration: the object is admitted by
+    INTROSPECTION-SPEC §1 rule 3's key, so its getter is called (DEC-44 §3.1). Set on the
+    instance instead, the getter is never called (the next test).
     """
     compiled = ss.build_direct_mount_parent().compile()
-    compiled.get_subgraphs = getter  # type: ignore[method-assign]
+    monkeypatch.setattr(Pregel, "get_subgraphs", getter)
 
     envelope = extract(compiled)
 
@@ -447,6 +457,48 @@ def test_a_getter_that_could_not_be_read_is_not_recorded_as_a_read(getter: Any) 
     assert record.detail["reads_performed"] == (DIRECT_MOUNT_READ,)
     assert record.detail["lower_bound"] == LOWER_BOUND
     assert record.message.endswith(GETTER_UNREADABLE)
+    assert _surfaces(envelope).subgraphs == ()
+
+
+@pytest.mark.parametrize("getter", [None, _unreadable_getter], ids=["missing", "raising"])
+def test_a_getter_set_on_the_instance_is_withheld_and_the_orders_read_discovers(
+    getter: Any,
+) -> None:
+    """A getter set on a stock instance is a method set on the instance, so the object is
+    foreign under INTROSPECTION-SPEC §1 rule 3's key (DEC-44 §3.1 (ii)) and the order withholds
+    the getter: it is never called. Its type passes (i) and its instance dictionary is an exact
+    ``dict``, so §4.1's discovery is the order's own read, named ``node-subgraphs`` — never as
+    the getter — beside the direct-mount read; what that read finds needs no ``unseen`` note."""
+    compiled = ss.build_direct_mount_parent().compile()
+    compiled.get_subgraphs = getter  # type: ignore[method-assign]
+
+    envelope = extract(compiled)
+
+    (record,) = envelope.disclosures
+    assert record.detail["seen_by"] == (DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ)
+    assert record.detail["reads_performed"] == (DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ)
+    assert record.detail["lower_bound"] == LOWER_BOUND
+    assert record.message.endswith(LOWER_BOUND)
+    assert _surfaces(envelope).subgraphs == ("legs",)
+
+
+def test_a_foreign_root_runs_no_compiled_level_read_and_says_so() -> None:
+    """A root that fails the key's clause (i) — a user subclass, here one defining nothing — has
+    neither getter called and no order's read made (DEC-44 §3.1, §3.7): its records keep the
+    direct-mount read alone, and the message says what the withheld getter leaves unseen."""
+
+    class Subclass(CompiledStateGraph[Any, Any, Any, Any]):
+        pass
+
+    compiled = ss.build_direct_mount_parent().compile()
+    compiled.__class__ = Subclass
+
+    envelope = extract(compiled)
+
+    (record,) = envelope.disclosures
+    assert record.detail["seen_by"] == (DIRECT_MOUNT_READ,)
+    assert record.detail["reads_performed"] == (DIRECT_MOUNT_READ,)
+    assert record.message.endswith(GETTER_WITHHELD)
     assert _surfaces(envelope).subgraphs == ()
 
 
@@ -501,10 +553,40 @@ def test_only_a_path_without_the_getter_says_what_that_path_cannot_see() -> None
 def test_the_record_builder_refuses_an_inconsistent_emitter() -> None:
     """A node attributed to a read the extraction did not run is an emitter bug, named."""
     with pytest.raises(ValueError, match="did not run"):
-        subgraph_disclosures(discovered=("legs",), reads_performed=(DIRECT_MOUNT_READ,))
+        subgraph_disclosures(
+            discovered=("legs",),
+            discovered_by=GET_SUBGRAPHS_READ,
+            reads_performed=(DIRECT_MOUNT_READ,),
+        )
+    with pytest.raises(ValueError, match="did not run"):
+        subgraph_disclosures(
+            discovered=("legs",),
+            discovered_by=NODE_SUBGRAPHS_READ,
+            reads_performed=(DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ),
+        )
     with pytest.raises(ValueError, match="no subgraph read"):
         subgraph_disclosures(reads_performed=("xray",))
+    with pytest.raises(ValueError, match="not a compiled-level read"):
+        subgraph_disclosures(discovered_by=DIRECT_MOUNT_READ, reads_performed=BOTH_READS)
+    # The read that found the nodes is named by the caller, never assumed (DEC-44 §3.1: the
+    # order's read is never recorded as the getter).
+    with pytest.raises(ValueError, match="no compiled-level read"):
+        subgraph_disclosures(discovered=("legs",), reads_performed=BOTH_READS)
     assert subgraph_disclosures(reads_performed=BOTH_READS) == ()
+
+
+def test_the_three_reads_are_spelled_as_ruled() -> None:
+    """DEC-44 §3.1 rules the order's read's spelling, ``node-subgraphs``, beside the getter's
+    ``get-subgraphs`` and the direct-mount read's ``direct-mount`` — the order INTROSPECTION-SPEC
+    §8's row names them in — and the record names it, never as the getter."""
+    assert SUBGRAPH_READS == ("direct-mount", "get-subgraphs", "node-subgraphs")
+    (record,) = subgraph_disclosures(
+        direct=("legs",),
+        discovered=("legs",),
+        discovered_by=NODE_SUBGRAPHS_READ,
+        reads_performed=(DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ),
+    )
+    assert record.detail["seen_by"] == ("direct-mount", "node-subgraphs")
 
 
 # ── What does not move ───────────────────────────────────────────────────────────────────

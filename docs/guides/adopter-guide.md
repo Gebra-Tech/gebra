@@ -518,7 +518,15 @@ it — the [CI-gating guide](pytest-plugin-and-ci-gating.md#assert-against-the-e
 shows where `gebra_verification.extraction_notes` sits.
 `detail.seen_by` names the reads that found the node: on a builder, the check of each node's
 bound object (`direct-mount`); on a compiled graph with a builder, also LangGraph's own subgraph
-discovery (`get-subgraphs`) when that finds it; on one with no builder, that discovery alone.
+discovery (`get-subgraphs`) when that finds it. gebra calls that discovery only when the graph,
+and each graph LangGraph's discovery holds under its nodes — mounted directly or reached from
+inside a node body, never one compiled with `checkpointer=False` — is a stock LangGraph object.
+Otherwise, on a graph whose type is still `Pregel` or `CompiledStateGraph` itself — one with a
+method set on its instance, say, or one whose nodes mount or reach a subclass of either — gebra
+reads each node's mounted graphs itself (`node-subgraphs`); and where it cannot make that read —
+on a graph that is itself a subclass of either, for one — neither read runs, `seen_by` names
+`direct-mount` alone, and the message says the discovery was not called. On a graph with no
+builder, the compiled-level reads alone.
 
 **A disclosure is not a finding.** It moves no exit code, enters no count, and no strict flag
 promotes it — the two exit codes above are equal. That is deliberate (decision record DEC-36): a

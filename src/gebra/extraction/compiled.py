@@ -99,18 +99,22 @@ The two call sites are then graded differently, because their costs are:
 1.0/1.1 output a compiled subgraph is its parent node only: child nodes, child edges and the
 child's own ``entry``/``finish``/Σ are not emitted, and no boundary edge is derived or invented —
 one would land inside ``graph_version``. What the amendment adds is that the reader is told:
-each parent one of two reads finds gets a ``subgraph-read-as-one-node`` disclosure on the
+each parent a subgraph read finds gets a ``subgraph-read-as-one-node`` disclosure on the
 envelope's ``disclosures`` member (:mod:`gebra.extraction.disclosures`), stating that its
 interior was not read. A disclosure is not a §8 warning, so a subgraph-bearing extraction carries
 exactly the warnings it carried before, still reaches the §8 strict-mode bar, moves no exit code
 and is promoted by no strict flag — and so a strict run does not fail because a mounted
 subgraph's interior was not checked, which is the fact the disclosure exists to state. The
-disclosed set is the union of the two reads (DEC-36 §3.6): the builder's direct-mount read — a
+disclosed set is the union of the reads (DEC-36 §3.6): the builder's direct-mount read — a
 node whose bound object is a ``langgraph.pregel.Pregel`` instance, read in
-:mod:`gebra.extraction.builder` on both paths that have a builder — and ``get_subgraphs()``'s
-discovered parents, which the substrate computed at compile time through sequences, lambda
-``deps`` and closure nonlocals and which stay recorded in
-:attr:`~gebra.extraction.envelope.CompiledSurfaces.subgraphs` as before. **The set is a lower
+:mod:`gebra.extraction.builder` on both paths that have a builder — and §4.1's discovered
+parents, which the substrate computed at compile time through sequences, lambda ``deps`` and
+closure nonlocals and which stay recorded in
+:attr:`~gebra.extraction.envelope.CompiledSurfaces.subgraphs`. The discovery is
+``get_subgraphs()`` where INTROSPECTION-SPEC §1 rule 3's order admits the object and each child
+that getter would reach, and the order's own read of each node's ``subgraphs`` — named
+``node-subgraphs`` — where the order withholds the getter at a level it can read (DEC-44 §3.1);
+at any other level neither runs. **The set is a lower
 bound, never a census**: ``get_subgraphs()`` skips a subgraph compiled with
 ``checkpointer=False``, which the direct-mount read still sees when it is a node's own bound
 object, while one compiled with ``checkpointer=False`` and reached only from inside a node body
@@ -129,15 +133,19 @@ behaviour with one fewer attribute touched.
 
 from __future__ import annotations
 
+import types
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from langgraph.graph import END, START
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.pregel import Pregel
+from langgraph.pregel._read import PregelNode
 
 from gebra.annotations.inference import SourceCache
+from gebra.annotations.runtime import type_label
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.base import ObjectFamily, type_identity
 from gebra.extraction.builder import END_LABEL, read_builder
@@ -146,6 +154,8 @@ from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     GET_SUBGRAPHS_READ,
     GETTER_UNREADABLE,
+    GETTER_WITHHELD,
+    NODE_SUBGRAPHS_READ,
     in_disclosure_order,
     node_id_order,
     split_subgraph_disclosures,
@@ -246,8 +256,10 @@ def extract_compiled(
         The envelope: the core IR (now carrying the ``runtime`` block §4.1 makes Full-knowable
         at this level), its provenance including the §4 compiled-only facts, the warnings, and
         one ``subgraph-read-as-one-node`` disclosure per node read as one node — over the union
-        of the builder's direct-mount read and ``get_subgraphs()`` when a builder is reachable,
-        over the getter's parents alone when it is not (DEC-36 §3.6).
+        of the builder's direct-mount read and §4.1's discovery when a builder is reachable, over
+        the discovery's parents alone when it is not (DEC-36 §3.6); the discovery is
+        ``get_subgraphs()``, or the order's own read where §1 rule 3's order withholds the getter
+        (DEC-44 §3.1).
 
     Raises:
         ExtractionError: at the object boundary only — a §3 refusal reached through the
@@ -276,9 +288,11 @@ def _extract_builder_primary(
 
     The rule-2 cross-check is taken only when the dispatch asks for it (DEC-47 §3.1). Not
     asked, nothing here calls ``get_graph()`` or enters the gate for a drawing — neither the
-    gate's scan of the drawing's scope (``get_subgraphs(recurse=True)``) nor its tests of an
-    admitted object — and the record says the cross-check was not requested. §4.1's reads,
-    ``get_subgraphs()`` discovery among them, are made either way.
+    gate's walk of the drawing's scope nor its tests of an admitted object — and the record
+    says the cross-check was not requested. §4.1's reads, subgraph discovery among them, are
+    made either way: discovery keys the object and the levels its own ``get_subgraphs()`` would
+    reach before that getter is called, and where §1 rule 3's order withholds it, takes the
+    order's own read instead (DEC-44 §3.1; :func:`_discover_subgraphs`).
     """
     extraction = read_builder(dispatch, sidecar=sidecar)
     inner = extraction.envelope
@@ -289,12 +303,12 @@ def _extract_builder_primary(
         check, divergences = _cross_check(dispatch.workflow, ir)
     else:
         check, divergences = _not_requested(), ()
-    discovered = _discover_subgraphs(dispatch.workflow)
-    subgraphs = () if discovered is None else discovered
-    # DEC-36 §3.6's union: the builder reading's direct mounts and the getter's parents, one
-    # record per node naming the read(s) that saw it; any record of another code passes through.
-    # A getter that could not be read is not recorded as a read that ran. The binding record,
-    # when there is one, is graph-scoped and so comes first in the §8 order.
+    discovery = _discover_subgraphs(dispatch.workflow)
+    # DEC-36 §3.6's union, with DEC-44 §3.1's read beside the getter: the builder reading's
+    # direct mounts and the discovered parents, one record per node naming the read(s) that saw
+    # it; any record of another code passes through. A getter that was withheld or could not be
+    # read is not recorded as a read that ran. The binding record, when there is one, is
+    # graph-scoped and so comes first in the §8 order.
     direct, others = split_subgraph_disclosures(inner.disclosures)
     disclosures = in_disclosure_order(
         (
@@ -302,13 +316,10 @@ def _extract_builder_primary(
             *runtime.binding.disclosures,
             *subgraph_disclosures(
                 direct=direct,
-                discovered=subgraphs,
-                reads_performed=(
-                    (DIRECT_MOUNT_READ,)
-                    if discovered is None
-                    else (DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ)
-                ),
-                unseen=GETTER_UNREADABLE if discovered is None else None,
+                discovered=discovery.parents,
+                discovered_by=discovery.read,
+                reads_performed=(DIRECT_MOUNT_READ, *discovery.reads),
+                unseen=discovery.unseen,
             ),
         )
     )
@@ -320,7 +331,7 @@ def _extract_builder_primary(
             sidecar=inner.extracted_from.sidecar,
             managed_state_keys=inner.extracted_from.managed_state_keys,
             compiled=CompiledSurfaces(
-                subgraphs=subgraphs,
+                subgraphs=discovery.parents,
                 folded_defaults=_folded_defaults(dispatch.builder),
                 error_handlers=_error_handlers(dispatch.workflow),
                 cross_check=check,
@@ -511,8 +522,31 @@ def _gate_ids(
     return tuple(sorted(gates))
 
 
-def _discover_subgraphs(compiled: object) -> tuple[str, ...] | None:
-    """``get_subgraphs()`` → the node ids that carry a discovered subgraph (§4.1).
+@dataclass(frozen=True)
+class _Discovery:
+    """What §4.1's subgraph discovery found on one compiled object, and by which read.
+
+    Attributes:
+        parents: The node ids discovered to carry a subgraph, in node-id order; empty when no
+            read ran or the read that ran found none.
+        read: The read that found them — ``get-subgraphs`` (the getter) or ``node-subgraphs``
+            (the order's own read, DEC-44 §3.1) — or ``None`` when neither ran.
+        unseen: The sentence a disclosure appends when no read ran: the getter was withheld by
+            §1 rule 3's order with no order's read possible, or the getter could not be read.
+    """
+
+    parents: tuple[str, ...] = ()
+    read: str | None = None
+    unseen: str | None = None
+
+    @property
+    def reads(self) -> tuple[str, ...]:
+        """The read this discovery ran, as the record's ``reads_performed`` lists it."""
+        return () if self.read is None else (self.read,)
+
+
+def _discover_subgraphs(compiled: object) -> _Discovery:
+    """§4.1's discovery: the node ids that carry a discovered subgraph, keyed first (DEC-44 §3.1).
 
     The parents, not the children: ir 1.0/1.1 carries each subgraph as its parent node only
     (DEC-19 Ruling 1), so recording who has one is everything this build can say honestly. The
@@ -523,11 +557,64 @@ def _discover_subgraphs(compiled: object) -> tuple[str, ...] | None:
     ``checkpointer=False``, and a ``checkpointer=False`` subgraph reached only from inside a node
     body is seen by no read at all. In node-id order — the ledger §6 comparator.
 
-    Total by construction — a substrate that does not expose the getter, or one whose getter
-    raises, records no subgraph rather than failing an extraction over a provenance field — but
-    says which: ``None`` when no read ran, so a disclosure never names a read that did not
+    **The order comes first** (INTROSPECTION-SPEC §1 rule 3, DEC-44 §3.1). ``get_subgraphs()``
+    tests each child it yields for truth, so it is called only once the object and each child it
+    would yield — the levels it would reach — have passed the key; the walk that keys them
+    reads each node's ``subgraphs`` from the node's instance dictionary and calls nothing.
+    Where the order withholds the getter, the discovery is the order's own read, recorded as
+    ``node-subgraphs``: made at a level whose type passes the key's clause (i) and whose
+    instance dictionary is an exact ``dict``, a node is a parent when its ``subgraphs`` is
+    non-empty, and of a child only its type is taken. At a level that fails (i), or whose shape
+    the read refuses, neither read runs.
+
+    Total by construction — a getter the substrate does not expose, or one that raises, records
+    no subgraph rather than failing an extraction over a provenance field — but says which:
+    ``read`` is ``None`` when no read ran, so a disclosure never names a read that did not
     happen; an entry the getter yields in a shape this cannot read is skipped.
     """
+    keyed = _key_level(compiled)
+    if keyed.nodes is None:
+        return _Discovery(unseen=GETTER_WITHHELD)
+    children = _first_children(keyed.nodes)
+    if isinstance(children, str):
+        return _Discovery(unseen=GETTER_WITHHELD)
+    if keyed.reason is None and _children_admitted(compiled, children):
+        parents = _getter_parents(compiled)
+        if parents is None:
+            return _Discovery(unseen=GETTER_UNREADABLE)
+        return _Discovery(parents=parents, read=GET_SUBGRAPHS_READ)
+    found: set[str] = set()
+    for name, child in children:
+        # A parent when its `subgraphs` is non-empty, whatever the first entry is: the read does
+        # not test a child for truth, as the getter does, so it counts one the getter omits.
+        if child is not _NO_CHILD:
+            node_id = _safe_node_id(name)
+            if node_id is not None:
+                found.add(node_id)
+    return _Discovery(parents=tuple(sorted(found, key=node_id_order)), read=NODE_SUBGRAPHS_READ)
+
+
+def _children_admitted(level: object, children: tuple[tuple[str, object], ...]) -> bool:
+    """Whether every child ``level``'s own ``get_subgraphs()`` would yield passes the key.
+
+    The getter reaches one level down — it tests each first child for truth — so these are the
+    levels a call on ``level`` would reach (DEC-47 §4 item (l): a default extraction keys no
+    other). Each is keyed once, by ``id()``; ``level`` itself, met again as a child, is already
+    keyed. A first entry that is ``None`` is no level: the getter's truth test passes over it
+    and runs nothing.
+    """
+    keyed: set[int] = {id(level)}
+    for _name, child in children:
+        if child is _NO_CHILD or child is None or id(child) in keyed:
+            continue
+        if _key_level(child).reason is not None:
+            return False
+        keyed.add(id(child))
+    return True
+
+
+def _getter_parents(compiled: object) -> tuple[str, ...] | None:
+    """``get_subgraphs()`` on an object the order admitted → the parents' node ids, or ``None``."""
     getter = getattr(compiled, "get_subgraphs", None)
     if not callable(getter):
         return None
@@ -754,10 +841,15 @@ def _drawing_hazard(compiled: object, *, xray: bool) -> str | None:
     And one route that is not about bodies at all: ``langgraph.pregel.remote.RemoteGraph``
     implements ``PregelProtocol`` with no ``.builder``, and its ``get_graph()`` issues
     ``GET /assistants/{id}/graph``. §1 rule 1 forbids opening a network connection outright, so
-    the first test below is on the *class*: the drawing may be taken only from a real
-    ``langgraph.pregel.Pregel``, never from an arbitrary implementation of the protocol §2
-    dispatches on. Every level ``xray`` would recurse into is tested the same way, because each
-    is drawn by the same loop.
+    the first test below is on the *class*, and since DEC-44 it is §1 rule 3's key: the drawing
+    may be taken only from an object whose type is ``langgraph.pregel.Pregel`` or
+    ``CompiledStateGraph`` itself, by identity, holding its members in the shapes LangGraph
+    writes (:func:`_key_level`) — never from an arbitrary implementation of the protocol §2
+    dispatches on, and never from a user subclass, whatever its body defines. **The order**
+    (:func:`_order_walk`) keys every level ``xray`` would recurse into before anything is called
+    on any of them — the walk reads each node's ``subgraphs`` from its instance dictionary and
+    calls no getter — and the tests below then run on each admitted level, because each is
+    drawn by the same loop.
 
     **One read outside the six** (EX-28; DEC-38 §3.10): the drawing hashes and compares every
     routing label a writer declares for it, and a dict-valued ``destinations=`` hands it the
@@ -769,13 +861,10 @@ def _drawing_hazard(compiled: object, *, xray: bool) -> str | None:
     Conservative in the safe direction throughout: a surface that cannot be read is a hazard,
     not an absence of one.
     """
-    for level, graph in _drawing_scope(compiled, xray=xray):
-        if not isinstance(graph, Pregel):
-            return (
-                f"{level} is not a `langgraph.pregel.Pregel`, so what its `get_graph()` does is "
-                "its own business — a `PregelProtocol` implementation may reach the network for "
-                "it (`RemoteGraph` does), which INTROSPECTION-SPEC §1 rule 1 forbids outright"
-            )
+    levels, declined = _order_walk(compiled, every_depth=xray)
+    if declined is not None:
+        return declined
+    for level, graph in levels:
         hazard = _level_hazard(graph)
         if hazard is not None:
             return f"{level} {hazard}"
@@ -975,29 +1064,401 @@ def _declaration_hazard(declared: object, *, width: int) -> str | None:
     return None
 
 
-def _drawing_scope(compiled: object, *, xray: bool) -> tuple[tuple[str, object], ...]:
-    """Every object a drawing at this ``xray`` level would run the Pregel loop over.
+# ── §1 rule 3: the gate's key and the order (ratified — DEC-44 §3.1) ────────────────────
+#
+# Two kinds of read, and only two. A type, a class namespace or an instance dictionary is read
+# through unbound accessors — `type`'s own `__mro__` and `__dict__` descriptors, the owner-checked
+# instance-dictionary descriptor, `mappingproxy.items`, and `dict.items`, `list.__iter__` and
+# `tuple.__iter__` on a container already shown exact — each iterated, never probed by hashing,
+# and one holding a key that is not an exact `str` failing the test it is read for. Every other
+# member is read through the attribute access of an object the key has admitted.
 
-    ``Pregel.get_graph`` gathers subgraphs **only when ``xray`` is set** — with it off, the
-    drawing is one level deep and what is below is never touched. So the scan is scoped the
-    same way: widening it would refuse a compiled-only extraction over a subgraph the drawing
-    would not have looked at, which is conservative in the *wrong* direction — it costs the
-    extraction without buying any safety.
+#: The label a decline reason gives the object handed in, as the gate's message shape has it.
+_ROOT_LEVEL: Final = "the compiled graph"
+
+#: The separator LangGraph's ``get_subgraphs(recurse=True)`` puts between nested node names
+#: (``NS_SEP``) — kept so a child level's label reads as it did when that getter named it.
+_NAMESPACE_SEPARATOR: Final = "|"
+
+#: ``type``'s own MRO and namespace descriptors, taken once: applied to a class they read its
+#: slots without any hook of its metaclass running.
+_TYPE_MRO: Final = type.__dict__["__mro__"]
+_TYPE_NAMESPACE: Final = type.__dict__["__dict__"]
+
+#: The members DEC-44 §3.1 (ii) requires in plain data, beside ``nodes`` and ``channels``.
+_PLAIN_MEMBERS: Final = (
+    "config",
+    "input_channels",
+    "interrupt_before_nodes",
+    "interrupt_after_nodes",
+    "trigger_to_nodes",
+)
+
+#: The tail every key failure carries: what the decline means for this object.
+_FOREIGN: Final = (
+    "so it is a foreign object under INTROSPECTION-SPEC §1 rule 3's key (DEC-44 §3.1) and "
+    "neither of its getters is called nor a drawing of it taken"
+)
+
+
+def _namespace_items(cls: type) -> Iterable[tuple[object, object]]:
+    """``cls``'s own namespace, iterated through ``mappingproxy.items`` — never probed by hashing.
+
+    A class namespace is a ``mappingproxy``, which ``dict.items`` refuses; the proxy's own
+    ``items`` iterates the exact ``dict`` it wraps.
     """
-    scope: list[tuple[str, object]] = [("the compiled graph", compiled)]
-    if not xray:
-        return tuple(scope)
-    getter = getattr(compiled, "get_subgraphs", None)
-    if not callable(getter):
-        return tuple(scope)
+    namespace = cast("types.MappingProxyType[object, object]", _TYPE_NAMESPACE.__get__(cls))
+    return types.MappingProxyType.items(namespace)
+
+
+def _owned_dictionary(cls: type) -> types.GetSetDescriptorType:
+    """The owner-checked instance-dictionary descriptor ``cls``'s MRO carries (DEC-44 §3.1).
+
+    The first class-namespace entry ``__dict__`` along the unbound MRO that is a getset
+    descriptor of exact type owned by the class whose namespace holds it — an entry a class body
+    binds itself is passed over, as INTROSPECTION-SPEC §3 (iv) reads it. Found once, at import,
+    on LangGraph's own classes: the key reads an instance dictionary only of an object whose
+    type it has already shown to be one of them, by identity, so the descriptor found here is
+    the one that object's MRO carries.
+    """
+    for klass in _TYPE_MRO.__get__(cls):
+        for key, entry in _namespace_items(klass):
+            if type(key) is not str or key != "__dict__":
+                continue
+            if type(entry) is types.GetSetDescriptorType and entry.__objclass__ is klass:
+                return entry
+            break
+    raise TypeError(  # pragma: no cover - every LangGraph class read here carries one
+        f"{cls.__qualname__} instances carry no instance dictionary"
+    )
+
+
+#: The descriptors the key reads a level's and a node's instance dictionary through —
+#: ``Runnable``'s for both graph classes at the pins (A1-D44), ``PregelNode``'s own for a node.
+_PREGEL_DICTIONARY: Final = _owned_dictionary(Pregel)
+_COMPILED_DICTIONARY: Final = _owned_dictionary(CompiledStateGraph)
+_NODE_DICTIONARY: Final = _owned_dictionary(PregelNode)
+
+
+def _exact_dictionary(
+    obj: object, descriptor: types.GetSetDescriptorType
+) -> dict[object, object] | None:
+    """``obj``'s instance dictionary through ``descriptor``, or ``None`` unless an exact ``dict``."""
     try:
-        discovered = list(getter(recurse=True))
-    except Exception:  # noqa: BLE001 - an unreadable subgraph surface is a hazard, below
-        return (*scope, ("a subgraph whose discovery surface could not be read", None))
-    for item in discovered:
-        if isinstance(item, tuple) and len(item) == 2:
-            scope.append((f"the subgraph at {item[0]!r}", item[1]))
-    return tuple(scope)
+        held: object = descriptor.__get__(obj)
+    except (TypeError, AttributeError):  # pragma: no cover - the type was checked by identity
+        return None
+    return cast("dict[object, object]", held) if type(held) is dict else None
+
+
+def _method_names(cls: type) -> frozenset[str]:
+    """The names of the functions the classes on ``cls``'s MRO define in their own namespaces.
+
+    A function is a value of exact type ``function``, ``staticmethod`` or ``classmethod``
+    (DEC-44 §3.1 (ii)). An instance-dictionary key naming one is a method set on the instance:
+    attribute access finds the instance's entry before the class's function, so a getter or a
+    drawing would call it in the function's place.
+    """
+    names: set[str] = set()
+    for klass in _TYPE_MRO.__get__(cls):
+        for key, value in _namespace_items(klass):
+            kind = type(value)
+            if type(key) is str and (
+                kind is types.FunctionType or kind is staticmethod or kind is classmethod
+            ):
+                names.add(key)
+    return frozenset(names)
+
+
+def _plain(value: object) -> bool:
+    """Whether ``value`` is plain data (INTROSPECTION-SPEC §1 rule 3; DEC-44 §3.1 (ii)).
+
+    ``None``, or an exact ``dict`` with exact-``str`` keys and plain-data values, an exact
+    ``list`` or ``tuple`` of plain data, or an exact ``str``, ``int``, ``float`` or ``bool`` —
+    walked through the containers' unbound accessors, never hashed, compared or called. A
+    container met twice on the walk's path is not plain, so a cycle ends the walk; one shared
+    by two branches, never on one path twice, is read twice. The walk keeps its own stack, so
+    nesting depth costs no recursion.
+    """
+    pending: list[tuple[object, bool]] = [(value, False)]
+    path: set[int] = set()
+    while pending:
+        item, leaving = pending.pop()
+        if leaving:
+            path.discard(id(item))
+            continue
+        kind = type(item)
+        if item is None or kind is str or kind is int or kind is float or kind is bool:
+            continue
+        members: list[object] = []
+        if kind is dict:
+            for key, member in dict.items(cast("dict[object, object]", item)):
+                if type(key) is not str:
+                    return False
+                members.append(member)
+        elif kind is list:
+            members.extend(list.__iter__(cast("list[object]", item)))
+        elif kind is tuple:
+            members.extend(tuple.__iter__(cast("tuple[object, ...]", item)))
+        else:
+            return False
+        if id(item) in path:
+            return False
+        path.add(id(item))
+        pending.append((item, True))
+        pending.extend((member, False) for member in members)
+    return True
+
+
+@dataclass(frozen=True)
+class _Keyed:
+    """One level as the key read it.
+
+    Attributes:
+        reason: Why the level is a foreign object — a fragment the gate's message shape puts
+            after the level's label — or ``None`` when it is a stock-substrate object.
+        nodes: The level's ``nodes``, read from an exact instance dictionary in the shape (ii)
+            names — an exact ``dict`` keyed by exact ``str``s holding ``PregelNode``s by
+            identity — for a level whose type passes (i); ``None`` otherwise, which is also
+            when the order's own read cannot be made at this level.
+    """
+
+    reason: str | None
+    nodes: dict[str, PregelNode] | None = None
+
+
+def _key_level(level: object) -> _Keyed:
+    """INTROSPECTION-SPEC §1 rule 3's key on one level, before anything of it is called.
+
+    (i) ``type(level)``, by the built-in one-argument ``type`` and never ``level.__class__``,
+    is ``Pregel`` or ``CompiledStateGraph`` itself, compared by ``is`` against the two classes
+    this module's imports bind — no ``==``, ``in``, hashing lookup, ``issubclass`` or
+    ``isinstance``, each of which can run a foreign metaclass's hooks or the object's own
+    ``__class__``. (ii) its instance dictionary, read through the owner-checked descriptor, is
+    an exact ``dict`` keyed by exact ``str``s that holds no method set on the instance, its
+    ``nodes`` and ``channels`` exact ``dict``s keyed by exact ``str``s, each node a
+    ``PregelNode`` by identity, and ``config``, ``input_channels``, the two interrupt lists and
+    ``trigger_to_nodes`` plain data. Every user subclass is foreign, whatever its body defines —
+    one that defines nothing, or only ``get_subgraphs``, or that writes a ``langgraph`` module
+    name, included. What the gate then tests of an admitted level (DEC-44 §3.2) is
+    :func:`_level_hazard`'s.
+    """
+    kind = type(level)
+    if kind is Pregel:
+        descriptor = _PREGEL_DICTIONARY
+    elif kind is CompiledStateGraph:
+        descriptor = _COMPILED_DICTIONARY
+    elif any(klass is Pregel for klass in _TYPE_MRO.__get__(kind)):
+        return _Keyed(
+            reason=(
+                f"is a {type_label(level)}, a subclass rather than `Pregel` or "
+                "`CompiledStateGraph` itself — the key admits those two classes by identity "
+                f"alone, whatever a subclass's body defines — {_FOREIGN}"
+            )
+        )
+    else:
+        return _Keyed(
+            reason=(
+                "is not a `langgraph.pregel.Pregel`, so what its `get_graph()` does is its own "
+                "business — a `PregelProtocol` implementation may reach the network for it "
+                "(`RemoteGraph` does), which INTROSPECTION-SPEC §1 rule 1 forbids outright"
+            )
+        )
+    held = _exact_dictionary(level, descriptor)
+    if held is None:
+        return _Keyed(
+            reason=f"keeps its members in an instance dictionary that is not an exact `dict`, {_FOREIGN}"
+        )
+    methods = _method_names(kind)
+    found: dict[str, object] = {}
+    set_on_instance: list[str] = []
+    for key, value in dict.items(held):
+        if type(key) is not str:
+            return _Keyed(
+                reason=(
+                    "holds an instance-dictionary key that is not an exact `str`, which the "
+                    f"key cannot compare without running it, {_FOREIGN}"
+                )
+            )
+        if key in methods:
+            set_on_instance.append(key)
+        if key == "nodes" or key == "channels" or key in _PLAIN_MEMBERS:
+            found[key] = value
+    nodes, shape = _node_shape(found.get("nodes", _ABSENT))
+    if set_on_instance:
+        reason: str | None = (
+            f"carries a method set on the instance (`{set_on_instance[0]}`), which attribute "
+            f"access finds before LangGraph's own, {_FOREIGN}"
+        )
+    elif shape is not None:
+        reason = f"{shape}, {_FOREIGN}"
+    elif not _exact_string_keys(found.get("channels", _ABSENT)):
+        reason = f"holds `channels` that are not an exact `dict` keyed by exact `str`s, {_FOREIGN}"
+    else:
+        reason = next(
+            (
+                f"holds `{member}` content that is not plain data — `None`, exact `dict`s with "
+                "exact-`str` keys, exact `list`s and `tuple`s, and exact `str`, `int`, "
+                f"`float` and `bool` — {_FOREIGN}"
+                for member in _PLAIN_MEMBERS
+                if not _plain(found.get(member))
+            ),
+            None,
+        )
+    return _Keyed(reason=reason, nodes=nodes)
+
+
+#: A member the instance dictionary does not hold, told apart from one holding ``None``.
+_ABSENT: Final = object()
+
+
+def _exact_string_keys(mapping: object) -> bool:
+    """Whether ``mapping`` is an exact ``dict`` whose keys are all exact ``str``s."""
+    if type(mapping) is not dict:
+        return False
+    return all(type(key) is str for key, _ in dict.items(cast("dict[object, object]", mapping)))
+
+
+def _node_shape(nodes: object) -> tuple[dict[str, PregelNode] | None, str | None]:
+    """A level's ``nodes`` in the shape (ii) names, or ``None`` and the fragment saying why not."""
+    if not _exact_string_keys(nodes):
+        return None, "holds `nodes` that are not an exact `dict` keyed by exact `str`s"
+    for name, node in dict.items(cast("dict[str, object]", nodes)):
+        if type(node) is not PregelNode:
+            return None, (
+                f"holds the node {name!r} as a {type_label(node)}, which is not LangGraph's "
+                "`PregelNode` itself"
+            )
+    return cast("dict[str, PregelNode]", nodes), None
+
+
+#: What :func:`_first_children` gives for a node whose ``subgraphs`` is empty — told apart from a
+#: first entry that is ``None``: the order's read names a node a parent whatever its non-empty
+#: ``subgraphs`` holds first (INTROSPECTION-SPEC §1 rule 3, Order).
+_NO_CHILD: Final = object()
+
+
+def _first_children(
+    nodes: dict[str, PregelNode],
+) -> tuple[tuple[str, object], ...] | str:
+    """Each node's first ``subgraphs`` entry, read from its instance dictionary — the order's read.
+
+    The child as ``get_subgraphs()`` takes it, ``node.subgraphs[0]`` where the list is non-empty
+    (:data:`_NO_CHILD` where it is empty), but read without the getter: the node's instance
+    dictionary through ``PregelNode``'s own descriptor, an exact ``dict`` iterated for the
+    exact-``str`` key ``subgraphs``, whose value must be an exact ``list`` or ``tuple``. Nothing
+    of a child is read here — not even its truth, which the getter tests. A fragment naming the
+    node is returned instead where the shape is another one, which the order cannot read without
+    calling into the node.
+    """
+    children: list[tuple[str, object]] = []
+    for name, node in dict.items(nodes):
+        held = _exact_dictionary(node, _NODE_DICTIONARY)
+        if held is None:
+            return (
+                f"holds the node {name!r} with an instance dictionary that is not an exact `dict`"
+            )
+        subgraphs: object = _ABSENT
+        for key, value in dict.items(held):
+            if type(key) is not str:
+                return (
+                    f"holds the node {name!r} with an instance-dictionary key that is not an "
+                    "exact `str`"
+                )
+            if key == "subgraphs":
+                subgraphs = value
+        kind = type(subgraphs)
+        first: object
+        if kind is list:
+            listed = cast("list[object]", subgraphs)
+            first = next(list.__iter__(listed), _NO_CHILD)
+        elif kind is tuple:
+            held_tuple = cast("tuple[object, ...]", subgraphs)
+            first = next(tuple.__iter__(held_tuple), _NO_CHILD)
+        else:
+            return f"holds the node {name!r} whose `subgraphs` is not an exact `list` or `tuple`"
+        children.append((name, first))
+    return tuple(children)
+
+
+def _order_walk(
+    root: object, *, every_depth: bool
+) -> tuple[tuple[tuple[str, object], ...], str | None]:
+    """INTROSPECTION-SPEC §1 rule 3's order: every level a drawing would reach, keyed first.
+
+    Returns the admitted levels with their labels, in the order the walk met them, and the
+    first reason a level is foreign — ``None`` when every level passes. With ``every_depth``
+    off the drawing is one level deep (``xray=False``: ``Pregel.get_graph`` gathers subgraphs
+    only when ``xray`` is set), so the object alone is keyed; with it on, each node's first
+    ``subgraphs`` entry is a level the drawing recurses into, keyed before any of it is read
+    (:func:`_first_children`). The walk keys each level once, on a visited set keyed by
+    ``id()``, so it hashes no level; a level met again on the walk's path is a cycle,
+    through which ``get_subgraphs(recurse=True)`` and an ``xray`` drawing would recurse without
+    end, so the drawing is declined there. The walk writes nothing into the document, so a
+    cyclic mount gains no warning.
+    """
+    keyed = _key_level(root)
+    if keyed.reason is not None or keyed.nodes is None:
+        return (), f"{_ROOT_LEVEL} {keyed.reason}"
+    levels: list[tuple[str, object]] = [(_ROOT_LEVEL, root)]
+    if not every_depth:
+        return tuple(levels), None
+    try:
+        declined = _walk_below(
+            _ROOT_LEVEL, keyed.nodes, "", path=(id(root),), visited={id(root)}, levels=levels
+        )
+    except RecursionError:
+        declined = (
+            f"{_ROOT_LEVEL} nests its mounts deeper than the order's walk can follow, so the "
+            "levels a drawing would reach could not all be keyed"
+        )
+    return tuple(levels), declined
+
+
+def _walk_below(
+    label: str,
+    nodes: dict[str, PregelNode],
+    prefix: str,
+    *,
+    path: tuple[int, ...],
+    visited: set[int],
+    levels: list[tuple[str, object]],
+) -> str | None:
+    """Key the children of one admitted level, depth first; the first decline, or ``None``."""
+    children = _first_children(nodes)
+    if isinstance(children, str):
+        return f"{label} {children}, so the order cannot find what a drawing would reach below it"
+    for name, child in children:
+        # No level below: an empty `subgraphs`, or a first entry of `None`, which the drawing's
+        # `get_subgraphs()` passes over by its truth test — run by the interpreter alone.
+        if child is _NO_CHILD or child is None:
+            continue
+        here = f"{prefix}{name}"
+        if id(child) in path:
+            return (
+                f"{label} mounts, at {name!r}, a level the order's walk has already met on its "
+                "path, through which `get_subgraphs(recurse=True)` and an `xray` drawing would "
+                "recurse without end"
+            )
+        if id(child) in visited:
+            continue
+        child_label = f"the subgraph at {here!r}"
+        keyed = _key_level(child)
+        if keyed.reason is not None or keyed.nodes is None:
+            return f"{child_label} {keyed.reason}"
+        visited.add(id(child))
+        levels.append((child_label, child))
+        declined = _walk_below(
+            child_label,
+            keyed.nodes,
+            f"{here}{_NAMESPACE_SEPARATOR}",
+            path=(*path, id(child)),
+            visited=visited,
+            levels=levels,
+        )
+        if declined is not None:
+            return declined
+    return None
 
 
 def _from_substrate(value: object) -> bool:
@@ -1318,8 +1779,7 @@ def _extract_compiled_only(
         edges=edges,
         runtime=runtime.runtime,
     )
-    discovered = _discover_subgraphs(workflow)
-    subgraphs = () if discovered is None else discovered
+    discovery = _discover_subgraphs(workflow)
     return ExtractionEnvelope(
         ir=ir,
         extracted_from=ExtractedFrom(
@@ -1327,7 +1787,7 @@ def _extract_compiled_only(
             family=ObjectFamily.COMPILED,
             sidecar=None if annotations.path is None else str(annotations.path),
             compiled=CompiledSurfaces(
-                subgraphs=subgraphs,
+                subgraphs=discovery.parents,
                 error_handlers=_error_handlers(workflow),
                 recursion_limit_binding=runtime.binding.record,
             ),
@@ -1341,15 +1801,17 @@ def _extract_compiled_only(
             *contract_warnings,
             *unknown_node_warnings(annotations, node_ids),
         ),
-        # §4.3 rule 4 has no builder, so no direct-mount read: the getter's parents are the
-        # whole subgraph set here, and every `checkpointer=False` child is invisible (DEC-36).
-        # The binding record, when there is one, is graph-scoped and comes first (§8).
+        # §4.3 rule 4 has no builder, so no direct-mount read: the discovered parents — the
+        # getter's, or the order's read where the order withholds the getter (DEC-44 §3.1) — are
+        # the whole subgraph set here, and every `checkpointer=False` child is invisible
+        # (DEC-36). The binding record, when there is one, is graph-scoped and comes first (§8).
         disclosures=in_disclosure_order(
             (
                 *runtime.binding.disclosures,
                 *subgraph_disclosures(
-                    discovered=subgraphs,
-                    reads_performed=() if discovered is None else (GET_SUBGRAPHS_READ,),
+                    discovered=discovery.parents,
+                    discovered_by=discovery.read,
+                    reads_performed=discovery.reads,
                 ),
             )
         ),

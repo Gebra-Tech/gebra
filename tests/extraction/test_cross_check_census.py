@@ -265,6 +265,8 @@ LEDGERS: tuple[str, ...] = (
     "sentinel_digests.TRIPPED",
     "sentinel_gate_key.BODIES",
     "sentinel_gate_key.RECORDS",
+    "sentinel_gate_tests.BODIES",
+    "sentinel_gate_tests.RECORDS",
     "sentinel_graph.DRAWN_LABEL_READS",
     "sentinel_graph.EVALUATED_READS",
     "sentinel_graph.LABEL_READS",
@@ -280,6 +282,7 @@ LEDGERS: tuple[str, ...] = (
     "sentinel_state.PROBED",
     "sentinel_state.TRIPPED",
     "sentinel_subgraphs.MOUNT_READS",
+    "stock_drawn_shapes.BODIES",
     "travel_booking.TRIPPED",
 )
 
@@ -293,14 +296,14 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "conformance.build_enum_labels": (PERFORMED, ()),
     "conformance.build_gated": (PERFORMED, ()),
     "conformance.build_linear": (PERFORMED, ()),
-    "conformance.build_resolved": (PERFORMED, ()),
+    "conformance.build_resolved": ("declined: the compiled graph binds, at the node", ()),
     "conformance.build_send": (PERFORMED, ()),
     "conformance.build_surface": (PERFORMED, ()),
     "sentinel_cli.build_graph": (PERFORMED, ()),
     "sentinel_compiled.build_agreeing_graph": (PERFORMED, ()),
     "sentinel_compiled.build_all_gates_graph": (PERFORMED, ()),
     "sentinel_compiled.build_armed_cache_policy_graph": (
-        "declined: the compiled graph binds the user-defined cache",
+        "declined: the compiled graph binds a cache key",
         (),
     ),
     "sentinel_compiled.build_armed_channel_graph": (
@@ -341,7 +344,7 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "sentinel_compiled.build_subgraph_parent": (PERFORMED, ()),
     "sentinel_compiled.build_two_node_builder": (PERFORMED, ()),
     "sentinel_compiled.build_ungated_graph": (PERFORMED, ()),
-    "sentinel_digests.build_builder": (PERFORMED, ()),
+    "sentinel_digests.build_builder": ("declined: the compiled graph binds, at the node", ()),
     "sentinel_graph.build_barrier_graph": (PERFORMED, ()),
     "sentinel_graph.build_destinations_graph": (PERFORMED, ("finish_only_in_builder",)),
     "sentinel_graph.build_drawn_enum_label_graph": (
@@ -373,13 +376,25 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "sentinel_resolution.build_declared_graph": (PERFORMED, ()),
     "sentinel_resolution.build_foreign_carrier_graph": (PERFORMED, ()),
     "sentinel_resolution.build_inference_graph": (PERFORMED, ()),
-    "sentinel_resolution.build_opaque_graph": (PERFORMED, ()),
-    "sentinel_resolution.build_parity_graph": (PERFORMED, ()),
-    "sentinel_resolution.build_probed_tool_graph": (PERFORMED, ()),
-    "sentinel_resolution.build_tool_graph": (PERFORMED, ()),
+    "sentinel_resolution.build_opaque_graph": (
+        "declined: the compiled graph binds, at the node",
+        (),
+    ),
+    "sentinel_resolution.build_parity_graph": (
+        "declined: the compiled graph binds, at the node",
+        (),
+    ),
+    "sentinel_resolution.build_probed_tool_graph": (
+        "declined: the compiled graph binds, at the node",
+        (),
+    ),
+    "sentinel_resolution.build_tool_graph": ("declined: the compiled graph binds, at the node", ()),
     "sentinel_resolution.build_uncarriable_inference_graph": (PERFORMED, ()),
     "sentinel_resolution.build_wrapper_graph": (PERFORMED, ()),
-    "sentinel_resolution.compile_parity_graph": (PERFORMED, ()),
+    "sentinel_resolution.compile_parity_graph": (
+        "declined: the compiled graph binds, at the node",
+        (),
+    ),
     "sentinel_routing.build_arming_annotation_graph": (PERFORMED, ()),
     "sentinel_routing.build_async_send_router_graph": (PERFORMED, ()),
     "sentinel_routing.build_codomain_distinct_graph": (PERFORMED, ()),

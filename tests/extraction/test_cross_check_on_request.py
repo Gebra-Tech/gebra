@@ -119,12 +119,19 @@ def test_extract_compiled_handed_the_member_set_takes_the_cross_check(
     report: dict[str, Any],
 ) -> None:
     """DEC-47 §3.2: a direct caller of ``extract_compiled`` asks by handing it a ``Dispatch`` with
-    ``cross_check`` set; the record says requested, with one gate entry inside the extraction."""
+    ``cross_check`` set; the record says requested, with one gate entry inside the extraction.
+
+    The shape is row A1's, whose node holds a cache policy of the author's class: since EX-35 the
+    gate declines its drawing by DEC-44 §3.2's cache-policy test, so the record says declined, with
+    the gate's own reason, and no drawing is taken."""
     found = report["dispatch_set"]
 
     assert found["error"] is None, found
-    assert found["record"] == PERFORMED, found["record"]
-    assert found["counts"][1:4] == [1, 0, 1], found["counts"]
+    record = found["record"]
+    assert record["requested"] is True and record["performed"] is False, record
+    # The child keeps the reason's first seven words, the same on every pinned line.
+    assert record["declined"] == "the compiled graph binds, at the node", record
+    assert found["counts"][1:4] == [1, 0, 0], found["counts"]
 
 
 #: Item (b)'s armed controls: what each tripwire records when it is reached — called from the
@@ -351,8 +358,10 @@ def test_a_held_graph_is_drawn_only_by_the_one_call_the_roots_admitted_drawing_m
     is a ``HeldChild``, a user ``CompiledStateGraph`` subclass, which INTROSPECTION-SPEC §1 rule
     3's order keys from the node's ``subgraphs`` before any drawing and finds foreign (DEC-44
     §3.1 (i)), so that drawing is declined (before EX-31 it was taken, and made the one call on
-    the held graph); a holder the drawing does not recurse into keeps its drawing, which calls
-    nothing it holds. The asked arm's record and gate entry (item (k)) as in item (d)."""
+    the held graph); a holder the drawing does not recurse into is a node bound to a LangChain
+    runnable object, which DEC-44 §3.2's bound-object test declines too (before EX-35 that drawing
+    was taken and called nothing it holds). The asked arm's record and gate entry (item (k)) as in
+    item (d)."""
     default, asked = report["default"][shape], report["asked"][shape]
 
     assert default["tripwire"] == [] and default["ledger"] == [], default
@@ -364,7 +373,9 @@ def test_a_held_graph_is_drawn_only_by_the_one_call_the_roots_admitted_drawing_m
         assert str(asked["record"]["declined"]).startswith("the subgraph at 'held' is a"), asked
         assert asked["counts"][3] == 0, asked
     else:
-        assert asked["record"] == PERFORMED, asked
+        assert asked["record"]["performed"] is False, asked
+        assert asked["record"]["declined"] == "the compiled graph binds, at the node", asked
+        assert asked["counts"][3] == 0, asked
 
 
 @pytest.mark.parametrize("shape", HOLDERS)
@@ -407,7 +418,10 @@ def test_a_chain_holding_no_graph_is_drawn_for_no_stitching_asked_or_not(
 ) -> None:
     """No stitching drawing while EX-D9 is open: a node whose runnable is an LCEL chain holding no
     ``PregelProtocol`` object extracts asked and not, every langchain-core ``get_graph`` armed to
-    raise and nothing recorded; asked, the record and one gate entry (item (k))."""
+    raise and nothing recorded; asked, the record and one gate entry (item (k)). Since EX-35 the
+    asked drawing is declined by DEC-44 §3.2's bound-object test — the chain is a LangChain
+    runnable object — so no drawing is taken either (before it, the drawing was taken and called
+    no ``get_graph`` of the chain)."""
     default, asked = report["box"]["default"], report["box"]["asked"]
 
     assert default == {
@@ -417,8 +431,9 @@ def test_a_chain_holding_no_graph_is_drawn_for_no_stitching_asked_or_not(
         "counts": [1, 0, 0, 0, 0],
     }
     assert asked["error"] is None and asked["tripwire"] == [], asked
-    assert asked["record"] == PERFORMED, asked["record"]
-    assert asked["counts"][:4] == [1, 1, 0, 1], asked["counts"]
+    assert asked["record"]["requested"] is True and asked["record"]["performed"] is False, asked
+    assert asked["record"]["declined"] == "the compiled graph binds, at the node", asked
+    assert asked["counts"][:4] == [1, 1, 0, 0], asked["counts"]
 
 
 # ── item (h), without the flag: the CLI, the plugin and snapshot() take the default ──────────
@@ -1031,71 +1046,19 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
 ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] = {
     (1, 0): {
         "A0": ("performed", frozenset()),
-        "A1": (
-            "performed",
-            frozenset(
-                {
-                    ("TwoFacedPolicy.key_func", "gebra.extraction.compiled:_node_hazard"),
-                    ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
-                    ("author key function", "langgraph.pregel._algo:prepare_single_task"),
-                }
-            ),
-        ),
-        "A2": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A3": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A4": ("performed", frozenset()),
-        "A5": (
-            "performed",
-            frozenset({("NamedRunnable.get_name", "langchain_core.runnables.graph:node_data_str")}),
-        ),
-        "A6b": (
-            "performed",
-            frozenset(
-                {
-                    ("RecLabel.__hash__", "langgraph.pregel._draw:draw_graph"),
-                    ("RecLabel.__ne__", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
-        "A7": (
-            "performed",
-            frozenset({("AuthorList.__init__", "langgraph.channels.binop:__init__")}),
-        ),
-        "A8": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.keys", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.keys", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
+        "A1": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A2": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A3": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A4": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A5": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A6b": ("declined: the compiled graph declares the routing label", frozenset()),
+        "A7": ("declined: the compiled graph holds the reducer channel", frozenset()),
+        "A8": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
-        "A11": (
-            "performed",
-            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        ),
-        "A12": (
-            "performed",
-            frozenset(
-                {
-                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-                }
-            ),
-        ),
+        "A11": ("declined: the subgraph at 'sub' writes, at the", frozenset()),
+        "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A13": ("performed", frozenset()),
         "A14": ("performed", frozenset()),
         "A15": ("performed", frozenset()),
@@ -1137,81 +1100,29 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-branch": ("performed", frozenset()),
-        "S-assign": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
+        "S-branch": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-assign": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-bound": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-configurable": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-none": ("performed", frozenset()),
+        "S-configurable": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-author": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-none": ("declined: the compiled graph binds, at the node", frozenset()),
     },
     (1, 1): {
         "A0": ("performed", frozenset()),
-        "A1": (
-            "performed",
-            frozenset(
-                {
-                    ("TwoFacedPolicy.key_func", "gebra.extraction.compiled:_node_hazard"),
-                    ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
-                    ("author key function", "langgraph.pregel._algo:prepare_single_task"),
-                }
-            ),
-        ),
-        "A2": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A3": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A4": ("performed", frozenset()),
-        "A5": (
-            "performed",
-            frozenset({("NamedRunnable.get_name", "langchain_core.runnables.graph:node_data_str")}),
-        ),
-        "A6b": (
-            "performed",
-            frozenset(
-                {
-                    ("RecLabel.__hash__", "langgraph.pregel._draw:draw_graph"),
-                    ("RecLabel.__ne__", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
-        "A7": (
-            "performed",
-            frozenset({("AuthorList.__init__", "langgraph.channels.binop:__init__")}),
-        ),
-        "A8": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.keys", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.keys", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
+        "A1": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A2": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A3": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A4": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A5": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A6b": ("declined: the compiled graph declares the routing label", frozenset()),
+        "A7": ("declined: the compiled graph holds the reducer channel", frozenset()),
+        "A8": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
-        "A11": (
-            "performed",
-            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        ),
-        "A12": (
-            "performed",
-            frozenset(
-                {
-                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-                }
-            ),
-        ),
+        "A11": ("declined: the subgraph at 'sub' writes, at the", frozenset()),
+        "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A13": ("performed", frozenset()),
         "A14": ("performed", frozenset()),
         "A15": ("performed", frozenset()),
@@ -1253,88 +1164,30 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-branch": ("performed", frozenset()),
-        "S-assign": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
+        "S-branch": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-assign": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-bound": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-configurable": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-none": ("performed", frozenset()),
+        "S-configurable": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-author": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-none": ("declined: the compiled graph binds, at the node", frozenset()),
     },
     (1, 2): {
         "A0": ("performed", frozenset()),
-        "A1": (
-            "performed",
-            frozenset(
-                {
-                    ("TwoFacedPolicy.key_func", "gebra.extraction.compiled:_node_hazard"),
-                    ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
-                    ("author key function", "langgraph.pregel._algo:prepare_single_task"),
-                }
-            ),
-        ),
-        "A2": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A3": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
-        ),
-        "A4": (
-            "performed",
-            frozenset({("ToolsRunnable.tools_by_name", "langgraph.pregel._draw:draw_graph")}),
-        ),
-        "A5": (
-            "performed",
-            frozenset({("NamedRunnable.get_name", "langchain_core.runnables.graph:node_data_str")}),
-        ),
-        "A6b": (
-            "performed",
-            frozenset(
-                {
-                    ("RecLabel.__hash__", "langgraph.pregel._draw:draw_graph"),
-                    ("RecLabel.__ne__", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
-        "A7": (
-            "performed",
-            frozenset({("AuthorList.__init__", "langgraph.channels.binop:__init__")}),
-        ),
-        "A8": (
-            "performed",
-            frozenset(
-                {
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__getitem__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.__len__", "langgraph.pregel._draw:draw_graph"),
-                    ("AuthorMeta.keys", "langgraph.pregel._algo:prepare_single_task"),
-                    ("AuthorMeta.keys", "langgraph.pregel._draw:draw_graph"),
-                }
-            ),
-        ),
+        "A1": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A2": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A3": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A4": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A5": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A6b": ("declined: the compiled graph declares the routing label", frozenset()),
+        "A7": ("declined: the compiled graph holds the reducer channel", frozenset()),
+        "A8": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
-        "A11": (
-            "performed",
-            frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
-        ),
-        "A12": (
-            "performed",
-            frozenset(
-                {
-                    ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
-                    ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
-                }
-            ),
-        ),
-        "A13": (
-            "performed",
-            frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
-        ),
+        "A11": ("declined: the subgraph at 'sub' writes, at the", frozenset()),
+        "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A13": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A14": ("performed", frozenset()),
         "A15": ("performed", frozenset()),
         "A16": ("performed", frozenset()),
@@ -1376,12 +1229,12 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-branch": ("performed", frozenset()),
-        "S-assign": ("performed", frozenset()),
-        "S-bound": ("performed", frozenset()),
+        "S-branch": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-assign": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-bound": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
-        "S-configurable": ("performed", frozenset()),
-        "S-author": ("performed", frozenset()),
-        "S-none": ("performed", frozenset()),
+        "S-configurable": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-author": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-none": ("declined: the compiled graph binds, at the node", frozenset()),
     },
 }

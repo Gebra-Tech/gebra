@@ -115,6 +115,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A drawing is declined when an admitted graph holds an author's object where LangGraph's
+  drawing would read or call it** (card EX-35; ratified DEC-44 §3.2). Admitting a graph by its
+  class (EX-31, below) did not end the gate's work: a stock graph holds the author's objects, and
+  LangGraph's drawing read them — it called a reducer channel's operator on a hand-built `Pregel`
+  (PD-087), and on a stock `StateGraph` the `get` of a managed value whose class names a
+  `langgraph` module, an author's cache key function and the truth hooks of an author's cache or
+  retry policy (PD-089, PD-092), and it read a node's bound object, `metadata`, writers and write
+  values through their own methods. The gate now tests, at every level the
+  drawing would reach, the positions DEC-44 §3.2 names, each object by its type — compared by
+  identity, or by the module its class's own namespace names — before anything of it is read; the
+  members of a level, node, bound object, writer and checkpointer are read from an instance
+  dictionary through the interpreter's own descriptor, and those of a write entry or a policy
+  admitted by identity through its own class. What
+  moves (DEC-44 §3.7): **a cross-check you ask for is declined**, its record's `declined` naming the
+  level, the node where there is one, and the reason, where a graph — or a graph it mounts, the
+  cross-check being drawn with `xray` — holds any of these: an instance dictionary of a level,
+  node, bound object, writer or checkpointer that is not an exact `dict` or that no descriptor
+  the interpreter owns reads (a class body binds `__dict__` itself), or a method set on such an
+  instance; a node whose `metadata` is not plain data, or whose `triggers` or `channels` are in
+  another shape than LangGraph's builders write; a node bound to an object of a class LangGraph
+  does not define, or to a LangGraph object holding `tools_by_name` in its instance dictionary or
+  a `name` that is not an exact `str`, or to a `Pregel` subclass; a member of `channels` that is no
+  channel and not one of LangGraph's two managed-value classes itself — newly declined where its
+  class names a `langgraph` module, which the channel-class test admitted, while an author's own
+  managed value was declined before and only its reason's wording changes; a `__pregel_tasks`
+  channel that is not LangGraph's `Topic`; a reducer channel whose value type — its `Annotated`,
+  `Required` and `NotRequired` wrappers removed, a parameterised generic read as its origin
+  (`list[str]` as `list`) and LangGraph's abstract-collection mapping applied — is neither one of
+  the built-ins `list`, `dict`, `set`, `frozenset`, `tuple`, `str`, `int`, `float`, `bool`,
+  `bytes`, `bytearray` and `object` nor a class LangGraph defines (a user class, a pydantic model,
+  a `TypedDict`, and a value type the strip does not reach — a bare `typing.List` or an
+  `Optional[…]` — among them); a reducer channel the drawing writes — the `str` input channel, or a
+  channel a write entry, a static declaration or a registered declaration names — whatever its
+  operator, and a tuple write entry whose value is not LangGraph's `PASSTHROUGH`; writers or write
+  entries not held in an exact `list` or `tuple`, a write entry of a class other than LangGraph's
+  three by identity (a `Command`, which EX-28 admitted as a LangGraph class, among them), a
+  written channel or routing label whose type defines its own hash or
+  comparison, a written channel or a `Send` target the level does not hold, a `Send` target that
+  is not an exact `str`, and a write value, `skip_none` flag or `Send` payload that is not plain
+  data; a value LangGraph caches on a node (`flat_writers`, `node`, `input_cache_key`) that does
+  not pass the test of what it is computed from; and a node's own members — a `cache_policy` that
+  is not `None` or LangGraph's `CachePolicy` itself (an author's policy object, falsy or not), a
+  cache policy holding a key function other than LangGraph's `default_cache_key` (an author's
+  function whose `__module__` names `langgraph` included; an author's own was declined before, by
+  route 3, and only the reason's wording changes), a cache policy on a node that is not
+  bound to LangGraph's `RunnableCallable` holding an `async` function or an exact function with
+  exact-`str` names (a `functools.partial` or bound-method node, a callable instance, a
+  `ToolNode`, a mounted graph, and a function whose `__module__` or `__qualname__` slot holds a
+  `str` subclass), a `retry_policy` that is not `None` or
+  an exact `list` or `tuple` of `RetryPolicy`, `tags` that are not `None` or an exact `list` or
+  `tuple` of exact `str`s, and, each on a langgraph line that has the member, a `trace_policy`
+  that is not `None` or LangGraph's `TracePolicy` and a node's or a `Send`'s `timeout` that is not
+  `None` or LangGraph's `TimeoutPolicy` itself with `None` or exact `float` timeouts and an exact
+  `str` `refresh_on`. The IR and `graph_version` are unchanged, and a `builder-compiled-divergence`
+  such a comparison raised is no longer raised (so a `--strict` run whose only warning it was now
+  passes). **A builderless graph whose own level holds any of these, and that was extracted from
+  the drawing before, is refused** at the object boundary (`ExtractionError`,
+  `no-extractable-surface`) — one whose `checkpointer` is outside the domain, or that holds an
+  author's own managed value or channel class, was refused already, by route 2 or by the
+  channel-class test, and one whose drawing failed inside LangGraph was refused too, for that;
+  hand in the graph's builder, or a compiled graph that has one, where one exists; a
+  builderless graph is drawn one level deep, so a shape inside a graph it mounts does not refuse
+  it. **Two prices, in DEC-44 §3.2's words.** The bound-object test: if any node of a graph, or of
+  a graph it nests, is a LangChain runnable object rather than a plain function, a `ToolNode` or a
+  compiled LangGraph graph, gebra still extracts the same IR and `graph_version` from the
+  `StateGraph` but no longer cross-checks it against LangGraph's own drawing; a hand-built
+  `Pregel` with such a node is refused. The identifier test: a node with a cache policy that is
+  bound otherwise than as a function node — a `functools.partial` or bound-method node, a callable
+  instance, and, by the test's wording, a `ToolNode` or a mounted graph — loses its drawing,
+  refused where the drawing is the only surface. The stock shapes of the ruling's census that the
+  pinned langgraph lines build — forty-three on 1.2.22 and 1.1.10, thirty-nine on 1.0.10: a function node, a
+  `ToolNode`, mounted children, branches, `destinations=`, `Send` routers, reducers over built-in
+  types, plain `metadata`, plain `with_config()` copies, interrupt lists, hand-built `Pregel`s,
+  `@entrypoint` workflows, savers, pydantic and `MessagesState` states and prebuilt agents —
+  are drawn as before, before and after a first extraction has filled LangGraph's cached node
+  values, with the identical `graph_version` a second time, but for two that stay declined as
+  before: a mounted child compiled with `checkpointer=True` and a root schema with a reducer.
+  No warning or disclosure code is added. What this does not do: the drawn path is not free of
+  the author's code — the tests trust the module name a class body or a function writes where
+  they do not test identity; a `StateGraph` holding an author reducer on a state key keeps its
+  drawing on the ruling's measurement of one such shape per environment, which did not reach the
+  reducer, and on LangGraph's source, not on a test of the reducer; and the reads gebra makes for
+  its own surfaces before or without the gate, and the hooks `abc` runs when a class check
+  misses, are not hardened here (`tests/never_invokes_audit.md`, EX-35's entry and §5).
+  `tests/sample_workflows/sentinel_gate_tests.py` and `stock_drawn_shapes.py` hold the recording
+  fixtures and the stock shapes, and `tests/extraction/test_gate_tests.py` asserts them, at the
+  root and one `xray` level down.
 - **LangGraph's drawing is taken only of LangGraph's own graph classes, each level checked before
   any getter is called** (card EX-31; ratified DEC-44 §3.1). The gate in front of the drawing
   admitted any object that passed `isinstance(graph, Pregel)`, so for a user subclass of `Pregel`

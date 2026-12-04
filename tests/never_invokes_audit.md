@@ -71,7 +71,7 @@ asserted in `tests/extraction/test_compiled.py`.
 |---|---|---|
 | 1 | a user `BaseChannel` method (earliest `from_checkpoint`) | `ArmedChannel` |
 | 2 | a checkpointer's `get_next_version()` | `ArmedSaver` |
-| 3 | a node `cache_policy.key_func` | `armed_cache_key` |
+| 3 | a node `cache_policy.key_func` — since EX-35 the policy is admitted only as LangGraph's `CachePolicy` itself and its key function only as `default_cache_key` itself (DEC-44 §3.2) | `armed_cache_key` |
 | 4 | a `ChannelWrite` entry `mapper` (a literal `Runnable.invoke`), and the entry of a static write a writer registers for the drawing, assembled through its `mapper` (EX-28) | `armed_mapper`, invoked (`build_armed_mapper_pregel`) and registered (`build_registered_mapper_pregel`) |
 | 5 | a `__root__` channel's `ValueType()`, **called as a constructor** | `ArmedRootValueType` |
 | 6 | a builderless `PregelProtocol` object's network call (`RemoteGraph`) | `SocketOpeningPregel`; the child also asserts `langgraph.pregel.remote` never enters `sys.modules` |
@@ -87,9 +87,12 @@ discovery is made either way, keyed first (§4's EX-31 entry). The gate
 fronts every drawing that is taken: a cross-check that was asked for, and the compiled-only
 path's, where the drawing is the only surface, asked or not. The six routes in the table
 above, and the label read below, are reached, on either path, only through a drawing taken. Route
-3 is reached in an admitted drawing too: a cache policy of the author's class that hands the gate
-LangGraph's `default_cache_key` and the drawing its own key function has that function called
-(PD-089 §1; §4's EX-41 entry, row A1).
+3 was reached in an admitted drawing too, before EX-35: a cache policy of the author's class that
+handed the gate LangGraph's `default_cache_key` and the drawing its own key function had that
+function called (PD-089 §1; §4's EX-41 entry, row A1). Since EX-35 the gate tests the policy by
+its type before reading anything of it, and the further positions A1-D44 names — routes 8–11 and
+13–15, routes 7 and 12 being EX-31's key and order — and a node's own members (PD-089 §1,
+PD-092) — §4's EX-35 entry.
 
 Since EX-31 the gate's first test is INTROSPECTION-SPEC §1 rule 3's key (DEC-44 §3.1): a level
 is drawn only when its type is `Pregel` or `CompiledStateGraph` itself, by identity, and its
@@ -2168,36 +2171,162 @@ that node's `subgraphs` — one compiled with `checkpointer=False`, which LangGr
 skips — is no level the walk keys, so its stock parent is admitted and, on langgraph 1.2.22, the
 drawing reads the bound subclass's `tools_by_name` through its own attribute access (measured on
 the project environment and cell 3; on 1.0.10 and 1.1.10 the drawing made no such read) — route 9, which
-DEC-44 §3.2 tests and EX-35 lands; the extractor's own reads made before or without the
+DEC-44 §3.2 tests and EX-35 lands (since EX-35 such a bound subclass is declined — §4's EX-35
+entry); the extractor's own reads made before or without the
 gate — the dispatch's `builder` read and `get_graph` test, the §4.1 reads, the contract walk, the
 class checks and the `abc` hooks they reach (the metaclass `__subclasscheck__` of every `Pregel`
 subclass in the process, the fixtures' own among the records) — run on a foreign object as
 before; what DEC-44 §3.2 tests of an admitted object — its bound objects, node `metadata`, value
-types, writers and entries by identity, cached node values and node members — is EX-35's; the
-module-name trust of `_from_substrate` (§5) stands for channels, savers, mappers and key
-functions; and a stock class or a module attribute altered in the process is outside the key.
+types, writers and entries by identity, cached node values and node members — is EX-35's; as of
+EX-31, the module-name trust of `_from_substrate` stood for channels, savers, mappers and key
+functions (§5 states the boundary since EX-35, which compares key functions by identity); and a
+stock class or a module attribute altered in the process is outside the key.
+
+### EX-35 — what the gate tests of an admitted level: routes 8–11 and 13–15 and a node's own members
+
+DEC-44 §3.2 (ratified 2026-11-28): admission by the key (EX-31) does not end the gate's work,
+because a stock level holds the author's objects and LangGraph's drawing reads them. Before this
+card the gate admitted a drawing that ran an author's code at positions A1-D44 names — a reducer
+channel's operator the drawing writes (route 14, PD-087), a managed value's `get` (route 15), a
+reducer's value type constructed (route 13), a node's `metadata` (route 8) and bound object
+(route 9), the labels, channels, values and payloads of the static and registered writes
+(routes 10–11), a node's planted instance dictionary's own methods, a method set on a node, writer or
+saver — and a node's own members: an author's cache or retry policy's truth hook, a key function
+handed to task preparation, the identifier read through a node's bound function, a `list`-subclass
+`tags`, and on langgraph 1.2.22 an author's trace policy and timeout and a `Send`'s timeout
+(PD-089 §1, PD-092). `compiled.py`'s gate now tests each position at every level the order's walk
+admits (`_level_hazard` and the functions after it).
+
+**The reads.** Each object is tested by its type, read by `type` and its own descriptors,
+before anything of it is read; the members of a level, a node, a bound object, a writer and a
+saver come from an instance dictionary read through the descriptor DEC-44 §3.1 names — found
+along the type's unbound MRO, a class body's own `__dict__` passed over, an object whose MRO
+holds such an entry but no owner-checked descriptor failing — and those of a write entry, a
+policy or a reducer channel admitted by identity through its own class. The tests: by identity (`PregelNode`, the three write-entry classes,
+`Topic`, the two managed-value classes, `BinaryOperatorAggregate` and, where the line has it,
+`DeltaChannel`, `CachePolicy`, `default_cache_key`, `RetryPolicy`, `RunnableCallable`, and on a
+line that has them `TracePolicy` and `TimeoutPolicy`), by the module its class's own namespace
+names (a channel, a checkpointer — a `BaseCheckpointSaver` found by identity on its unbound MRO —
+a writer, a bound object, a cached `node`, a value type), or by a function's own `__module__` slot
+(a write mapper). Containers are exact `list`s, `tuple`s and `dict`s iterated by the built-in
+types; a written channel or label is a `str` whose type takes `__hash__`, `__eq__`, `__ne__`,
+`__lt__` and `__gt__` from `str` itself and, for a channel, one the level holds, and a `Send`
+target an exact `str` naming a node the level holds, each compared by `str`'s own equality over
+the names, iterated; a value type is stripped of
+`Annotated`, `Required` and `NotRequired` through `object.__getattribute__`. The writers'
+container test replaces the gate's `isinstance(entries, Iterable)` (PD-086 §10 item 10). Each
+node-member test binds on a line that has its own member: the trace-policy test where
+`PregelNode.__init__` takes `trace_policy`, the node-timeout test where it takes `timeout`, the
+`Send`-timeout test where `Send` declares a `timeout` slot — at the pins langgraph 1.2.22 has all
+three and 1.1.10 and 1.0.10 none. Reasons name a type through `type_label`, which reads it through
+`type`'s own descriptors, and a class held in `channels` through `class_label`, with the same
+readers.
+
+**The fixtures** (`tests/sample_workflows/sentinel_gate_tests.py`, asserted in
+`tests/extraction/test_gate_tests.py`): one author object planted at each position — 71 shapes,
+63 on langgraph 1.0.10 and 1.1.10, where the seven trace-policy and timeout shapes and the
+`DeltaChannel` shape are not built — each extracted at the root and one `xray` level down (a
+stock `StateGraph` parent mounting it), asked for the cross-check (with EX-42's
+`drawing_gate_tripwire` marker) and by default; among them the card's forged-module bound object
+and writer whose class bodies bind `__dict__` (no owner-checked descriptor on their MRO), a
+non-class member of a hand-built level's `channels` whose class records `get` and `__class__` and
+names a `langgraph` module, read by a node (route 15), a `DeltaChannel` written by a node on a 1.2
+line, every carrier of a written channel (invoked, static and registered entries, the cached
+`flat_writers`, a non-`PASSTHROUGH` tuple entry, the `str` input channel), invoked and registered
+`Send`s, and a `writes` container of a fresh non-iterable type beside an `Iterable` subclass
+whose metaclass records `__subclasscheck__` — the hook the gate's former `isinstance(entries,
+Iterable)` reached on a miss (PD-086 §10 item 10). Each recorder writes `(hook, first frame
+outside the fixtures, nearest gebra frame)`; a control fires each recorded hook directly, and a
+census test parses the fixtures' `record(...)` calls so that none goes uncontrolled. Green, on
+the project environment and the cell venvs of CI's three pinned lines: every shape declined — refused at the
+object boundary for a builderless root — with the gate's own reason, and nothing recorded at
+all, the gate's tests, a drawing and the extractor's own reads included (so no record is left
+to attribute to one of the extractor's own reads), no node body run; the IR and `graph_version`
+those of the default extraction; by default, no gate entered and the record not requested. An
+`async` node with a cache policy whose function's names are recording `str` subclasses is kept
+drawn with nothing recorded, asked and by default. Red against the library as found at `7711b35`
+(the module run there, and every shape extracted there with its records): on langgraph 1.2.22,
+141 of the 142 asked arms and all 71 gate-alone tests fail; on 1.0.10 and 1.1.10, 125 of 126 and
+63 of 63. By record — the asked arm made a record from the gate or from a `langgraph` or
+`langchain` frame, or ran a body — 129 of the 142 on 1.2.22 and 107 of the 126 on 1.0.10 and
+1.1.10. Red by outcome only (that library drew them, or took a drawing that then failed inside
+LangGraph, and recorded nothing): a `str`-subclass tag (DEC-44 §5 row 18 measured nothing run
+for one), a bound object's `name`, a `dict` subclass planted as a bound object's, a writer's and
+a saver's instance dictionary (by CPython's source, not measured: attribute lookup reads such
+a dictionary at C level), and a `ChannelWriteTupleEntry` in a registered declaration; on 1.0.10 and 1.1.10
+also the three `tools_by_name` route-9 shapes, whose drawing reads no such member there. Not red:
+a planted node instance dictionary one level down, which EX-31's order already declined there
+and declines now (its walk reads each node's instance dictionary at every level an `xray`
+drawing reaches); its root arm is red by record. Forty-two mutants of the gate's tests in
+`compiled.py` — each test dropped or weakened, a provenance read moved back onto the object, `isinstance(entries,
+Iterable)` restored, the `DeltaChannel` arm dropped — each turn the module red on a scratch copy
+(`docs/plan/artifacts/EX-35/out/mutants35-final2.txt` in the maintainers' development-process
+repository).
+
+**Stock shapes** (`tests/sample_workflows/stock_drawn_shapes.py`): DEC-44's own census builders,
+PD-085 §2.14 and §16 N4 — forty-three shapes on langgraph 1.2.22 and 1.1.10 with
+langgraph-prebuilt, thirty-nine on the 1.0.10 cell — are each drawn before and after a first
+extraction has filled LangGraph's cached `flat_writers`, `node` and `input_cache_key`, with the
+identical `graph_version` a second time, but for two declined before this card and as before: a
+child compiled with `checkpointer=True` (route 2's reason, which EX-34 changes) and a root schema
+with a reducer (route 5). PD-085 §2.3's bound objects are decided as its (b) `langgraph` column
+says: a function, an `async` function, a `functools.partial`, a `ToolNode` and a compiled child
+admitted by the gate; every LangChain runnable object, and every author runnable whose class the
+module-name test does not read as LangGraph's, declined (DEC-44 §3.7's qualifier: one whose class
+names a `langgraph` module is the residual below).
+
+**Existing fixtures this card newly declines**, pinned where they were pinned: EX-41's rows A1–A8,
+A11, A12 and, on 1.2.22, A13 (each performed before — with the author's code recorded, but for A4
+on 1.0.10 and 1.1.10, whose drawing reads no `tools_by_name` there and recorded nothing — and now
+declined with an empty recorder set) and the stitching rows S-branch, S-assign, S-bound, S-configurable, S-author and
+S-none (a node bound to a LangChain runnable object), and the row the direct caller's `Dispatch`
+asks for (A1's); EX-44's census factories `conformance.build_resolved`,
+`sentinel_digests.build_builder` and the five `sentinel_resolution` factories (route 9's price),
+and `sentinel_compiled.build_armed_cache_policy_graph` with route 3's new reason; the gate's
+internal-helper tests in `tests/extraction/test_compiled.py`, re-carried — a node whose writers are
+no exact container is now a hazard, and a `str`-subclass label is admitted only with `str`'s own
+five slots.
+
+**Not closed here** (DEC-44 §3.5, §3.10): the module names the tests trust where they do not test
+identity — a bound object, writer, saver, channel, value type or cached `node` whose class body
+names a `langgraph` module, and a mapper whose `__module__` slot does: an author `Runnable` naming
+`langgraph.pregel.fixture`, bound as a node with a recording `tools_by_name` property, is admitted
+and the property ran from `langgraph.pregel._draw` on the project environment and cell 3, nothing
+on cells 1 and 2 (measured, `test_the_module_name_trust_still_admits_a_class_naming_langgraph`);
+what the classes, the sentinel and the function compared by identity hold, if altered in the
+process; the hooks `abc` runs when a class check misses, in the drawing's checks and the
+extractor's own; a read at a position neither addendum names; and the extractor's own reads made
+before or without the gate (§4's EX-31 entry). The drawn path is not free of the author's code.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or
 `CompiledStateGraph` itself — with its instance dictionary in the shapes INTROSPECTION-SPEC §1
-rule 3's key names (DEC-44 §3.1; §4's EX-31 entry). Within an admitted level it admits a channel,
-a checkpointer, a cache key function or a write mapper as stock-substrate by its `__module__`
-top-level package (`compiled.py::_from_substrate`). This is a deliberate, load-bearing boundary, not an oversight:
+rule 3's key names (DEC-44 §3.1; §4's EX-31 entry). Within an admitted level, since EX-35, it
+tests the positions DEC-44 §3.2 names (§4's EX-35 entry): by identity where the ruling says so —
+a node, a write entry, the tasks channel, a managed value, a reducer channel, a cache policy and
+its key function, a retry policy, and on a line that has them a trace or timeout policy — and
+otherwise it admits a channel, a checkpointer, a writer, a bound object, a cached `node` or a
+value type as stock-substrate by the top-level package of the module its class's own namespace
+names, and a write mapper by a function's own `__module__` slot (`compiled.py::_defined_by_langgraph`,
+`_callable_from_substrate`). This is a deliberate, load-bearing boundary, not an oversight:
 LangGraph's own write mapper for a `StateGraph`-compiled node is a **closure**
 (`CompiledStateGraph.attach_node.<locals>._get_updates`) with no `sys.modules`-resolvable
 identity, so a stricter identity check would decline the cross-check on *every* ordinary compiled
-graph. The gate therefore trusts `__module__`.
+graph. The gate therefore trusts that module name where it tests no identity.
 
 The consequence, stated plainly: an object that **forges** `__module__ = "langgraph…"` on an
-otherwise user-authored channel is admitted, and its methods would run in the drawing. This is
+otherwise user-authored channel, writer, saver or bound object is admitted, and its methods would
+run in the drawing (measured for a bound `Runnable`'s `tools_by_name`, §4's EX-35 entry). This is
 outside the never-invokes threat model rather than a hole in it. `gebra.extract()` runs in the
 author's own process over the author's own workflow; it is not a sandbox, and there is no privilege
 boundary an author crosses by arranging to run their own code during their own extraction (they
 could call it directly). The invariant the tripwires hold is the one that matters in practice:
 extraction of an **honest** workflow — including one with honestly-custom channels, checkpointers,
 or mappers, which are correctly declined by provenance — runs no node, router, tool, LLM, or network
-call, and no user callable the six pinned routes would reach. Since DEC-47 (EX-41) a default
+call, and no user callable the six pinned routes would reach; since EX-35 the same holds of the
+positions routes 8–11 and 13–15 and a node's own members name (routes 7 and 12 since EX-31), as
+far as the fixtures of §4's EX-35 entry show. Since DEC-47 (EX-41) a default
 extraction of a compiled graph with a builder takes no drawing at all, so none of the drawing's
 reads below runs through it; they run in a cross-check the caller asks for —
 `cross_check=True`, or the CLI's `--cross-check` and the plugin's `--gebra-cross-check` (EX-43) —
@@ -2209,14 +2338,16 @@ plain data, at every level the drawing would reach, and no user `Pregel` subclas
 gate admits, so a subclass's own `get_graph`, `get_subgraphs` and `config` property, and the
 methods of non-plain values an author passed to `with_config()`, run in no drawing the gate admits
 as that level's; a subclass bound as a node's object outside that node's `subgraphs` (one compiled
-with `checkpointer=False`) is no such level, and on langgraph 1.2.22 the drawing reads it through
-its own attribute access (route 9, EX-35's; §4's EX-19 and EX-31 entries); it hashes and compares
-every routing label a writer declares for it, so the hash and comparison a `str`-subclass label or
-`END` target defines run there too, and on a hand-built `Pregel` the truth test of a write entry's
-value and of `skip_none`, the value's hash, a `str`-subclass channel's comparison and hash, an
-invoked or registered `Send`'s payload hash, and the rendering of a LangGraph object that is no
-write entry; and from langgraph 1.2.19 it reads `tools_by_name` from each node's bound object, which
-on 1.2.22 runs a property's body and iterates the mapping it returns (§4's EX-28 entry measures
-these; a label that is not a string, and a writer or write entry whose class LangGraph did not
-define, are declined since that card). Any change to what the gate *verifies* is an
+with `checkpointer=False`), which on langgraph 1.2.22 the drawing read through its own attribute
+access, is declined since EX-35 (route 9; §4's EX-19, EX-31 and EX-35 entries); it hashes and
+compares every routing label a writer declares for it — since EX-35 only a label whose type takes
+its hash and comparison from `str` itself — and on a hand-built `Pregel`, before EX-35, it ran the
+truth test of a write entry's value and of `skip_none`, the value's hash, a `str`-subclass
+channel's comparison and hash, an invoked or registered `Send`'s payload hash, and the rendering
+of a LangGraph object that is no write entry, positions the gate now tests; and from langgraph
+1.2.19 it reads `tools_by_name` from each node's bound object, which on 1.2.22 runs a property's
+body and iterates the mapping it returns — since EX-35 LangGraph's own property, or an author's
+on a bound object whose class names a `langgraph` module (§4's EX-28 entry measures these reads;
+a label that is not a string, and a writer or write entry whose class LangGraph did not define,
+are declined since that card). Any change to what the gate *verifies* is an
 extraction-semantics change for its own card and review, never a quiet edit here.

@@ -350,12 +350,23 @@ its type is LangGraph's `Pregel` or `CompiledStateGraph` itself — never a subc
 subclass defines — holding no method set on its instance and its members in the shapes LangGraph
 writes, at every level the drawing would reach, and it checks each level before any getter or
 drawing is called (DEC-44): a graph that fails declines the cross-check, or is refused where the
-drawing is the only surface. A drawing, where one is taken, is LangGraph's code, not gebra's,
-and it can read an author's objects through their own attribute access and hashing.
-Among the reads measured, it hashes and compares the routing labels declared for it, so a
-`str`-subclass label's own hash and comparison run in it, and from langgraph 1.2.19 it reads
-`tools_by_name` from each node's bound object, which on langgraph 1.2.22 runs an author's
-property of that name and iterates the mapping it returns.
+drawing is the only surface. It then tests what an admitted graph holds where the drawing is
+known to read or call it (DEC-44 §3.2): each node's bound object must be of a class LangGraph
+defines — a node made from a plain function (bound to LangGraph's `RunnableCallable`), a
+`ToolNode` and a compiled graph pass; a LangChain runnable object does not — and a node's `metadata`, writers, write values and own members (its cache policy and
+key function, retry policy, tags and, where the langgraph line has them, trace policy and
+timeouts), the managed values, a reducer channel's value type and every reducer channel the
+drawing would write are tested the same way, a graph holding an author's object there being
+declined or refused. A drawing, where one is taken, is LangGraph's code, not gebra's, and it
+can read an author's objects through their own attribute access and hashing, and call an
+author's function: before these tests it called a reducer channel's operator, a managed value's
+`get` and a cache key function of the author's, positions the gate now declines; what the tests
+trust by the module name a class body or a function writes is still reached. Among the reads
+measured, it hashes and compares the routing labels declared for it, each admitted only when its
+type takes its hash and comparison from `str` itself, and from langgraph 1.2.19 it reads
+`tools_by_name` from each node's bound object, which on langgraph 1.2.22 runs a property of that
+name — LangGraph's own on a `ToolNode`, and an author's on an object whose class names a
+`langgraph` module — and iterates the mapping it returns.
 
 gebra's own reads reach an author's objects too: an `isinstance` test on a node's bound object
 can read its `__class__` through the object's own attribute access. None of these reads or calls

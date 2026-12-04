@@ -450,9 +450,12 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
     names the drawing — and, since EX-31, the gate's key, which admits LangGraph's two graph
     classes by identity and no subclass of them as a level (DEC-44 §3.1), so a subclass's own
     `get_graph`, `get_subgraphs` and `config` property run in no drawing the gate admits as that
-    level's, while a subclass bound outside its node's `subgraphs` is read by the drawing through
-    its own attribute access (route 9, EX-35's), as the audit's §5 says — marks the drawing's
-    reads it gives as examples among those
+    level's — and, since EX-35, the tests of what an admitted graph holds (DEC-44 §3.2), which
+    decline a node bound to an object of a class LangGraph does not define (a subclass bound
+    outside its node's `subgraphs` among them, read by the drawing through its own attribute
+    access on langgraph 1.2.22 before), and the positions at which the drawing called an author's
+    function (PD-087, PD-089, PD-092), naming what the module-name trust still reaches — marks the
+    drawing's reads it gives as examples among those
     measured, names gebra's own reads that reach an author's objects, stops counting, and
     points at the audit as a list of the reads measured so far — the audit's own words —
     rather than as a complete account. The type-hint read stays named too: it is the one a
@@ -473,9 +476,17 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
     assert "checks each level before any getter or drawing is called (DEC-44)" in section
     assert "save for the members a `Pregel` subclass overrides" not in section
     assert "can read an author's objects through their own attribute access and hashing" in section
+    assert "tests what an admitted graph holds where the drawing is" in section
+    assert "a LangChain runnable object" in section
+    assert "and call an author's function" in section
+    assert "positions the gate now declines" in section
+    assert "trust by the module name a class body or a function writes is still reached" in section
     assert "Among the reads measured, it hashes and compares the routing labels" in section
     assert "`tools_by_name`" in section
-    assert "runs an author's property of that name and iterates the mapping it returns" in section
+    assert (
+        "LangGraph's own on a `ToolNode`, and an author's on an object whose class names" in section
+    )
+    assert "and iterates the mapping it returns" in section
     assert "gebra's own reads reach an author's objects too" in section
     assert "tests/never_invokes_audit.md" in section
     assert "measured so far — a list, not a census" in section

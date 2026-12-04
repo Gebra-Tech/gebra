@@ -58,6 +58,12 @@ from tests.sample_workflows import sentinel_compiled as sc
 from tests.sample_workflows import sentinel_graph as sg
 from tests.sample_workflows import sentinel_routing as sr
 
+#: The names a level holds, as the declaration and writer tests read them: the channels the
+#: shapes below write and the node a ``Send`` names (DEC-44 §3.2's held-name test).
+_NAMES = compiled_path._LevelNames(
+    channels=("branch:to:a", "branch:to:tool"), nodes=("a",), reducers=()
+)
+
 REPO_ROOT = str(Path(__file__).resolve().parents[2])
 
 
@@ -1542,26 +1548,40 @@ def test_a_compiled_object_with_no_checkpointer_attribute_leaves_the_slot_absent
     assert read_checkpointer(sc.build_ungated_graph()) == Checkpointer(present=False)
 
 
-def test_a_node_with_no_readable_writers_is_not_a_hazard() -> None:
-    """The per-node scan reads two members and treats an unreadable one as nothing to run."""
-    from gebra.extraction.compiled import _node_hazard
+def test_a_node_whose_writers_are_no_exact_container_is_a_hazard() -> None:
+    """A node's ``writers`` must be an exact ``list`` or ``tuple`` (DEC-44 §3.2).
 
-    class Node:
-        cache_policy = None
-        writers = 17  # not iterable at all — a `str` would be
+    Before DEC-44 the scan passed over writers that were not iterable and iterated any other
+    container through ``isinstance(…, Iterable)`` and the container's own methods (PD-086 §10
+    item 10); now a value that is not an exact ``list`` or ``tuple`` is a hazard, found by its type
+    alone — the recording ``tuple`` subclass below has none of its methods run.
+    """
+    from gebra.extraction.compiled import _writers_hazard
 
-    assert _node_hazard(Node()) is None
+    sg.LABEL_READS.clear()
+
+    for writers in (17, sg.RecordingTuple(())):
+        hazard = _writers_hazard("n", writers, _NAMES, cached=False)
+        assert hazard is not None
+        assert "not an exact `list` or `tuple`" in hazard
+    assert _writers_hazard("n", [], _NAMES, cached=False) is None
+    assert _writers_hazard("n", (), _NAMES, cached=False) is None
+    assert sg.LABEL_READS == []
 
 
 def test_a_value_whose_type_answers_oddly_is_treated_as_foreign() -> None:
-    """The safe direction, checked: an unreadable provenance answers "not LangGraph's"."""
-    from gebra.extraction.compiled import _from_substrate
+    """The safe direction, checked: a provenance the class's own namespace does not spell as an
+    exact ``str`` answers "not LangGraph's", and a built-in type, which keeps no ``__module__``
+    key, is no class LangGraph defines."""
+    from gebra.extraction.compiled import _callable_from_substrate, _defined_by_langgraph
 
     class Odd:
         __module__ = 7  # type: ignore[assignment]
 
-    assert _from_substrate(Odd()) is False
-    assert _from_substrate(sc.LastValue(str)) is True
+    assert _defined_by_langgraph(Odd) is False
+    assert _callable_from_substrate(Odd()) is False
+    assert _defined_by_langgraph(int) is False
+    assert _defined_by_langgraph(type(sc.LastValue(str))) is True
 
 
 def test_a_stock_pregel_is_drawn_and_only_langgraphs_own_code_runs() -> None:
@@ -1863,7 +1883,11 @@ def test_a_stock_branch_writer_carries_its_declaration_where_the_gate_reads_it()
     of ``(entry, label)`` pairs, each entry LangGraph's own ``ChannelWriteEntry`` with no
     ``mapper``, each label a ``str``), on a stock branch writer.
     """
-    from gebra.extraction.compiled import _REGISTERED_DECLARATION, _declaration_hazard
+    from gebra.extraction.compiled import (
+        _REGISTERED_DECLARATION,
+        _declaration_hazard,
+        _LevelNames,
+    )
 
     compiled = sc.build_agreeing_graph()
     declared = [
@@ -1880,7 +1904,8 @@ def test_a_stock_branch_writer_carries_its_declaration_where_the_gate_reads_it()
         assert type(pair[0]) is ChannelWriteEntry
         assert pair[0].mapper is None
         assert type(pair[1]) is str
-    assert _declaration_hazard(pairs, width=2) is None
+    names = _LevelNames(channels=tuple(compiled.channels), nodes=tuple(compiled.nodes), reducers=())
+    assert _declaration_hazard(pairs, width=2, node="plan_step", names=names) is None
 
 
 @pytest.mark.parametrize(
@@ -1931,7 +1956,7 @@ def test_a_declaration_the_gate_cannot_admit_is_a_hazard_read_without_its_own_me
     sg.LABEL_READS.clear()
     sc.TRIPPED.clear()
 
-    hazard = _declaration_hazard(declared, width=width)
+    hazard = _declaration_hazard(declared, width=width, node="n", names=_NAMES)
 
     assert hazard is not None
     assert fragment in hazard
@@ -1970,23 +1995,44 @@ def test_the_shapes_langgraph_builds_are_admitted(declared: Any, width: int) -> 
 
     sg.LABEL_READS.clear()
 
-    assert _declaration_hazard(declared, width=width) is None
+    assert _declaration_hazard(declared, width=width, node="n", names=_NAMES) is None
     assert sg.LABEL_READS == []
 
 
-def test_a_string_subclass_label_is_admitted_by_its_type_alone() -> None:
-    """A ``str``-subclass label passes the gate, which reads its type and nothing of it.
+class _KeepsStrSlots(str):
+    """A ``str`` subclass taking its hash and comparison from ``str``; its rendering records."""
 
-    What the drawing then does with it is the drawing's: it runs the label's own ``__hash__``
-    and ``__ne__`` (measured), the residue ``tests/never_invokes_audit.md`` states and this
-    card does not close — the gate's predicate is the one the card rules, a ``str`` instance.
+    __slots__ = ()
+
+    def __format__(self, format_spec: str) -> str:
+        sg.LABEL_READS.append("_KeepsStrSlots.__format__")
+        return str.__format__(self, format_spec)
+
+
+def test_a_string_subclass_label_is_admitted_only_with_strs_own_hash_and_comparison() -> None:
+    """A ``str``-subclass label is read by its type's five slots alone (DEC-44 §3.2).
+
+    The drawing hashes, compares and sorts every label it draws, so a label's type must take
+    ``__hash__``, ``__eq__``, ``__ne__``, ``__lt__`` and ``__gt__`` from ``str`` itself — the first
+    class on its MRO to define each is ``str``, the namespaces iterated through ``type``'s own
+    descriptor. ``RecordingName`` defines three of them and is declined, with none of its methods
+    run; a subclass that defines only its rendering keeps the five slots and is admitted, again
+    with nothing run (EX-28 admitted every ``str`` instance, and the drawing then ran a recording
+    label's own ``__hash__`` and ``__ne__`` — measured, the residue DEC-44 §3.2 closes).
     """
     from gebra.extraction.compiled import _declaration_hazard
 
     label = sg.RecordingName("go to the tool")
+    kept = _KeepsStrSlots("go to the tool")
     sg.LABEL_READS.clear()
 
-    assert _declaration_hazard([("branch:to:tool", None, label)], width=3) is None
+    hazard = _declaration_hazard([("branch:to:tool", None, label)], width=3, node="n", names=_NAMES)
+    assert hazard is not None
+    assert "does not take its hash and comparison from `str` itself" in hazard
+    assert (
+        _declaration_hazard([("branch:to:tool", None, kept)], width=3, node="n", names=_NAMES)
+        is None
+    )
     assert sg.LABEL_READS == []
 
 
@@ -2360,7 +2406,7 @@ _REPORT = "print(attempts)\n"
 #: asserts them. A gate card that turns a decline into an admission, or the reverse, changes
 #: this pin with it.
 DECLINED_BY_THE_GATE = {
-    "armed-cache-policy": "the compiled graph binds the user-defined cache",
+    "armed-cache-policy": "the compiled graph binds a cache key",
     "armed-channel": "the compiled graph binds the user-defined channel",
     "armed-channel-subgraph": "the subgraph at 'legs' binds the user-defined",
     "armed-checkpointer": "the compiled graph binds the user-defined checkpointer",

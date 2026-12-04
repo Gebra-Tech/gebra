@@ -76,6 +76,7 @@ __all__ = [
     "RecursionLimitViolation",
     "check_recursion_limit",
     "check_runtime_attribute",
+    "class_label",
     "describe_declared",
     "own_namespace",
     "recursion_limit",
@@ -392,7 +393,12 @@ def type_label(value: object) -> str:
     name the class does not carry as a string, or carries as one UTF-8 cannot encode, is
     ``"<unnamed>"``; such a module is the empty package. So the label always encodes.
     """
-    cls = type(value)
+    return class_label(type(value))
+
+
+def class_label(cls: type) -> str:
+    """``cls`` itself as ``"<top-level package>:<qualname>"`` — :func:`type_label`'s reading, of a
+    class rather than of a value's type: the same readers, so the label always encodes."""
     return f"{_package_of(cls)}:{_qualname_of(cls)}"
 
 

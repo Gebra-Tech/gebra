@@ -1971,6 +1971,71 @@ conditions on recording a line. Besides
 this entry, §2's and §5's sentences on how a caller asks and EX-41's entry's sentences on the
 flags changed.
 
+### EX-44 — the cross-check asked for over the sample factories, pinned per factory
+
+No extraction path is added and nothing under `src/` changes. DEC-47 §4 item (m) keeps one place in
+the suite where a cross-check that is asked for runs over the repository's samples:
+`tests/extraction/test_cross_check_census.py` asks for it (`cross_check=True`) over every
+module-level `build_*` or `compile_*` factory of `tests/sample_workflows/` that can be called with
+no argument, less an exclusion list in the test that names each factory left out with its reason —
+the one fixture built for the builder path only (`sentinel_subgraphs.build_armed_mount_parent`,
+which the test checks against its module's `BUILDER_ONLY` table), builders LangGraph's `compile()`
+turns down, builders the builder reading refuses at the boundary before the cross-check, compiled
+graphs with no builder, LangChain runnables and, on langgraph 1.0 and 1.1, two factories that need a
+1.2 API. No excluded factory is called but the seven the builder reading refuses, which are built,
+compiled and extracted with the cross-check asked for, and must each be refused with its pinned
+reason, the builder-primary path entered and no gate. Every extraction runs inside the compiled
+path's guarded child (`test_compiled.py`'s `_TRIPWIRE`, after its own assertions); the factories
+are built, and the builders among them compiled, in its prelude, before it takes
+`StateGraph.compile` away and arms `Runnable.invoke` and the sockets — a window in which the child
+only counts the sockets constructed, so the prelude asserts that it constructed none.
+`tests/cross_check_census.py` holds the child's half. Each extraction is counted by wrappers over
+`_extract_builder_primary`, `_drawing_hazard` and `_draw`, each counting and then calling the
+function it replaced — in the child, the child's own counting wrapper, which calls the library's —
+with the same arguments, and the child asserts that each extraction of the
+set took the builder-primary path once and entered the gate once inside it (EX-42's check, in the
+child). The test pins per factory the record's outcome, the delta keys of a divergence where one is
+warned, and what the extraction added to each of the samples' 26 ledgers — every module-level
+`list` of `tests/sample_workflows/` whose name is upper-case — as exact sets; the ledgers are
+emptied after each extraction and asserted empty when the next begins. Every armed node, router,
+tool and model body of the census set records into at least one of seven ledgers before it raises
+— `sentinel_graph.TRIPPED`, which every `SentinelExecutedError` writes as it is constructed, and
+the conformance, CLI, digest, resolution, routing (`sentinel_routing.TRIPPED`) and travel-booking
+families' own — and those seven are asserted empty for every factory, once the set is built and
+once the child's own arms are done. `sentinel_routing_futures.TRIPPED` is held out: its bodies
+raise `SentinelExecutedError` and so record into `sentinel_graph.TRIPPED` too, and the evaluation
+of a string annotation writes `annotation-expression-ran` there — while the set is built, and by
+the extraction's licensed read, which the census pins exactly. A stock runnable bound as a node
+(`sentinel_digests.build_builder`'s two prompt templates) arms nothing and records nothing, and
+the child's `invoke` raisers do not reach its own `invoke` (measured: a template's `invoke` run
+under the guard trips nothing, on the project environment and cell 1), so a run of such a node
+alone would not be seen here. What importing the samples, building the set and compiling it record
+into the other ledgers is reported and not pinned; measured on the project environment only, in
+a fresh interpreter, by phase: at import, the samples' own module code — the CLI module's import
+marker, recording enum members read as their classes are made, a planted key compared; while the
+set is built, the CLI fixture's factory marker, reads of recording labels and a router's string
+annotation evaluated (by `add_conditional_edges`, in the fixture's own words); while it is
+compiled, `compile()` reading recording labels. Its armed control, in the same child:
+each of the 26 ledgers seeded with one record, and a `SentinelExecutedError` constructed and never
+raised, each reported by the census's own measuring step on that ledger alone; a record seeded
+between two steps reported by the second; and a default extraction counted entering no gate.
+Nothing in it runs a node or invokes a graph.
+
+At this landing the asked-for extractions of six factories of the set add ledger records, pinned.
+Two are gebra's own reads, which a default extraction makes too (measured on the project
+environment): the resolution seam's JSON-schema read of a tool's argument schema
+(`sentinel_resolution.PROBED`) and the evaluation of a router's string annotation
+(`sentinel_routing_futures.TRIPPED`), both §1 rule 3's licensed reads. Four are made only when the
+cross-check is asked for, inside the drawing the gate admitted (`_draw`; none inside the gate —
+measured on the project environment and cell 1): the `config` read of `sentinel_runtime`'s compiled
+graph of the `ArmedConfigCompiled` class, from `langgraph.pregel.main`; and, on three compiled
+graphs whose instance dictionary holds a planted `config` — a recording `dict` binding a recording
+`int`, a mapping keyed by a recording key, and the `config` entry held under a recording key — the
+recorders' `__getitem__`, `items`, `__bool__` and `__eq__`, run from `langgraph._internal._config`
+and `langgraph.pregel.main`: the drawing's reads of the compiled object's `config` that §5 names. A
+card that removes one, or that changes what the gate admits over the samples, changes the census's
+pins in its own change. Besides this entry nothing in §1–§3, §5 or the entries above changed.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 The `get_graph()` gate admits an object as stock-substrate by its `__module__` top-level package

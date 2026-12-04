@@ -92,6 +92,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `gebra_verification` and the freshness marker — in the test's process, the flagged tests under
   the `drawing_gate_tripwire` check; and `tests/report/test_cross_check_line.py` renders each
   shape of the record.
+- **The cross-check asked for over the sample workflows, pinned per factory** (card EX-44; DEC-47
+  §4 item (m)). `tests/extraction/test_cross_check_census.py` asks for the cross-check
+  (`cross_check=True`) over every module-level `build_*` or `compile_*` factory of
+  `tests/sample_workflows/` that can be called with no argument, less an exclusion list in the
+  test naming each factory left out with its reason — the one fixture built for the builder path
+  only, builders LangGraph's `compile()` turns down, builders the builder reading refuses at the
+  boundary before the cross-check (each extracted to check that refusal and its reason), compiled
+  graphs with no builder, LangChain runnables, and, on langgraph 1.0 and 1.1, two factories that
+  need a 1.2 API: 105 factories on langgraph 1.2.22, 103 on 1.0.10 and 1.1.10. Every extraction
+  runs inside the compiled path's guarded child, and the test pins per factory the record's
+  outcome — performed, or declined with the opening words of its reason —, the delta keys of a
+  divergence where one is warned, and what the extraction adds to each of the samples' 26
+  ledgers, as exact sets; every armed node, router, tool and model body of the set records into
+  at least one of seven ledgers before it raises, and those seven are asserted empty, for every
+  factory and once the set is built. A different outcome, delta keys or ledger record, a factory
+  or a ledger added to the samples or removed from them, turns it red. The child counts the
+  builder-primary extraction and the gate and asserts that each extraction took that path once
+  and entered the gate once inside it; the armed control beside the test, in the same child,
+  shows each of the 26 ledgers recording. This changed nothing in the installed package and moved
+  no golden or fixture.
 
 ### Changed
 

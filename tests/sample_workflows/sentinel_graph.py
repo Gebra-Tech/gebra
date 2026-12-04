@@ -16,6 +16,7 @@ from __future__ import annotations
 import enum
 import sys
 from collections.abc import Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -1112,9 +1113,10 @@ class RecordingFrozenset(frozenset[Any]):
 class RecordingMapping(Mapping[str, Any]):
     """A mapping that is not a ``dict`` — every method of its own records; extraction calls none.
 
-    Declared as ``destinations=`` it is stored as handed; returned by a ``path_map``'s own
-    ``copy()`` it becomes a router's ``ends``. Either way it is warned as unreadable
-    (``routing-declaration-unreadable``) and never iterated.
+    Declared as ``destinations=`` it is stored as handed and read for nothing but its type — a
+    ``kind: dynamic`` edge and ``routing-declaration-unreadable`` (DEC-45 §3.3); returned by a
+    ``path_map``'s own ``copy()`` it becomes a router's ``ends``, refused with
+    ``construct-not-carried`` (DEC-45 §3.2). Either way it is never iterated.
     """
 
     _data: dict[str, Any]
@@ -1159,21 +1161,17 @@ class RecordingMapping(Mapping[str, Any]):
         return self._data.get(key, default)
 
 
-class _MappingCopy(dict[Any, Any]):
-    """A ``path_map`` whose own ``copy()`` hands the substrate a :class:`RecordingMapping`."""
-
-    def copy(self) -> Any:
-        return RecordingMapping(dict(dict.items(self)))
-
-
 def build_recording_sequences_graph() -> StateGraph[SentinelState]:
     """Every sequence shape a node's ``destinations=`` can take, each a recording subclass.
 
     A ``tuple`` (holding a :class:`RecordingName` target, which is projected to a built-in
     ``str`` before anything compares it), a ``list``, a ``set`` and a ``frozenset`` — each read
-    through the built-in type's own ``__iter__`` — and two mappings that are not a ``dict``, one
-    as ``destinations=`` and one as a router's ``ends`` (the ``path_map``'s own ``copy()``
-    returned it), both warned and never iterated. Extraction must leave ``LABEL_READS`` empty.
+    through the built-in type's own ``__iter__`` — and a mapping that is not a ``dict``, declared
+    as ``destinations=``: no type the sort reads, so never iterated — a ``kind: dynamic`` edge with
+    its warning (DEC-45 §3.3). Extraction must leave ``LABEL_READS`` empty. (Until EX-37 this
+    graph also held a router whose ``path_map``'s own ``copy()`` returned such a mapping; that
+    declaration is refused now (DEC-45 §3.2), and the shape is ``sentinel_declarations``'
+    ``dec45-router-recording-mapping``.)
     """
     # The containers are subclasses, or outside the substrate's declared `dict | tuple`, so
     # the declared type cannot name them; each is typed `Any` for the call.
@@ -1189,7 +1187,6 @@ def build_recording_sequences_graph() -> StateGraph[SentinelState]:
     builder.add_node("check", raiser("check"), destinations=as_frozenset)
     builder.add_node("idle", raiser("idle"), destinations=as_mapping)
     builder.add_edge(START, "plan")
-    builder.add_conditional_edges("idle", raiser("route_idle"), _MappingCopy({"go": "plan"}))
     builder.add_edge("review", END)
     return builder
 
@@ -1340,6 +1337,19 @@ REFUSED_BUILDERS: dict[str, Callable[[], StateGraph[SentinelState]]] = {
     "enum_entry_target": build_enum_entry_target_graph,
     "set_target": build_set_target_graph,
 }
+
+# DEC-45's shapes (EX-37): every holder `sentinel_declarations` defines, at every site that can
+# hold it, joins the two tables — so this module's guarded child extracts each under its ledgers.
+# Imported here, at the end, because that module reads this one's recorders; it imports this
+# module last in turn, so either can be imported first.
+from tests.sample_workflows import sentinel_declarations as _declarations
+
+EXTRACTABLE_BUILDERS.update(
+    {name: partial(_declarations.shape, name) for name in _declarations.EXTRACTABLE_SHAPES}
+)
+REFUSED_BUILDERS.update(
+    {name: partial(_declarations.shape, name) for name in _declarations.REFUSED_SHAPES}
+)
 
 
 def compile_sentinel_graph() -> CompiledStateGraph[SentinelState]:

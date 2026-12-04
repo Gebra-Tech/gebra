@@ -556,7 +556,7 @@ workflow.
 | The package version | `0.2.0` — the newest release; `0.2.1.dev0` — what this checkout declares | gebra itself | a release, and the dev cut that re-opens development after one |
 | The substrate versions | `langgraph 1.2.10` | what gebra reads | upgrading your own dependencies |
 | `ir_version` | `1.0` | the IR *format* | a ratified change to the IR schema |
-| The V.S.F.E label | `1.2.3.3` | **your workflow definition** | your edits |
+| The V.S.F.E label | `1.2.3.3` | **your workflow definition** | your edits (and a ruled change of what extraction writes, named in the CHANGELOG — below) |
 
 `graph_version` — the `sha256:…` digest in the transcripts above — is the fifth thing and is
 not a version number at all: it is the content identity of one extracted document. Two
@@ -626,11 +626,16 @@ a modification of an old one.
 `1.2.2.3`, not `1.2.2.0`. The counters are independent tallies of "how often has this domain
 changed", not positions in a precedence order.
 
-**The comparison is by canonical content.** Re-extracting an unedited workflow moves nothing,
-and neither does an edit that leaves the canonical document unchanged — listing nodes in
-another order, or writing a state value in its long form. It is the same normalisation
-`graph_version` is taken over, so the two agree by construction: two documents with the same
-digest move no counter.
+**The comparison is by canonical content.** Re-extracting an unedited workflow with the same
+release moves nothing, and neither does an edit that leaves the canonical document unchanged
+— listing nodes in another order, or writing a state value in its long form. It is the same
+normalisation `graph_version` is taken over, so the two agree by construction: two documents
+with the same digest move no counter. Across releases the same holds of an unedited workflow
+unless a release changes what extraction writes for a shape it holds. DEC-45's is one: since
+DEC-45 a router with an empty `path_map`, or a node whose `destinations=` holds a dict keys view, a
+`deque` or a type extraction does not read, extracts with an edge the earlier releases did not
+write, so an unedited workflow of one of those shapes re-extracts to a different document (an
+S move; the CHANGELOG entry names the shapes).
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
 often. It does not say what changed — that is what a diff report is for — and it does not say

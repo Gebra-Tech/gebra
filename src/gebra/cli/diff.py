@@ -448,9 +448,9 @@ def _topology_lines(topology: TopologyDiff, *, regrouped: bool) -> list[Text]:
     return lines
 
 
-#: How a ``dynamic`` edge's absent target is spelled (PD-059): the kind declares that the
-#: router's target set is not statically known, and the phrase says so rather than leaving a
-#: blank a reader could take for a missing value.
+#: How a ``dynamic`` edge's absent target is spelled (PD-059): the kind declares that its
+#: source's target set is not statically known (a router's, or, since DEC-45, a node's), and the
+#: phrase says so rather than leaving a blank a reader could take for a missing value.
 _NO_STATIC_TARGET: Final = "(targets not statically known)"
 
 

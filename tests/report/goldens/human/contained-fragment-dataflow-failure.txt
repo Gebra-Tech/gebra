@@ -32,8 +32,8 @@ P-04 dataflow-completeness — fail  (1 finding: 1 fatal)
     shortest path           START -> %seq[0] -> %seq[1]
     finding                 State key is read on a path where nothing writes it
     contained readers       %seq[1]/%map[docs] — contained readers no declared START-path reaches, 
-answered by their containment root rather than by a dynamic router; no obligation was raised and no 
-analysis in this run covers their reads
+answered by their containment root rather than by a `dynamic` edge's source; no obligation was 
+raised and no analysis in this run covers their reads
 
 P-05 guard-exhaustiveness — not checked  [deferred-to-phase-1]
   status                  no verdict was reached — this is not a pass: it has no validator in this 

@@ -716,7 +716,11 @@ verification targets, start on `report-only`, and change the one word when you a
 
 The plugin ships a second marker for a different question. `@pytest.mark.gebra_freshness` fails
 when the workflow a function returns is not the snapshot the `.gebra/` store currently holds —
-the CI check for "the definition changed and nobody re-snapshotted it".
+the CI check for "the definition changed and nobody re-snapshotted it" — and, once, for a
+change of what extraction writes: since DEC-45 a router with an empty `path_map`, or a node
+whose `destinations=` holds a dict keys view, a `deque` or a type extraction does not read,
+extracts with an edge earlier releases did not write, so the marker fails on such an
+unedited workflow until it is re-snapshotted (the CHANGELOG entry names the shapes).
 
 ```python
 @pytest.mark.gebra_freshness(name="travel_agent")

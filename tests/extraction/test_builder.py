@@ -1328,14 +1328,16 @@ def test_the_target_guard_returns_a_built_in_str_and_refuses_anything_else() -> 
 
 
 def test_every_sequence_shape_of_destinations_is_read_through_its_own_type_slot() -> None:
-    """``tuple``, ``list``, ``set`` and ``frozenset`` subclasses, and two mappings that are not dicts.
+    """``tuple``, ``list``, ``set`` and ``frozenset`` subclasses, and a mapping that is not a dict.
 
     Each container records every container method of its own, and the ``tuple`` holds a
     recording ``str``-subclass name, so a regression to ``for name in ends``, ``list(ends)``,
     ``if ends:`` or ``len(ends)`` — or a comparison of the raw name — leaves the ledger
-    non-empty. The containers are asserted first, so the route is shown real. The two mappings
-    that are not ``dict`` objects — one declared as ``destinations=``, one a router's ``ends``
-    because the ``path_map``'s own ``copy()`` returned it — are warned and never iterated.
+    non-empty. The containers are asserted first, so the route is shown real. The mapping that
+    is not a ``dict``, declared as ``destinations=``, is of no type the sort reads: never
+    iterated, a ``kind: dynamic`` edge with its warning (DEC-45 §3.3). (A router whose
+    ``path_map``'s own ``copy()`` returns such a mapping is refused since DEC-45 §3.2 — the
+    shapes of ``tests/extraction/test_routing_declarations.py``.)
     """
     builder = sg.build_recording_sequences_graph()
     assert {name: type(spec.ends) for name, spec in builder.nodes.items()} == {
@@ -1345,9 +1347,7 @@ def test_every_sequence_shape_of_destinations_is_read_through_its_own_type_slot(
         "check": sg.RecordingFrozenset,
         "idle": sg.RecordingMapping,
     }
-    # Typed `Any`: the substrate declares `BranchSpec.ends` a dict, which is the point.
-    router_ends: Any = builder.branches["idle"]["route_idle"].ends
-    assert type(router_ends) is sg.RecordingMapping
+    assert dict(builder.branches) == {}
     sg.LABEL_READS.clear()
 
     envelope = extract(builder)
@@ -1360,7 +1360,8 @@ def test_every_sequence_shape_of_destinations_is_read_through_its_own_type_slot(
         "review": {"check": "check"},
         "check": {"act": "act", "plan": "plan"},
     }
-    assert constructs(envelope) == ["routing-declaration-unreadable"] * 2
+    assert constructs(envelope) == ["routing-declaration-unreadable"]
+    assert DynamicEdge(kind="dynamic", **{"from": "idle"}) in envelope.ir.edges
 
 
 #: Every recorder the DEC-38 fixtures rely on, with one operation that must reach it — so an
@@ -1528,14 +1529,16 @@ class _TupleCopy(dict[Any, Any]):
         return ("act_step",)
 
 
-def test_a_routing_declaration_held_in_an_unreadable_container_is_warned_not_read() -> None:
-    """A container that is neither a ``dict`` nor a sequence of names is not iterated.
+def test_a_routing_declaration_held_in_an_unreadable_container_is_not_read() -> None:
+    """A holder of no type the sort reads is never iterated — at a node it is ``kind: dynamic``.
 
     The substrate types ``destinations=`` ``dict | tuple`` and stores what it is handed; a
-    ``MappingProxyType`` (or any mapping that is not a ``dict``) could answer an iteration with
-    code of its own, so it is warned as a known field with an unmappable value — the
-    ``retry-policy-unrecognized`` precedent — and contributes no edge. The router's ``ends`` is
-    a ``dict`` unless a ``path_map``'s own ``copy`` says otherwise, and then the same holds.
+    ``MappingProxyType`` (or any mapping that is not a ``dict``) is read for nothing but its
+    type, so the node gets ``{from, kind: dynamic}`` with no ``condition`` and one
+    ``routing-declaration-unreadable`` naming the holder's type (DEC-45 §3.3). The router's
+    ``ends`` is a ``dict`` unless a ``path_map``'s own ``copy`` says otherwise — a tuple here —
+    and then the declaration, which binds the router's dispatch, is refused at the object
+    boundary instead (DEC-45 §3.2).
     """
     # Out of the substrate's declared contract on purpose, so typed `Any` here.
     unreadable: Any = types.MappingProxyType({"act_step": "go"})
@@ -1543,19 +1546,25 @@ def test_a_routing_declaration_held_in_an_unreadable_container_is_warned_not_rea
     builder.add_node("plan_step", sg.raiser("plan_step"), destinations=unreadable)
     builder.add_node("act_step", sg.raiser("act_step"))
     builder.add_edge(START, "plan_step")
-    builder.add_conditional_edges("act_step", sg.raiser("route_act"), _TupleCopy({"x": "y"}))
     builder.add_edge("act_step", END)
+    routed: StateGraph[sg.SentinelState] = StateGraph(sg.SentinelState)
+    routed.add_node("act_step", sg.raiser("act_step"))
+    routed.add_edge(START, "act_step")
+    routed.add_conditional_edges("act_step", sg.raiser("route_act"), _TupleCopy({"x": "y"}))
 
     envelope = extract(builder)
+    with pytest.raises(ExtractionError) as caught:
+        extract(routed)
 
     assert _routers(envelope) == {}
-    assert constructs(envelope) == [
-        "routing-declaration-unreadable",
-        "routing-declaration-unreadable",
-    ]
+    assert DynamicEdge(kind="dynamic", **{"from": "plan_step"}) in envelope.ir.edges
+    assert constructs(envelope) == ["routing-declaration-unreadable"]
     for warning in topology(envelope):
         assert set(warning.detail) == {"construct", "location", "why", "ir_partial"}
         assert warning.detail["ir_partial"] is True
+        assert "builtins:mappingproxy" in warning.detail["why"]
+    assert caught.value.reason is ExtractionErrorReason.CONSTRUCT_NOT_CARRIED
+    assert "builtins:tuple" in str(caught.value)
 
 
 def test_list_and_set_destinations_read_as_the_identity_map() -> None:

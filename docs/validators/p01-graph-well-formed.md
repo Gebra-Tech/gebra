@@ -125,9 +125,9 @@ property, and every consumer reads `kind` before anything else (§0.3).
 
 **`reachable_from_start`** is the top-level nodes the declared edges reach from `START` — the
 static closure, restricted to the nodes condition (i) quantifies over (§1.4 Step 5; DEC-33). On
-a flat document with no `dynamic` router, like this one, that is every node in the document, and
+a flat document with no `dynamic` edge, like this one, that is every node in the document, and
 on a pass it always is — that is what condition (i) means there. A pass lists fewer in exactly
-two cases, a `dynamic` router ([below](#what-a-pass-does-not-claim)) and a contained node
+two cases, a `dynamic` edge ([below](#what-a-pass-does-not-claim)) and a contained node
 ([its own section](#a-contained-node-is-answered-by-its-root)), and in both the witness names
 the nodes it left out. The list is sorted in the IR's own UTF-16 code-unit order, which is why
 `handle_general` precedes `handle_technical` here rather than the order the fixture authored.
@@ -146,7 +146,7 @@ witness re-checkable at all.
 
 **Two optional keys can follow the five**, each present only when it has something to say —
 which is why this fixture's witness is the five-key form byte for byte. `dynamic_dependent`
-appears when a `dynamic` router silences condition (i) for some top-level nodes, and
+appears when a `dynamic` edge silences condition (i) for some top-level nodes, and
 `contained_nodes` when the document nests one node's id under another's. On any pass the three
 node lists — `reachable_from_start`, `dynamic_dependent`, `contained_nodes` — are pairwise
 disjoint and together are exactly the document's nodes (§1.3; DEC-33). Both keys have their
@@ -654,23 +654,26 @@ not-implemented marker, never a silent pass. An LCEL fragment's children are the
 carried in the id path rather than in a compiled object, which is what
 [the contained-node section](#a-contained-node-is-answered-by-its-root) above is about.
 
-**A `dynamic` router makes condition (i) stand down, and the witness says which nodes that
-cost.** A `dynamic` edge — the `ir_version` 1.1 kind for a router whose destinations are
-computed rather than declared (DEC-28) — contributes no edge to the graph, while its source
-still counts as wired for condition (iii) and is never a dead end for condition (ii): a
-dispatcher has a runtime out-route the document cannot name. The one genuinely new rule is
-condition (i)'s. When such a router is itself reachable from `START`, it may target *any* node
-at runtime, so "unreachable" stops being a claim the definition supports, and P-01 does not
-report `node-unreachable-from-start` for any node of that document — the false FATAL the
-ruling exists to forbid. The price is stated on the witness rather than hidden: a pass on such
-a document carries the optional key `dynamic_dependent`, the sorted top-level nodes that no
-declared edge reaches from `START` and that were not flagged only because the router exists. A
-genuinely disconnected island lands in that list, not in a finding, so read it before reading
-the pass. `reachable_from_start` and `dynamic_dependent` are disjoint: the first is the top-level
+**A `dynamic` edge makes condition (i) stand down, and the witness says which nodes that
+cost.** A `dynamic` edge — the `ir_version` 1.1 kind for a source whose destinations are
+not statically known: a router that declares none (DEC-28), or, since DEC-45, a node whose
+routing declaration extraction does not read — contributes no edge to the graph, while its source
+still counts as wired for condition (iii) and is never a dead end for condition (ii): P-01
+reads the source as having a runtime out-route the document cannot name (§1.4 Step 4) — true
+of a router and of a node that returns a `Command`, an over-approximation for a node that
+returns none (DEC-45 §3.3). The one genuinely new rule is condition (i)'s. When such an edge's
+source is itself reachable from `START`, the document does not bound which nodes it reaches at
+runtime, so "unreachable" stops being a claim the definition
+supports, and P-01 does not report `node-unreachable-from-start` for any node of that document — the
+false FATAL the ruling exists to forbid. The price is stated on the witness rather than hidden: a
+pass on such a document carries the optional key `dynamic_dependent`, the sorted top-level nodes
+that no declared edge reaches from `START` and that were not flagged only because the `dynamic`
+edge exists. A genuinely disconnected island lands in that list, not in a finding, so read it before
+reading the pass. `reachable_from_start` and `dynamic_dependent` are disjoint: the first is the top-level
 nodes the declared edges do reach, the second the top-level nodes they do not, and neither list
-claims anything about which of them the router will in fact dispatch to (§1.4 Step 5; DEC-33 —
+claims anything about which of them the edge's source will in fact reach (§1.4 Step 5; DEC-33 —
 before that ruling the first list named every node). The key is absent when the list would be
-empty, so a document with no `dynamic` router carries no such key.
+empty, so a document with no `dynamic` edge carries no such key.
 [The extraction tutorial](../tutorials/extract-your-first-ir.md#a-dynamic-edge-and-what-the-validators-make-of-it)
 shows the key on a real document, beside P-04's companion diagnostic for the same nodes.
 

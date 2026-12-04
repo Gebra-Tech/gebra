@@ -471,7 +471,7 @@ def test_every_consumer_reads_the_document_and_the_last_decline_is_lifted(
 
     drawing = render_mermaid(document)
     assert '  n_plan["plan [D1]"]' in drawing
-    assert "dynamic dispatch - plan: 1 dynamic router, targets not statically known" in drawing
+    assert "dynamic dispatch - plan: 1 dynamic edge, targets not statically known" in drawing
     arrows = [line for line in drawing.split("\n") if "-->" in line or "-.->" in line]
     assert arrows == ["  START --> n_plan", "  n_collect --> END", "  n_book_5fleg --> n_collect"]
 

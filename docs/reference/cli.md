@@ -859,8 +859,9 @@ exit 0
 The header anchors both sides by recomputed digest — and by V.S.F.E label, where a side came
 from a snapshot — then names the bump class, then carries the deferred-P-12 marker. The body
 is one section per part of the document that moved, with `+` added, `-` removed and `~`
-changed. An edge line names its route as `source -> target [kind]`; a `dynamic` edge — a
-router whose targets the definition does not declare (`ir_version` 1.1) — has no target, and
+changed. An edge line names its route as `source -> target [kind]`; a `dynamic` edge — from
+a source whose targets the definition does not declare in a form extraction reads, a router or,
+since DEC-45, a node (`ir_version` 1.1) — has no target, and
 its line says `(targets not statically known)` in that position rather than leaving it blank
 (a changed `dynamic` line carries the guard alone). One pair renders no section at all and is
 still not "nothing moved": two documents that differ in their `ir_version` stamp and in nothing
@@ -1061,7 +1062,7 @@ flowchart TD
   n_book_5fleg --> n_collect
 
   subgraph gebra_dynamic["gebra dynamic dispatch"]
-    d_1["D1 dynamic dispatch - plan: 1 dynamic router, targets not statically known, so no arrow is drawn"]
+    d_1["D1 dynamic dispatch - plan: 1 dynamic edge, targets not statically known, so no arrow is drawn"]
   end
 
   classDef gebra_sentinel fill:#f3f4f6,stroke:#374151,color:#111827

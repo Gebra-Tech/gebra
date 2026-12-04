@@ -216,7 +216,7 @@ def test_the_dispatch_note_states_the_absent_target_set_and_resolves_the_marker(
     text = render_mermaid(ir_of(DISPATCH))
     assert _dispatch_notes(text) == [
         (
-            'd_1["D1 dynamic dispatch - plan: 1 dynamic router, targets not statically '
+            'd_1["D1 dynamic dispatch - plan: 1 dynamic edge, targets not statically '
             'known, so no arrow is drawn"]'
         )
     ]
@@ -246,7 +246,7 @@ def test_two_routers_on_one_source_mark_it_once_and_are_counted() -> None:
     assert '  n_plan["plan [D1]"]' in text
     assert _dispatch_notes(text) == [
         (
-            'd_1["D1 dynamic dispatch - plan: 2 dynamic routers, targets not statically '
+            'd_1["D1 dynamic dispatch - plan: 2 dynamic edges, targets not statically '
             'known, so no arrow is drawn"]'
         )
     ]
@@ -305,7 +305,7 @@ def test_a_source_the_drawing_never_materializes_is_noted_as_not_drawn() -> None
     assert "[D1]" not in text
     assert _dispatch_notes(text) == [
         (
-            'd_1["D1 dynamic dispatch - __start__: 1 dynamic router, targets not '
+            'd_1["D1 dynamic dispatch - __start__: 1 dynamic edge, targets not '
             'statically known, so no arrow is drawn - no vertex carries this marker"]'
         )
     ]

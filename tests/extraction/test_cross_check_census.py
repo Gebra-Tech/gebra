@@ -261,6 +261,7 @@ LEDGERS: tuple[str, ...] = (
     "sentinel_cli.TRIPPED",
     "sentinel_compiled.AUTHORED_DRAWINGS",
     "sentinel_compiled.TRIPPED",
+    "sentinel_declarations.TRIPPED",
     "sentinel_digests.RESIDUE",
     "sentinel_digests.TRIPPED",
     "sentinel_gate_key.BODIES",
@@ -292,7 +293,7 @@ LEDGERS: tuple[str, ...] = (
 #: CI runs each on (1.0.10, 1.1.10 and 1.2.22, CPython 3.10 to 3.13), but for the two factories
 #: :data:`NEEDS_THE_SUBSTRATE` names, extracted on 1.2.22 alone.
 OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "conformance.build_dynamic": ("declined: the builder declares a router with no", ()),
+    "conformance.build_dynamic": ("declined: the document carries a `kind: dynamic` edge", ()),
     "conformance.build_enum_labels": (PERFORMED, ()),
     "conformance.build_gated": (PERFORMED, ()),
     "conformance.build_linear": (PERFORMED, ()),
@@ -361,14 +362,17 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
         "declined: the compiled graph declares the routing label",
         (),
     ),
-    "sentinel_graph.build_recording_sequences_graph": (PERFORMED, ("finish_only_in_builder",)),
+    "sentinel_graph.build_recording_sequences_graph": (
+        "declined: the document carries a `kind: dynamic` edge",
+        (),
+    ),
     "sentinel_graph.build_retry_graph": (PERFORMED, ()),
     "sentinel_graph.build_router_terminated_graph": (PERFORMED, ()),
     "sentinel_graph.build_send_hinted_router_graph": (PERFORMED, ()),
     "sentinel_graph.build_sentinel_graph": (PERFORMED, ()),
     "sentinel_graph.build_start_to_end_graph": (PERFORMED, ()),
     "sentinel_graph.build_targetless_router_graph": (
-        "declined: the builder declares a router with no",
+        "declined: the document carries a `kind: dynamic` edge",
         (),
     ),
     "sentinel_graph.compile_sentinel_graph": (PERFORMED, ()),
@@ -400,11 +404,11 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "sentinel_routing.build_codomain_distinct_graph": (PERFORMED, ()),
     "sentinel_routing.build_conditional_forms_graph": (PERFORMED, ()),
     "sentinel_routing.build_dynamic_command_router_graph": (
-        "declined: the builder declares a router with no",
+        "declined: the document carries a `kind: dynamic` edge",
         (),
     ),
     "sentinel_routing.build_dynamic_send_hinted_graph": (
-        "declined: the builder declares a router with no",
+        "declined: the document carries a `kind: dynamic` edge",
         (),
     ),
     "sentinel_routing.build_lambda_send_router_graph": (PERFORMED, ()),

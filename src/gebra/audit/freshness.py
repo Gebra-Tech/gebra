@@ -49,7 +49,8 @@ red item would be the failure with no remedy this module forbids (PD-059 D7b as 
 second pass).
 
 **It answers about an ir 1.1 document as about any other.** A ``dynamic`` edge (ratified —
-DEC-28, 2026-08-09) declares a router whose target set is not statically known. Until card
+DEC-28, 2026-08-09) declares that its source's target set is not statically known — a
+router's, or, since DEC-45, a node's. Until card
 SD-13 this check declined such a document at the mouth, on both sides (SD-12; PD-044 D11's
 interim posture), because the diff a ``stale`` answer carries had no ruled representation for
 an edge with no target and the recorder an ``unsnapshotted`` answer names refused the same

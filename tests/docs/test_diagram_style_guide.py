@@ -86,9 +86,9 @@ def test_the_s33_dispatch_note_template_is_the_emitters_own_line(guide_text: str
     for fixed in re.split(r"<[a-z]+>", block.group(1).strip()):
         assert fixed in note.text[position:], f"{fixed!r} is not in the emitted note"
         position = note.text.index(fixed, position) + len(fixed)
-    assert note.text.startswith("D1 dynamic dispatch - plan: 1 dynamic router")
+    assert note.text.startswith("D1 dynamic dispatch - plan: 1 dynamic edge")
     assert _DispatchNote(index=2, source="p", routers=2, marked=True).text.startswith(
-        "D2 dynamic dispatch - p: 2 dynamic routers"
+        "D2 dynamic dispatch - p: 2 dynamic edges"
     )
 
 

@@ -698,7 +698,9 @@ def test_the_cross_check_declines_on_a_document_with_a_dynamic_router() -> None:
     check = _cross_check(envelope)
     assert check.performed is False
     assert check.declined is not None
-    assert "no static target set (plan_step)" in check.declined
+    assert check.declined.startswith(
+        "the document carries a `kind: dynamic` edge from (plan_step), which declares no target"
+    )
     assert envelope.warnings_of(ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE) == ()
     assert envelope.ir.ir_version == "1.1"
     assert envelope.graph_version().startswith("sha256:")

@@ -34,7 +34,8 @@ each side carries the key (anything wider is ambiguity, reported as removed/adde
   (a ``send`` is a fan-out template, T-W-SPEC §1), so neither ever matches.
 
 **The fourth kind has no target, and the descriptor says so.** A ``dynamic`` edge (ir 1.1 —
-DEC-28) declares a router whose target set is not statically known: it carries ``from``,
+DEC-28) declares that its source's target set is not statically known — a router's, or,
+since DEC-45, a node's: it carries ``from``,
 ``kind`` and an optional ``condition`` and nothing else, and that is exactly what its
 :class:`EdgeRef` carries — ``target`` is ``None`` on this kind and on no other. The edge is in
 the diff's universe because it is in the ``graph_version`` hash scope (IR-SPEC §6.4's

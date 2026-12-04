@@ -79,7 +79,7 @@ too.
 
 One scope rule follows, and it is why a P-04 report can be quieter than you expect: **the
 quantification is over `START`-paths only.** A node no path from `START` reaches raises no P-04
-obligation at all — for a top-level node on a document with no `dynamic` router, its reads are
+obligation at all — for a top-level node on a document with no `dynamic` edge, its reads are
 P-01's finding and not this property's (§4.1; decision record DEC-05, qualified at DEC-33), and
 the two cases that qualifier carves out are named on the report rather than left silent
 ([`outside_static_coverage` and `contained_readers`](#what-a-pass-does-not-claim), below). That
@@ -1133,9 +1133,10 @@ still mislead, which that section names.
 Four smaller limits worth keeping straight, three of which the report names on the record so
 they are never silent. **A pass is about reachable readers** — the
 [boundary section](#the-p-01-boundary) above is the whole of that story. **"Reachable" means
-reachable by declared edges.** A `dynamic` edge — the `ir_version` 1.1 kind for a router
-whose destinations are computed rather than declared — contributes no path to the graph P-04
-quantifies over (§4.4 Step 0; DEC-28), so a node only such a router can reach generates no
+reachable by declared edges.** A `dynamic` edge — the `ir_version` 1.1 kind for a source whose
+destinations are not statically known — a router that declares none, or, since DEC-45, a node whose
+routing declaration extraction does not read — contributes no path to the graph P-04
+quantifies over (§4.4 Step 0; DEC-28), so a node only such an edge's source can reach generates no
 obligation, and because P-01 does not report it unreachable on such a document (its condition
 (i) is deliberately silenced there — a router that may target any node makes static
 unreachability an unsafe claim), no analysis covers that node's reads at all. The report does
@@ -1164,7 +1165,7 @@ nothing about the interior of the root (§4.4 Step 2). It is a separate member f
 `outside_static_coverage` because the remedy is different — a containment root to look at,
 rather than a router to declare targets for — and the two never list the same node: since
 DEC-33 `outside_static_coverage` is restricted to top-level nodes, so a contained reader on a
-document that also has a `dynamic` router appears in `contained_readers` alone. A contained
+document that also has a `dynamic` edge appears in `contained_readers` alone. A contained
 node that *is* on a declared START-path — wired from a reachable node, or listed in `entry` — is
 an ordinary reachable reader: it appears in `coverage` or as a finding, exactly as any other node
 does, and never in this list. The fragment the P-01 page verifies declares no reads on its

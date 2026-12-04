@@ -50,6 +50,9 @@ _PROBE = "import json as _json\nprint('XC-REPORT ' + _json.dumps(xs.run(xs_built
 _TAG = "XC-REPORT "
 
 #: Not requested: what a default extraction records (DEC-47 §3.3).
+#: The outcome of an asked cross-check declined because the document carries ``dynamic``
+#: (DEC-45 §3.5): the reason's first seven words, as the report keeps them.
+DECLINED_FOR_DYNAMIC = "declined: the document carries a `kind: dynamic` edge"
 NOT_REQUESTED = {"requested": False, "performed": False, "declined": None, "xray": True}
 #: Asked and compared.
 PERFORMED = {"requested": True, "performed": True, "declined": None, "xray": True}
@@ -262,6 +265,12 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
     if outcome == "performed":
         assert record == PERFORMED, record
         assert drawings == 1, asked["counts"]
+    elif outcome == DECLINED_FOR_DYNAMIC:
+        # The document carries `kind: dynamic` (DEC-45 §3.5): the gate admitted the drawing
+        # and it was taken, then the comparison declined — the rule decides from the document.
+        assert record["performed"] is False, record
+        assert f"declined: {record['declined']}" == outcome, record
+        assert drawings == 1, asked
     else:
         assert record["performed"] is False, record
         assert f"declined: {record['declined']}" == outcome, record
@@ -273,8 +282,10 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
 
 #: The divergences an asked cross-check warns, by their delta keys — the same on every pinned
 #: line and interpreter measured; every other shape warns none, and no default extraction does.
+#: (Row A15, an empty ``path_map``, warned ``finish_only_in_builder`` and
+#: ``finish_only_in_compiled`` until DEC-45 §3.1 (a) gave it the ``dynamic`` edge: its asked
+#: comparison is declined since EX-37.)
 ASKED_DIVERGENCES = {
-    "A15": ["finish_only_in_builder,finish_only_in_compiled"],
     "A16": ["finish_only_in_compiled"],
 }
 
@@ -285,7 +296,7 @@ def test_a_divergence_is_warned_only_when_the_cross_check_was_asked_for(
 ) -> None:
     """INTROSPECTION-SPEC §4.3 rule 2 as DEC-47 amends it: a default extraction emits no
     ``builder-compiled-divergence``; asked — the record says so, with one gate entry inside the
-    extraction (item (k)) — rows A15 and A16 warn theirs, and no other shape does."""
+    extraction (item (k)) — row A16 warns its own, and no other shape does."""
     asked = report["asked"][shape]
 
     assert report["default"][shape]["divergences"] == [], report["default"][shape]
@@ -1061,7 +1072,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A13": ("performed", frozenset()),
         "A14": ("performed", frozenset()),
-        "A15": ("performed", frozenset()),
+        "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
         "B1": (
             "declined: the compiled graph holds `channels` that are",
@@ -1125,7 +1136,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A13": ("performed", frozenset()),
         "A14": ("performed", frozenset()),
-        "A15": ("performed", frozenset()),
+        "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
         "B1": (
             "declined: the compiled graph holds `channels` that are",
@@ -1189,7 +1200,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A13": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A14": ("performed", frozenset()),
-        "A15": ("performed", frozenset()),
+        "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
         "B1": (
             "declined: the compiled graph holds `channels` that are",

@@ -1681,20 +1681,24 @@ them.
 **Residue, stated rather than hidden.** (1) The gate admits a `str` instance, as INTROSPECTION-SPEC
 §6 reads one as a string label, and the drawing still runs the hash and comparison a `str` subclass
 defines for itself — measured on a `str`-subclass label (its own `__hash__` and `__ne__`) and,
-reachable from LangGraph's own builders, on a `str`-subclass target equal to `END` in a
-`destinations=` dict or a branch `path_map`, which the builders keep as the static write's channel
+reachable from LangGraph's own builders, on a `str`-subclass target equal to `END` in any
+`destinations=` — a `dict`, a tuple, a keys view or a `deque` (DEC-45 §4; EX-37 measured the last
+three) — or a branch `path_map`, which the builders keep as the static write's channel
 object (its own `__eq__`, `__ne__` and `__hash__` — ten calls with the probe's recorder, the
-cross-check performed, the extraction complete); a stock string-mixin member's are `str`'s own, and
-a drawing reads nothing of it. (2) The gate reads a static write's label and, on a registered pair,
-its entry — not the channel, the value or a registered entry's `skip_none`, which LangGraph's
-builders write as a string, `None` and the default. On a hand-built `Pregel` the drawing tests a
-value for truth and hashes it (measured: its own `__bool__` and `__hash__`), tests `skip_none` for
-truth (its `__bool__`), runs a `str`-subclass channel's own comparison and hash, and hashes a
-registered `Send`'s payload through `Send.__hash__` — that one extracts, as before this card. The
-invoked carrier is read the same way: the drawing tests the value a `ChannelWriteEntry` holds for
-truth and hashes it (a value the public `NodeBuilder.write_to(answer=<object>)` sets), hashes an
-invoked `Send`'s payload, and renders a LangGraph object that is no write entry into its "Invalid
-write entry" message (measured: `Command(update=obj)` ran `obj.__bool__` and `__repr__`). (3) The
+cross-check performed, the extraction complete, at this card's landing; on EX-37's landing tree the
+gate declines that drawing — measured there for a tuple, a keys view and a `deque`, and for a
+`dict` and a branch `path_map` following from the gate's source; §4's EX-37 entry); a stock
+string-mixin member's are `str`'s own, and a drawing reads nothing of it. (2) The gate reads a
+static write's label and, on a registered pair, its entry — not the channel, the value or a
+registered entry's `skip_none`, which LangGraph's builders write as a string, `None` and the
+default. On a hand-built `Pregel` the drawing tests a value for truth and hashes it (measured: its
+own `__bool__` and `__hash__`), tests `skip_none` for truth (its `__bool__`), runs a `str`-subclass
+channel's own comparison and hash, and hashes a registered `Send`'s payload through `Send.__hash__`
+— that one extracts, as before this card. The invoked carrier is read the same way: the drawing
+tests the value a `ChannelWriteEntry` holds for truth and hashes it (a value the public
+`NodeBuilder.write_to(answer=<object>)` sets), hashes an invoked `Send`'s payload, and renders a
+LangGraph object that is no write entry into its "Invalid write entry" message (measured:
+`Command(update=obj)` ran `obj.__bool__` and `__repr__`). (3) The
 gate names a refused label's, entry's or writer's type, and the drawn reading a warned conditional
 row's, through `gebra.naming.type_identity` — the route EX-27's residue (3) states and EX-30
 carries; the class test reads a class's module through the same namespace lookup. (4) The gate's
@@ -2297,6 +2301,132 @@ what the classes, the sentinel and the function compared by identity hold, if al
 process; the hooks `abc` runs when a class check misses, in the drawing's checks and the
 extractor's own; a read at a position neither addendum names; and the extractor's own reads made
 before or without the gate (§4's EX-31 entry). The drawn path is not free of the author's code.
+
+### EX-37 — routing declarations that are empty or unreadable: the sort, the refusal and two more holders read
+
+No extraction path is added; `builder.py`'s three routing sites change what they emit for a
+declaration that is empty or of a type the sort does not read (DEC-45 §3), and two reads are new —
+the built-in iterators of the dict keys view type and of `deque`. **The sort** (DEC-45 §3.4;
+`_branch_ends`, `_declared_destinations`, `_sequence_members`) reads `ends is None`, `type(ends)`
+and `issubclass(type(ends), C)` with `C` the built-in `dict` — and at a node `tuple`, `list`,
+`set`, `frozenset`, `type({}.keys())` (taken from an exact `dict`, never from the holder) and
+`collections.deque` — types whose metaclass is `type`, so a holder class's metaclass is never
+consulted, and never `isinstance` or an `abc` class; an admitted holder's members are read through
+the built-in type's own unbound accessor — `dict.items`, `tuple.__iter__`, `list.__iter__`,
+`set.__iter__`, `frozenset.__iter__`, and, new, `dict_keys.__iter__` and `deque.__iter__` — so no
+method of the holder, of a key or of a member runs, and "empty" is what that read finds, never a
+truth test or `len()`. A holder of any other type is read for nothing but its type: at a router
+and the conditional entry it is refused (`construct-not-carried`, by the type alone, empty or not),
+at a node it is a `dynamic` edge with no `condition` and one `routing-declaration-unreadable`
+emitted from the type test alone — the node's return hint is not read and its name is not
+rendered on that path. **The type naming and the name rendering, EX-30's routes.** The refusal's
+message and the node's warning name the holder's type through `gebra.naming.type_identity`
+(`type`'s own descriptors), so both reach that reading's lookup of `__module__` in the type's
+namespace and its rendering of a `str`-subclass or non-`str` `__module__` value and of a
+`str`-subclass `__qualname__` — EX-27's residue (3), which EX-30 carries. The refusal's message
+also carries the router's message prefix (`router {name!r} on node {source!r}`, `entry router
+{name!r}`), the `repr()` of a `str`-subclass node or branch name, rendered for every router before
+its `ends` is read, as before this card — EX-30's route (2). The refusal adds no rendering of a
+name (measured: a `RecordingName` branch and source with an unread `ends` record no call their
+twins with a one-entry `dict` do not); the node's warning renders none (its location is the node's
+id, and a `RecordingName` node with an unread `destinations=` records exactly what its twin with
+none does).
+
+The fixtures. `tests/sample_workflows/sentinel_declarations.py` builds each holder at every site
+that can hold it — a router and the conditional entry through a `path_map` whose own `copy()`
+returns the holder, a node through `destinations=` — and every one of them joins
+`sentinel_graph`'s `EXTRACTABLE_BUILDERS` (26, `dec45-*`) or `REFUSED_BUILDERS` (24), so this
+path's guarded child extracts each under `LABEL_READS` and `TRIPPED`: an empty `RecordingEnds`
+(`ClassRecordingEnds`, whose `copy()` and `__class__` record too);
+`LyingFullDict` and `LyingEmptyDict`, `dict` subclasses whose own `__bool__` and `__len__` disagree
+with what they store (DEC-45 §5 rows 17–18), each with its form asserted; `RecordingMapping`
+(`ClassRecordingMapping`, its `__class__` recording); a `MappingProxyType` over a
+`RecordingMapping`; `dict.keys()` of `RecordingDict` and the keys view of
+`RecordingOrderedDict` reordered by `move_to_end`, each holding `RecordingName` keys;
+`RecordingDeque` (a `deque` subclass under `RecordingMeta`, recording its own methods, a `__class__`
+property and `__getattribute__`), empty and not, holding `RecordingName` keys; `LyingDeque`, whose
+own `__iter__`, `__len__` and `__bool__` say it is empty — read at a node by what it stores, the
+`deque` and the keys view refused at a router and the entry; `ClaimsDeque` and `ClaimsKeysView`,
+plain classes whose recording `__class__` property answers `deque` and the dict keys view type (the
+route an `isinstance` would take), and `RecordingKeysView`, a `collections.abc.KeysView` over a
+`RecordingMapping` (the holder an `abc` test would admit), each unread; `PlainHolder`, a plain
+class outside every `abc` class's subclass tree and registry, whose metaclass `RecordingMeta`
+records every `__getattribute__` call unfiltered (armed once the module's classes are defined) and
+its `__eq__`, `__hash__`, `__repr__`, `__str__`, `__format__`, `__subclasscheck__` and
+`__instancecheck__`, at all three sites; a recording `str` subclass (`RecordingStr`), an empty
+`RecordingTuple` (`ClassRecordingTuple`) and, builder path only, a generator whose body records, as
+`destinations=`; a keys view and a `deque` holding a `RecordingDecision` member, refused
+`unrepresentable-node-id` as their tuple twin is; and a keys view, a `deque` and a tuple holding
+`EndKey`, a `str` subclass equal to `END` that records its hash and comparisons with the module
+whose code made the call. Every holder class the module defines records a `__class__` property:
+`ClassRecordingEnds`, `ClassRecordingMapping` and `ClassRecordingTuple` subclass `sentinel_graph`'s
+recorders to add it (`ClassRecordingEnds` also a `copy()` returning its own class), and
+`RecordingStr`, a `str` subclass, records it beside its own container, comparison and rendering
+methods. `RECORDER_CONTROLS` fires every recording hook the module defines once.
+`tests/extraction/test_routing_declarations.py` runs `tests/routing_declarations_tripwire.py` in
+the compiled path's guarded child: the prelude builds each shape twice and compiles the second
+where `compile()` accepts it, and empties the ledger after both; the probe extracts each on the
+builder path and, where it compiled, by default and with the cross-check asked for, taking
+`graph_version()` where a document results, the ledger emptied before each extraction — and every
+extraction, refusing or not, records nothing. By default no compiled extraction enters a gate or
+takes a drawing; asked, each that produces a document enters the gate once (DEC-47 §4 item (k),
+counted in the child), and the documents carrying `dynamic` take the drawing and then decline the
+comparison.
+
+**The substrate's reads at build and at `compile()`** — the author's methods LangGraph runs before
+extraction starts, which is why each test empties the ledger after both (measured per shape on the
+library's environment and cells 1–3 alike): building runs a `path_map`'s own `copy()`
+(`from_path`) and hashes and compares a key held in a `dict` or `OrderedDict` at construction, and
+LangGraph's `add_node` evaluates the node function's string annotations (measured on the library's
+environment); `compile()`, at a node, runs the holder's `__bool__` and `__iter__` (`validate()`'s
+`if spec.ends:` and its loop), reads a non-`dict` holder's `__class__` (`_control_static`'s
+`isinstance(ends, dict)`), runs a `dict`'s `items()` and a key's `__eq__`, `__hash__`, `__str__` and
+`__format__`, iterates a generator (so its body runs — which is why that fixture is the builder
+path's alone), and for a `KeysView` its `__len__` and the mapping's `__iter__` and `__len__`; at a
+router and the entry, the holder's `__bool__`, `values()` and, for some, `items()` (`validate()`,
+`BranchSpec.run`), or `compile()` refuses a holder with no `values()` (`AttributeError`; those
+shapes are builder-path only).
+
+**EX-28's residue (1), worded for every `destinations=`** (DEC-45 §4). A key equal to `END` stays
+the static write's channel object for every `destinations=` — a keys view, a `deque` and a tuple as
+well as a `dict` — and LangGraph's own drawing runs a `str`-subclass key's `__eq__`, `__ne__` and
+`__hash__` from `langgraph.pregel._draw`, and sorts it, running its `__lt__` or `__gt__` from the
+same module — which one, or both, depending on the process's string-hash seed (measured on a
+direct `get_graph()` of the compiled graph over `PYTHONHASHSEED` 0–11, on the library's environment
+and cells 1–3; pinned by `test_the_drawing_compares_and_hashes_an_end_key`). EX-28's recorder kept
+no ordering hook, so the sort is new to this record. No extraction reaches it on the
+landing tree: by default no drawing is taken (DEC-47), and asked, the gate declines that drawing,
+its reason naming the write's channel type, before any call — pinned by the child's report.
+
+**The `abc` residual, re-measured at this landing** (DEC-45 §3.4, §5 row 19; routed, not ruled). A
+`Mapping` subclass defined in the process whose metaclass records `__subclasscheck__` is reached
+during extraction through the `abc` machinery, from reads that are not reads of the holder — the
+same hook fires when the class is defined and held nowhere in the graph. Measured in one process
+per environment — the class held as a node's `destinations=` (`kind: dynamic`), then as a
+router's `ends` (refused), then held nowhere — on the library's environment (CPython 3.13.3,
+langgraph 1.2.22) and cells 1–3 (CPython 3.12.13; langgraph 1.0.10, 1.1.10, 1.2.22). As the
+node's declaration: on the builder path, pydantic's model construction (`pydantic.main`) on all
+four; on the compiled path by default, on langgraph 1.0.10 and 1.1.10 only, gebra's own
+`_error_handlers` (`isinstance(declared, Mapping)` on the `None` those lines answer for
+`node_error_handler_map`); asked for the cross-check, on langgraph 1.2.22 only, LangGraph's
+drawing (`langgraph._internal._config`, `langgraph.pregel._draw`). Held nowhere: pydantic's
+model construction on the builder path, on all four. As the router's `ends`: no route on any
+path. By source, the refusal is raised in the builder reading, which the compiled path runs
+before any compiled-level read (`compiled.py:319`). These are `abc`'s negative-cache walks, so which
+read reaches the hook first depends on what the process checked before. `PlainHolder`'s metaclass,
+outside every such tree, records nothing in any extraction.
+
+**Child levels** (DEC-45 §3.2 (d)): a declaration inside an expanded child is read by these rules
+at its own level, and an unread router or entry declaration there leaves the child unexpanded and
+disclosed `child-refused`. Child expansion has not landed; EX-21 carries those levels' tripwires,
+the two new holders among them.
+
+**Not closed here.** `compile()` runs a holder's own methods and its keys' (above) — the
+substrate's, before extraction; the type naming and name rendering are EX-30's; the `abc` residual
+is routed by PD-086. A holder admitted by subclass is read by what it stores, while LangGraph's
+validation and drawing read it through its own methods, so what is validated and drawn can differ
+from the extracted declaration (DEC-45 §3.4; `LyingDeque` adds one `builder-compiled-divergence`
+asked for the cross-check).
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

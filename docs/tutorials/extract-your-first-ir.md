@@ -608,8 +608,13 @@ either, **no analysis covers their declared reads**. `outside_static_coverage` n
 (`search_docs` declares no read, so it is not there). A pass beside that list says "every read
 on a declared path is covered; these readers were not analysed".
 
-Declaring the router's targets is what moves an edge out of this class — a `path_map`, a
-`Literal[...]` return hint, or `destinations=` on the node. That is a declaration, so it is
+Declaring the router's targets is what moves an edge out of this class — a non-empty
+`path_map`, or a `Literal[...]` return hint with no `path_map`; an empty `path_map` declares
+nothing, and LangGraph routes such a router by its return value as it routes this one, so it
+gets this same edge. A router is not the only source of the kind: a node whose
+`destinations=` holds a type extraction does not read — a `MappingProxyType`, say — gets a
+`dynamic` edge too, with no `condition`, and the same two lists follow; a `dict`, `tuple`,
+`list`, `set`, `frozenset`, dict keys view or `deque` there is read. That is a declaration, so it is
 trusted rather than checked; it buys a target set the analysis can see, and both lists empty
 out. The first agent on this page, whose router has a `path_map`, is a 1.0 document and carries
 neither key. Downstream, `gebra snapshot` records a 1.1 document and `gebra diff` compares one:

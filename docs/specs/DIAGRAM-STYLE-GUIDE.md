@@ -178,9 +178,10 @@ so the indices a report's paints name are the indices the static edges already h
 
 #### The `dynamic` edge: carried on its source, never drawn as an arrow
 
-A `dynamic` edge (`ir_version` 1.1 — DEC-28) declares a router whose target set is not
-statically known: it carries neither `to` nor `path_map`, and contributes **no member** to $G$,
-its targets being Runtime-only (PROPERTY-CATALOG-SPEC §0.3) — and so none to the drawn
+A `dynamic` edge (`ir_version` 1.1 — DEC-28) declares that its source's target set is not
+statically known — a router's, or, since DEC-45, a node's whose routing declaration
+extraction does not read: it carries neither `to` nor `path_map`, and contributes **no member** to
+$G$, its targets being Runtime-only (PROPERTY-CATALOG-SPEC §0.3) — and so none to the drawn
 multigraph, which is that model plus §3.1's carried references. So there is no arrow to draw
 and no head to invent — a head would name a vertex the document declares **nowhere, not even as
 a reference** (§3.2 draws declared references and nothing else; DEC-26 §3 closed the same class
@@ -200,23 +201,23 @@ D1 fixed for the topology diff, in this artifact's own vocabulary.
    D<i> dynamic dispatch - <from>: <routers>, targets not statically known, so no arrow is drawn
    ```
 
-   where `<routers>` reads `1 dynamic router` or `N dynamic routers` — the kind is named on the
-   count because a `conditional` edge is a router in this vocabulary too (the table above), and
-   the note counts only these. The block renders whenever the document declares such an edge,
+   where `<routers>` reads `1 dynamic edge` or `N dynamic edges` — the kind is named on the
+   count because a source can declare `conditional` edges too (the table above), and the note
+   counts only these. The block renders whenever the document declares such an edge,
    overlay or not; like the §4.3 legend it is chrome — wired to nothing, in the neutral §5
    `gebra_info` style — and it precedes that legend (§1.4).
 3. **One note per source, not one per edge.** Notes are numbered `D1, D2, …` in the order
-   their sources first appear in `ir.edges`; a source declaring two routers is marked once and
-   its note states the count. The multiplicity PD-059 D1 keeps in the diff's descriptor
+   their sources first appear in `ir.edges`; a source declaring two `dynamic` edges is marked once
+   and its note states the count. The multiplicity PD-059 D1 keeps in the diff's descriptor
    multiset is therefore *stated*, not drawn twice on one vertex.
 4. **The source is named by the `from` string the document declares**, byte-for-byte — the
    same text its own label carries when it is drawn (§3.2), and no display projection.
 5. **Nothing is dropped.** A source the drawing never materializes — a reference spelling a
    reserved segment, which (m5) keeps out of the picture (§3.1) — has no vertex to mark, so its
    note carries the suffix ` - no vertex carries this marker`. The note block is the complete
-   router list; the picture is the subset with markable sources, exactly as §4.5 splits the
-   legend from the picture for findings. The suffix says *this marker is on no vertex*, not
-   "the source is not drawn": a `from` spelling `__start__` sits beside a drawn START stadium,
+   list of `dynamic` sources; the picture is the subset with markable sources, exactly as §4.5
+   splits the legend from the picture for findings. The suffix says *this marker is on no vertex*,
+   not "the source is not drawn": a `from` spelling `__start__` sits beside a drawn START stadium,
    and that stadium is the sentinel, never the reference.
 6. **The source takes no style of its own.** Node fill is §4.4's severity channel, and a
    second meaning on it would collide precisely where a dispatching node also carries a
@@ -232,13 +233,13 @@ stamp is a header fact (§1.5), not a drawing one.
 ### 3.4 Documents this guide declines
 
 **None.** Every document the IR loaders accept has a drawing here, and no `dynamic` edge is
-dropped from it: the §3.3 note block is the complete router list, with the picture carrying the
-markable subset. (What the drawing does *not* carry is stated where each rule states it and is
-not a decline: annotations and Σ are not drawn in Phase-0 (§3.2), a `condition` string is
+dropped from it: the §3.3 note block is the complete list of `dynamic` sources, with the picture
+carrying the markable subset. (What the drawing does *not* carry is stated where each rule states it
+and is not a decline: annotations and Σ are not drawn in Phase-0 (§3.2), a `condition` string is
 elided (§3.3), and a reference spelling a reserved segment is never materialized (§3.1 (m5)).)
 
 There was one class, and this section recorded it: the `dynamic`-bearing ir 1.1 document
-(DEC-28), declined by CLI-06 because a drawn arrow needs a head and the headless router edge's
+(DEC-28), declined by CLI-06 because a drawn arrow needs a head and the headless `dynamic` edge's
 form on the page was unruled — PD-059 D8 held that question apart from the topology diff's
 deliberately, since the two share a fact and not an audience (a diff descriptor can say "no
 target" in so many words; a Mermaid arrow cannot), and filed it as the CLI-track card CLI-11.

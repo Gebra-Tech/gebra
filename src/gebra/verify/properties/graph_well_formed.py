@@ -47,7 +47,8 @@ unreachability stops being a DEFENSIBLE claim — (i) MUST NOT fire for any node
 that costs — a genuinely disconnected island goes unflagged on such a document — is surfaced
 rather than silent, on the witness's optional ``dynamic_dependent`` member (emitted only when
 non-empty, DEC-11 discipline, never verdict-bearing). Dropping the edge *quietly* would have
-reported ``node-unreachable-from-start`` for every node only the router reaches — the false
+reported ``node-unreachable-from-start`` for every node only the edge's source may reach — the
+false
 FATAL DEC-28 clause 1 forbids by name and the same trap DEC-18 rejected edge omission for. An
 unresolved dispatcher is not a participant: Step 1 checks ``e.from ∈ V`` before its ``dynamic``
 branch, so it is an ``edge-target-undefined`` finding and nothing more.

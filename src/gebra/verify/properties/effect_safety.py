@@ -30,8 +30,9 @@ rather than building a graph of its own.
 **The ``dynamic`` edge (ir 1.1 — ratified DEC-28) is §6.4 Phase 0's ``elif e.kind == dynamic:
 continue`` — "no member of G" — realized once in the shared model.** No member means no cycle
 membership, no retry re-entry and no ``send`` closure through it: a trigger-tagged node whose only
-route back is a dynamic router is in an ``acyclic`` region here, with ``none_required``, and its
-dispatcher is simply a node with one fewer out-edge. Static cycles and retry regions beside such an
+route back is a ``dynamic`` edge — a router's or, since DEC-45, a node's — is in an ``acyclic``
+region here, with ``none_required``, and the edge's source is simply a node with one fewer
+out-edge. Static cycles and retry regions beside such an
 edge are unchanged. The ``fanout`` evidence reads ``send`` in-edges only, which a ``dynamic`` edge
 never is.
 

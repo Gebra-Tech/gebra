@@ -14,9 +14,10 @@ Two shapes carry the whole surface:
   ``kind`` injected into tagless edge objects before dispatch (IR-SPEC §2.5 note 1).
 
 **The 1.1 event** (ratified — DEC-28, 2026-08-09; PD-041). The closed ``kind`` vocabulary
-gained a fourth token, :class:`DynamicEdge`, for a router whose target set is not statically
-known; ``ir_version`` gained ``"1.1"``. Two consequences are written into this module rather
-than left to a reader: the surviving three kinds are **untouched** — no requiredness moved,
+gained a fourth token, :class:`DynamicEdge`, for a source whose target set is not statically
+known — a router that declares no targets (DEC-28) or, since DEC-45, a node whose routing
+declaration extraction does not read; ``ir_version`` gained ``"1.1"``. Two consequences are
+written into this module rather than left to a reader: the surviving three kinds are **untouched** — no requiredness moved,
 so no pre-existing document's canonical bytes move — and the version a document carries is a
 function of its own content, not of the writer's version (:func:`lowest_ir_version`, IR-SPEC
 §8's minimal-stamping policy).
@@ -716,13 +717,18 @@ class SendEdge(IRModel):
 
 
 class DynamicEdge(IRModel):
-    """A router whose target set is not statically known (IR-SPEC §2.4; ir 1.1).
+    """A source whose target set is not statically known (IR-SPEC §2.4; ir 1.1).
 
     Ratified — DEC-28, 2026-08-09 (PD-041), resolving the disposition DEC-18 D4 deferred. The
     kind "carries neither ``to`` nor ``path_map`` — it declares only that the router's target
-    set is not statically known (dynamic dispatch, INTROSPECTION-SPEC §6)": the bare-``Send``
-    map-reduce whose targets are computed inside the callable, and the hintless
-    ``path_map``-less router.
+    set is not statically known (dynamic dispatch, INTROSPECTION-SPEC §6)", "the router" read
+    as the edge's ``from`` (DEC-45 §3.7). Its sources: a router that declares no targets — the
+    bare-``Send`` map-reduce whose targets are computed inside the callable, the hintless
+    ``path_map``-less router, and since DEC-45 a router whose ``path_map`` is empty — and,
+    since DEC-45, a node whose routing declaration (``destinations=``) is of a type extraction
+    does not read, which carries no ``condition``: a node's declaration has no branch name. For
+    a node that returns no ``Command``, or whose unread holder holds nothing, the edge
+    over-approximates (DEC-45 §3.3 (a)).
 
     **What the absent members mean, and why they are absent rather than empty.** DEC-18 D4
     ruled out both ways of saying this on a ``conditional`` edge, in terms: ``path_map: {}``
@@ -740,7 +746,10 @@ class DynamicEdge(IRModel):
     kind: Literal["dynamic"]
     from_: str = Field(alias="from")
     condition: str | None = None
-    """The declared router expression — the branch name, when the declaration had one (§2.4)."""
+    """The declared router expression — the branch name, when the declaration had one (§2.4).
+
+    Absent on a node's edge (DEC-45 §3.3): a node's routing declaration has no branch name.
+    """
 
 
 def _inject_default_edge_kind(value: Any) -> Any:
@@ -1071,8 +1080,10 @@ def refuse_dynamic_edges(edges: Iterable[Edge], *, consumer: str) -> tuple[Stati
         raise DynamicEdgeUnsupportedError(
             f"{consumer} has no semantics for the `dynamic` edge kind, and edges[{index}] "
             f"(from {edge.from_!r}) is one. The kind is ratified (ir 1.1 — DEC-28, "
-            "2026-08-09) and `gebra.extract()` emits it for a router whose target set is not "
-            "statically known. Every consumer gebra ships reads it: `gebra.verify` reaches a "
+            "2026-08-09) and `gebra.extract()` emits it for a source whose target set is not "
+            "statically known (a router that declares no targets, or a node whose routing "
+            "declaration extraction does not read). Every consumer gebra ships reads it: "
+            "`gebra.verify` reaches a "
             "verdict (VAL-14), `gebra.snapshot`, `gebra diff` and the freshness check carry "
             "the edge on its source and report it with no target (PD-059), and `gebra "
             "display` draws it the same way — a marker on the source and a dispatch note, "
@@ -1646,7 +1657,13 @@ def down_project(ir: WorkflowIR, floor: IrVersion) -> WorkflowIR:
     What each event bullet above ``floor`` names, and only that (the reverse mappings stated
     exactly in §8):
 
-    * **1.1** — nothing: a ``dynamic`` edge arises from the source, never from re-extraction.
+    * **1.1** — nothing: the 1.1 event itself adds no ``dynamic`` edge to an unchanged source's
+      re-extraction (IR-SPEC §8, read as DEC-45 §3.8 reads it). Since DEC-45 an unchanged
+      source with a router whose ``path_map`` is empty, or a node whose routing declaration
+      extraction does not read, can re-extract with a ``dynamic`` edge it did not have — a ruled
+      change of what extraction writes, not something the format event brings — and that edge
+      is not removed here: where it sits at a level the older document carried, it is the
+      pair's residual, an S move, the disclosed workflow change DEC-45 §3.7 rules.
     * **1.2, part A** — ``subgraph``, at every level (removing the member removes the levels).
     * **1.2, part B** — ``barriers`` (the member; the edges, which it never changed, stay);
       ``codomain`` on every ``conditional`` edge; every ``state`` entry carrying ``managed``,

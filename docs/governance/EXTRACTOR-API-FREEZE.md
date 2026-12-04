@@ -201,6 +201,26 @@ the misreading extracted: two targets declared under one label now refuse at the
 is no edit an adopter's diff can show, so the CHANGELOG entry names it beside the bytes the
 correction moves.
 
+DEC-45's change to routing declarations that are empty or unreadable (ratified 2026-11-28;
+landed by EX-37) is classed apart from the correction paragraph above, as DEC-45 §3.7 rules it:
+a **disclosed workflow change** on re-extraction, and a **refusal of graphs earlier releases
+extracted**. An empty `path_map` is read as no `path_map` (the router's `dynamic` edge; the
+conditional entry's warning); a node's dict keys view and `deque` are read as a tuple is; a
+node's `destinations=` of any other type is a `dynamic` edge with no `condition` and
+`routing-declaration-unreadable`; and a router's or the conditional entry's declaration of a
+type extraction does not read is refused at the boundary with `construct-not-carried`, the
+remedy a `dict` `path_map`. Re-extracting an unchanged source that holds an empty router, a
+node's keys view or `deque`, or a node's `destinations=` of another type shows a workflow
+change — an S move, and a format migration as well where the added edge raises the floor (an
+empty conditional entry moves no byte, and a refused graph leaves no document) —
+which is the outcome IR-SPEC §8 and DEC-40 give as the reason to hold a carrier out of a format
+event; DEC-45 takes that outcome knowingly, as one exception for these shapes and no other, and
+requires it disclosed by name in the CHANGELOG and in the upgrade note of the release that
+carries it. It does not meet the correction paragraph's words "at the same `ir_version` floor" where
+the floor moves, nor "it reaches an adopter as an edit" where a graph is refused, and it is not
+classed under that paragraph. No `ir_version` event: no field, token or canonicalization rule
+changed.
+
 ## 4. What this freeze does not claim
 
 This record states extractor/annotation API surface stability and the 1.x backlog's spec

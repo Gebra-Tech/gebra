@@ -10,7 +10,8 @@ speak one vocabulary.
 
 The emitter draws; it decides nothing. It runs none of the model's analyses. A
 ``dynamic``-bearing document (ir 1.1 — DEC-28) draws like any other since CLI-11 (PD-060):
-the headless router edge is **carried on its source**, exactly as PD-059 D1 carries it in the
+the headless ``dynamic`` edge — a router's or, since DEC-45, a node's — is **carried on its
+source**, exactly as PD-059 D1 carries it in the
 topology diff — a ``[Dn]`` marker on the source vertex and a rendered dispatch note (guide
 §3.3) — because an arrow needs a head and any head here would name a vertex the document
 declares nowhere, not even as a reference (the guide's §3.2 draws *declared* references and
@@ -104,7 +105,7 @@ def mermaid_label(text: str) -> str:
 
 @dataclass(frozen=True)
 class _DispatchNote:
-    """One rendered dispatch note — guide §3.3's form for a headless router edge.
+    """One rendered dispatch note — guide §3.3's form for a headless ``dynamic`` edge.
 
     A ``dynamic`` edge contributes no member to $G$ (its targets are Runtime-only —
     PROPERTY-CATALOG-SPEC §0.3) and so none to the drawn multigraph, which is that model plus
@@ -118,7 +119,8 @@ class _DispatchNote:
         source: The ``from`` string the document declares, byte-for-byte — the same text the
             source's own label carries when it is drawn.
         routers: How many ``dynamic`` edges this source declares (two hintless routers on one
-            node are two, as two parallel static edges are two arrows).
+            node are two, as two parallel static edges are two arrows; a node's own unread
+            routing declaration is one — DEC-45).
         marked: Whether a vertex of the drawing carries this note's marker. False when the
             model resolved the source to nothing and did not carry it — a reserved-segment
             spelling, which (m5) never materializes (guide §3.1). Deliberately *not* "the
@@ -139,7 +141,7 @@ class _DispatchNote:
     @property
     def text(self) -> str:
         """The note's one line (guide §3.3), unescaped — the assembly applies §2.4."""
-        routers = "1 dynamic router" if self.routers == 1 else f"{self.routers} dynamic routers"
+        routers = "1 dynamic edge" if self.routers == 1 else f"{self.routers} dynamic edges"
         line = (
             f"{self.marker} dynamic dispatch - {self.source}: {routers}, targets not "
             "statically known, so no arrow is drawn"
@@ -153,7 +155,8 @@ def _dispatch_notes(ir: WorkflowIR, model: GraphModel) -> tuple[_DispatchNote, .
     """One note per source declaring a ``dynamic`` edge, in first-authored order (§3.3).
 
     Grouped per source rather than per edge because the drawn form is an annotation on a
-    vertex: two routers on one node mark that node once and are counted on its one note.
+    vertex: two ``dynamic`` edges from one node mark that node once and are counted on its one
+    note.
 
     Markability is the **drawing's** own membership question — is this ``from`` string a
     declared node or a carried reference (§3.2's two markable vertex classes)? — and is asked

@@ -115,6 +115,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Routing declarations that are empty or unreadable get a ruled form, and re-extracting an
+  unchanged source of these shapes shows a workflow change** (card EX-37; ratified DEC-45). A
+  routing declaration reaches extraction at a `.branches` router, at the conditional entry and at a
+  node (`destinations=`). What each now writes:
+  - *An empty `path_map`* (`path_map={}` or `path_map=[]`, beside a `Literal` return hint or not) is
+    read as no `path_map`: LangGraph routes such a router by its return value, as it routes one
+    with no `path_map`, and registers no static target for either. A router gets the
+    `{from, kind: dynamic, condition}` edge and `router-without-declared-targets` — its document is
+    byte-identical to its `path_map`-less twin's where no `Literal` hint stands beside the empty
+    `path_map` — and the conditional entry contributes no `entry` member and warns
+    `conditional-entry-without-path-map`. Each warning names the empty declaration by its shape,
+    never the holder or its type, and says how to declare targets: a non-empty `path_map`, or no
+    `path_map` beside a `Literal` return hint. This closes the gap the `0.2.0` summary names (a
+    router or conditional entry declared with `path_map={}` got no edge and no warning).
+  - *A node's dict keys view or `deque`* held as `destinations=` is read as a tuple of the same
+    names is — through `dict_keys.__iter__` (the type taken from an exact `dict`) and
+    `deque.__iter__`, so no method of the holder or of a name runs — and the node gets its tuple
+    twin's `conditional` or `send` edge, byte for byte; `0.2.0` warned it unreadable and drew no
+    edge. A keys view or `deque` holding a name its tuple twin is refused for is refused as that
+    tuple is. An empty one, like any empty `dict`, `tuple`, `list`, `set` or `frozenset`, is no
+    declaration: no edge and no warning.
+  - *A node's `destinations=` of any other type* — a `MappingProxyType`, a dict values or items
+    view, a string, a generator, any other mapping or object — is read for nothing but its type and
+    gets `{from, kind: dynamic}` with no `condition` (a node's declaration has no branch name) and
+    one `routing-declaration-unreadable` naming the node and the holder's type; `0.2.0` warned it
+    and drew no edge. A node that returns a `Command` routes by it, whatever `destinations=`
+    holds, so its targets are decided at run time; for a node that returns no `Command`, or a
+    holder that holds nothing, the edge over-approximates.
+  - *A router's or the conditional entry's declaration of a type extraction does not read* — what a
+    `path_map` whose own `copy()` returns something other than a `dict` leaves, or a `BranchSpec`
+    assigned by hand — is **refused** at the object boundary: `ExtractionError` with reason
+    `construct-not-carried`, its message naming the router, the holder's type and the remedy —
+    pass the targets as a `dict` `path_map` (LangGraph converts a list of target names to one).
+    The refusal is by the type alone, empty or not. `0.2.0` warned such a declaration and drew no
+    edge, and `0.1.1` read it through its own methods; graphs both releases extracted are refused
+    now, and a refused graph gets no document and no verdict (`gebra verify` exits 2).
+
+  The documents that move: a graph with an empty router or a node's unread declaration gains a
+  `dynamic` edge, so its `graph_version` moves and, where that edge is its only construct above
+  `"1.0"`, its stamp moves to `"1.1"`; a node's keys view or `deque` gains its tuple twin's edge, a
+  1.0 kind; an empty conditional entry's document does not move (it gains the warning), nor does a
+  node's empty declaration's. **Re-extracting an unchanged source of a shape that gains an edge
+  shows a workflow change** — an S move (topology), and a format migration as well where the floor
+  moves — which is DEC-45's disclosed exception, for these shapes only, to "re-extraction of an
+  unchanged source records a format migration, never a V.S.F.E bump"; by the store's rules the
+  freshness check reports such a source's working definition stale against its stored snapshot,
+  and a re-snapshot records the S move (inferred, not measured here: the store and `gebra diff`
+  classify a format-migration pair from card SD-15's landing). The verdicts move with the edge
+  (DEC-45 §3.6): on a graph with an empty router or a node's unread declaration P-01's FATALs at the
+  targets and the source go — the source is no dead end, and, where the source is reachable from
+  `START`, condition (i) stands down, naming the nodes it covers in `dynamic_dependent` — and a
+  loop that closes only through such a node's declaration is no cycle P-02 or P-06 sees; a node's
+  keys view or `deque` gives its readable twin's verdicts.
+
+  The compiled path declines the drawing's comparison for every document carrying a `dynamic` edge,
+  as before, so an empty router's and a node's unread declaration's compiled extractions asked for
+  the cross-check now record the decline, and the decline's reason is worded to be true of every
+  source it names ("the document carries a `kind: dynamic` edge from (…), which declares no target
+  for its source …"). The consumer copy that named a router as the source of every `dynamic` edge
+  now names the edge's source: `gebra display`'s dispatch note reads `1 dynamic edge` (was `1
+  dynamic router`), and the run report's `dynamic_dependent`, `outside_static_coverage` and
+  `contained_readers` lines, in the human rendering and its evidence, no longer say a dynamic
+  router dispatches; the goldens that moved are `tests/cli/goldens/display/document-dynamic.mmd`,
+  `…/document-dynamic-overlaid.mmd` and `tests/report/goldens/human/dynamic-dispatch.txt`,
+  `…/dynamic-dispatch-dataflow-failure.txt`, `…/contained-fragment.txt` and
+  `…/contained-fragment-dataflow-failure.txt`, each in the reworded line alone. No field,
+  vocabulary token or canonicalization rule changed, and there is no `ir_version` event (no
+  format version was added): every document extraction now writes is one the format already
+  admits.
 - **A drawing is declined when an admitted graph holds an author's object where LangGraph's
   drawing would read or call it** (card EX-35; ratified DEC-44 §3.2). Admitting a graph by its
   class (EX-31, below) did not end the gate's work: a stock graph holds the author's objects, and

@@ -296,7 +296,7 @@ def test_display_emits_for_an_ir_1_1_document(documents: Path) -> None:
     assert result.stderr == ""
     assert "%% ir_version: 1.1" in result.stdout
     assert '  n_a["a [D1]"]' in result.stdout
-    assert "dynamic dispatch - a: 1 dynamic router, targets not statically known" in result.stdout
+    assert "dynamic dispatch - a: 1 dynamic edge, targets not statically known" in result.stdout
     assert mermaid_problems(result.stdout) == []
 
 

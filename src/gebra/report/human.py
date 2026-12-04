@@ -283,7 +283,8 @@ def _finding_lines(finding: Finding) -> list[Text]:
 #: the fourth (DEC-33 §3.4) and the fifth (DEC-37 §3.2) carry their own gloss in the value, so
 #: a reader does not take any of them for a finding: each names readers whose reads (or, for
 #: the fifth, whose reads along a ``send`` edge) were not decided, not a second violation, and
-#: says where the answer lives — a dynamic router, a containment root, the payload's contents.
+#: says where the answer lives — a `dynamic` edge's source, a containment root, the payload's
+#: contents.
 _EVIDENCE_LABELS: Final[dict[str, str]] = {
     "gebra/writersOnOtherPaths": "writers on other paths",
     "gebra/downstreamWriters": "writers wired after the reader",
@@ -294,12 +295,13 @@ _EVIDENCE_LABELS: Final[dict[str, str]] = {
 
 _EVIDENCE_GLOSS: Final[dict[str, str]] = {
     "gebra/outsideStaticCoverage": (
-        " — top-level readers no declared START-path reaches (reachable only through a dynamic "
-        "router); no analysis in this run covers their reads"
+        " — top-level readers no declared START-path reaches (reachable, if at all, only "
+        "through a `dynamic` edge's source); no analysis in this run covers their reads"
     ),
     "gebra/containedReaders": (
         " — contained readers no declared START-path reaches, answered by their containment "
-        "root rather than by a dynamic router; no obligation was raised and no analysis in "
+        "root rather than by a `dynamic` edge's source; no obligation was raised and no "
+        "analysis in "
         "this run covers their reads"
     ),
     "gebra/payloadReaders": (

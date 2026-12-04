@@ -77,7 +77,8 @@ validation. A store must never hold a snapshot its
 own loader would refuse to read back.
 
 **An ir 1.1 document is recorded, extended and compared like any other.** A ``dynamic`` edge
-(ratified — DEC-28, 2026-08-09) declares a router whose target set is not statically known.
+(ratified — DEC-28, 2026-08-09) declares that its source's target set is not statically
+known — a router's, or, since DEC-45, a node's.
 Until card SD-13 this recorder declined such a document at the mouth (SD-12; PD-044 D11's
 interim posture), because a snapshot's V.S.F.E label is **derived by diffing** it against the
 store's current one and the topology diff had no ruled representation for an edge with no

@@ -59,11 +59,17 @@ shapes are still refused, because for each every other option is ruled out in te
   normalization, or an admitted enum member's stored value meeting a string label (DEC-32
   ruling 2, its reach restated at DEC-38: an error, never a merge — a merged key silently drops
   a declared edge from ``graph_version``).
+* A ``.branches`` router's or the conditional entry's ``BranchSpec.ends`` that is neither
+  ``None`` nor a ``dict`` (DEC-45 §3.2): there the declaration binds dispatch, and the IR can
+  carry a declared target set only as read, so a holder this path does not read is refused by
+  its type alone, empty or not — never emitted as ``kind: dynamic``, which would state that
+  targets the author declared are not statically known.
 
 Everything else extracts. In particular ``StateNodeSpec.ends`` — which the substrate fills
 from ``destinations=`` **and from a ``Command[Literal[...]]`` return annotation** — is
-emitted, not refused; and a router that declares **no** targets is no longer refused either
-(below).
+emitted, not refused, a holder of a type this path does not read included (DEC-45 §3.3: a
+``dynamic`` edge with no ``condition``); and a router that declares **no** targets is no longer
+refused either (below), an empty ``path_map`` included (DEC-45 §3.1).
 
 **§6's classification, which is this module's other half.** Two rules meet on every routing
 declaration:
@@ -95,9 +101,10 @@ labels are not its targets.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, Literal, TypeGuard, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn, TypeGuard, cast
 
 from langgraph.graph import END, START
 from langgraph.pregel import Pregel
@@ -153,6 +160,11 @@ __all__ = ["BuilderExtraction", "extract_builder", "read_builder"]
 #: through would make P-01 report a target that does not exist — one direction is viable and
 #: this is it.
 END_LABEL: Final = "END"
+
+#: The dict keys view type, taken from an exact ``dict`` and never from a holder (DEC-45 §3.4):
+#: its metaclass is ``type``, and its one subclass is ``odict_keys``, a C type Python code cannot
+#: derive from.
+_DICT_KEYS: Final[type[Any]] = type({}.keys())
 
 
 def extract_builder(
@@ -376,7 +388,9 @@ class _Reading:
         return WorkflowIR(
             # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28): the lowest minor
             # sufficient for what this document actually contains, which is "1.1" iff some
-            # router declared no targets and "1.0" otherwise. Deriving it from the edges rather
+            # `dynamic` edge was emitted — a router that declares no targets, or a node whose
+            # routing declaration this path does not read (DEC-45) — and "1.0" otherwise.
+            # Deriving it from the edges rather
             # than from a flag on this collector means the stamp cannot disagree with the
             # document — there is no second place to keep in step.
             ir_version=lowest_ir_version(edges),
@@ -681,17 +695,28 @@ def _read_declared_destinations(
     :func:`_declared_destinations` — and never through a truthiness test or a bound method,
     which a ``dict`` or ``tuple`` subclass could answer with code of its own.
 
-    An empty ``ends`` is not the §6 targetless form and emits no ``dynamic`` edge: the member is
-    ``()`` on every node that declares no routing at all, so reading it as "a router with
-    unknowable targets" would put a dynamic edge on every plain node in every graph. §6's
-    targetless form is a *router* that declares no targets, and a router is a ``BranchSpec``.
+    An empty ``ends`` of a type this path reads — ``()``, which every node that declares no
+    routing carries, or an empty ``dict``, ``tuple``, ``list``, ``set``, ``frozenset``, dict keys
+    view or ``deque`` — and an ``ends`` that is ``None`` are **no declaration** (DEC-45 §3.1
+    (c)): no edge and no warning. The substrate reads them as no declaration too, and a
+    ``dynamic`` edge there would be one on every plain node in every graph.
+
+    An ``ends`` of any other type is **unreadable**, empty or not — telling it empty would take a
+    read this path does not make — and is a ``{from, kind: dynamic}`` edge with no
+    ``condition`` plus one ``routing-declaration-unreadable`` (DEC-45 §3.3), from the type test
+    alone: that path reads neither the node's return hint (a ``dynamic`` edge takes no §6
+    classification) nor renders its name. A node routes by the ``Command`` it returns, whatever
+    ``destinations=`` holds, so its targets are decided at run time; for a node that returns no
+    ``Command``, or a holder that holds nothing, the edge over-approximates (DEC-45 §3.3 (a)).
 
     No codomain is recorded for this declaration: §6's codomain-capture rule is a ``.branches``
     router's (the module docstring says why), so :func:`_emit_routing` is told so.
     """
-    declared = _declared_destinations(
-        getattr(spec, "ends", None), reading, node=node_id, name=name, workflow=workflow
-    )
+    ends = getattr(spec, "ends", None)
+    declared = _declared_destinations(ends, name=name, workflow=workflow)
+    if declared is None:
+        _emit_unread_node_declaration(ends, node_id, reading)
+        return
     if not declared:
         return
     where = f"node {name!r}'s routing declaration"
@@ -717,24 +742,31 @@ def _read_declared_destinations(
 
 
 def _declared_destinations(
-    ends: object, reading: _Reading, *, node: str, name: str, workflow: object
-) -> list[tuple[object, object]]:
+    ends: object, *, name: str, workflow: object
+) -> list[tuple[object, object]] | None:
     """A node's ``StateNodeSpec.ends``, as ``(label, target)`` pairs read without running it.
 
-    Three shapes reach this member. A **dict** — ``destinations={target: label}`` — is iterated
-    as ``dict.items(ends)``, which reads the hash table directly whatever ``dict`` subclass
-    holds it, and inverted into ``(label, target)`` pairs. A **sequence of names** — a
-    ``destinations=`` tuple, or the tuple a ``Command[Literal[...]]`` hint makes — is iterated
-    through its own type's unbound ``__iter__`` (``tuple``, ``list``, ``set`` or
-    ``frozenset``), each name paired with itself; repeated names collapse as the substrate's own
-    list-to-dict conversion collapses them, and a set's names are sorted, since its iteration
-    order is the process's string-hash seed — which is also why a set holding anything but
-    strings is refused whole, with ``UNREPRESENTABLE_NODE_ID``, before any member is read as a
-    label: which member a label read met first would otherwise decide the refusal's reason, and
-    the seed would decide which member came first. **Anything else** — a non-``dict`` mapping, a
-    string, a generator — has no reading that would not run its own code, and the substrate
-    types the member ``dict | tuple``: it is warned as a known field with an unmappable value
-    (§8, the ``retry-policy-unrecognized`` precedent) and declares nothing here.
+    ``None`` when the member is of a type this path does not read (DEC-45 §3.3) — the caller
+    emits the ``dynamic`` edge and its warning — and an empty list when it declares nothing.
+
+    The sort reads the member's identity, its type and an admitted type's own storage, and
+    nothing else (DEC-45 §3.4): ``ends is None``, then ``issubclass(type(ends), C)`` for the
+    built-in ``C`` — types whose metaclass is ``type``, so the holder class's metaclass is never
+    consulted, where an ``isinstance`` would read the holder's ``__class__`` through its own
+    attribute access and an abstract base class would run its own ``__subclasscheck__``. A
+    **dict** — ``destinations={target: label}`` — is iterated as ``dict.items(ends)``, which
+    reads the hash table directly whatever ``dict`` subclass holds it, and inverted into
+    ``(label, target)`` pairs. A **sequence of names** — a ``destinations=`` tuple, or the tuple
+    a ``Command[Literal[...]]`` hint makes — is iterated through its built-in type's own unbound
+    ``__iter__`` (:func:`_sequence_members`: ``tuple``, ``list``, ``set``, ``frozenset``, the
+    dict keys view type and ``deque``), each name paired with itself; repeated names collapse as
+    the substrate's own list-to-dict conversion collapses them, and a set's names are sorted,
+    since its iteration order is the process's string-hash seed — which is also why a set
+    holding anything but strings is refused whole, with ``UNREPRESENTABLE_NODE_ID``, before any
+    member is read as a label: which member a label read met first would otherwise decide the
+    refusal's reason, and the seed would decide which member came first. **Anything else** — a
+    ``MappingProxyType``, a dict values or items view, a string, a generator, any other mapping
+    or object — is of no type this path reads, and nothing about it is read but its type.
 
     Size is never asked of the object and no truthiness test runs on it: an empty declaration is
     an empty list *this* function built.
@@ -746,16 +778,7 @@ def _declared_destinations(
         return [(label, target) for target, label in dict.items(cast(dict[object, object], ends))]
     members = _sequence_members(ends)
     if members is None:
-        reading.warn_unsupported(
-            "routing-declaration-unreadable",
-            f"the node's routing declaration is a {type_identity(ends)}, which is neither a "
-            "dict of target names to labels nor a sequence of target names, so reading it "
-            "would run its own code; no routing edge is derived from it",
-            location={"node": node},
-            ir_partial=True,
-            node=node,
-        )
-        return []
+        return None
     unordered = issubclass(kind, (set, frozenset))
     if unordered and not all(issubclass(type(member), str) for member in members):
         raise ExtractionError.for_object(
@@ -772,11 +795,18 @@ def _declared_destinations(
 
 
 def _sequence_members(ends: object) -> list[object] | None:
-    """The members of a ``tuple``/``list``/``set``/``frozenset``, read through the type's own slot.
+    """The members of a sequence of names, read through the built-in type's own iterator.
 
-    ``tuple.__iter__(ends)`` and its three siblings call the built-in type's C iterator on the
-    object, so a subclass that overrides ``__iter__`` (or ``__len__``, or ``__bool__``) is
-    never asked. ``None`` for any other type — nothing about it is read.
+    ``tuple``, ``list``, ``set``, ``frozenset``, the dict keys view type and ``deque`` (the last
+    two admitted by DEC-45 §3.3 (d)), each admitted by ``issubclass``: ``tuple.__iter__(ends)``
+    and its siblings call the built-in type's C iterator on the object, so a subclass that
+    overrides ``__iter__`` (or ``__len__``, or ``__bool__``) is never asked, and the members are
+    what the object stores. A keys view is read through ``dict_keys.__iter__`` — the type taken
+    from an exact ``dict``, :data:`_DICT_KEYS`, never from the holder — which on an
+    ``OrderedDict``'s view (``odict_keys``, a C subclass Python code cannot derive from) runs
+    neither that view type's own iterator nor any key's method, and yields the keys of the
+    ``dict`` table under it in that table's order; the canonical document does not depend on the
+    order (DEC-45 §3.4). ``None`` for any other type — nothing about it is read.
     """
     kind = type(ends)
     if issubclass(kind, tuple):
@@ -787,7 +817,34 @@ def _sequence_members(ends: object) -> list[object] | None:
         return list(set.__iter__(cast(set[object], ends)))
     if issubclass(kind, frozenset):
         return list(frozenset.__iter__(cast(frozenset[object], ends)))
+    if issubclass(kind, _DICT_KEYS):
+        return list(_DICT_KEYS.__iter__(ends))
+    if issubclass(kind, deque):
+        return list(deque.__iter__(cast(deque[object], ends)))
     return None
+
+
+def _emit_unread_node_declaration(ends: object, node_id: str, reading: _Reading) -> None:
+    """A node's ``ends`` of a type this path does not read → ``{from, kind: dynamic}`` (DEC-45 §3.3).
+
+    No ``condition``: a node's routing declaration has no branch name. One
+    ``routing-declaration-unreadable`` names the node by its id and the holder's type, read
+    through ``type``'s own descriptors (:func:`~gebra.extraction.base.type_identity`), and gives
+    the one reason true of every holder it can name — its type is not one this path reads —
+    chosen by no read beyond the sort's. Nothing else is read: not the holder, not the node's
+    return hint, not its name.
+    """
+    reading.conditional_edges.append(DynamicEdge(kind="dynamic", **{"from": node_id}))
+    reading.warn_unsupported(
+        "routing-declaration-unreadable",
+        f"the node's routing declaration is a {type_identity(ends)}, not a type this build "
+        "reads (a dict, tuple, list, set, frozenset, dict keys view or deque), so no target "
+        "is derived from it; the edge records that the node may route at runtime and says "
+        "nothing about targets (`kind: dynamic`)",
+        location={"node": node_id},
+        ir_partial=True,
+        node=node_id,
+    )
 
 
 def _distinct_names(members: list[object], *, unordered: bool) -> list[object]:
@@ -1088,6 +1145,11 @@ def _read_conditional_entry(
     string is refused there and a string target is read as a built-in ``str``
     (:func:`_routing_target`; DEC-38 §3.5). The labels take the same dispatch as every other
     label, and the ``ends`` mapping is read as the router's is — see :func:`_branch_ends`.
+
+    An empty ``dict`` is read as ``ends is None`` is (DEC-45 §3.1 (b)): no ``entry`` member and
+    the same construct, its ``why`` naming the empty declaration by its shape and rendering
+    neither the holder nor its type. An ``ends`` that is neither ``None`` nor a ``dict`` is
+    refused, as at a router (DEC-45 §3.2).
     """
     ends = spec.ends
     if ends is None:
@@ -1100,7 +1162,21 @@ def _read_conditional_entry(
         )
         return
     where = f"entry router {name!r}"
-    declared = _branch_ends(ends, reading, location={"branch": name, "source": START})
+    declared = _branch_ends(ends)
+    if declared is None:
+        _refuse_unread_branch(ends, where=where, workflow=workflow)
+    if not declared:
+        reading.warn_unsupported(
+            "conditional-entry-without-path-map",
+            "the entry router's declared target map is empty, which declares no targets, so "
+            "which node runs first is decided at runtime, as for an entry router with neither "
+            "a `path_map` nor a `Literal` return hint, and no entry wiring is statically "
+            "knowable from it; to declare targets, pass a non-empty `path_map`, or no "
+            "`path_map` beside a `Literal` return hint",
+            location={"branch": name, "source": START},
+            ir_partial=True,
+        )
+        return
     for declared_label, declared_target in declared:
         label = _path_map_label(declared_label, workflow=workflow, where=where)
         target = _routing_target(declared_target, workflow=workflow, where=where)
@@ -1146,30 +1222,55 @@ def _read_router(
     :func:`_branch_ends` and never through a method of its own. Each label takes §6's
     dispatch, each target the guard (:func:`_routing_target`) before :func:`_path_map_target`
     compares it with anything.
+
+    An empty ``dict`` — what an empty ``path_map``, dict or list, becomes, beside a ``Literal``
+    hint or not — is read as ``ends is None`` is (DEC-45 §3.1 (a)): the substrate routes it by
+    the router's return value, as it routes ``ends is None``, and registers no static target for
+    either, so the edge is the targetless form and the document is the ``path_map``-less twin's
+    (with no hint). Its warning is the same construct, its ``why`` naming the empty declaration
+    by its shape, never the holder or its type. An ``ends`` that is neither ``None`` nor a
+    ``dict`` is refused at the boundary (DEC-45 §3.2): the declaration binds dispatch, and an
+    unread one has no carrier. The hint and the message prefix are read before ``ends``, for
+    every router, so neither form adds a read of the routing callable or of a name.
     """
     source_id = _node_id(source, workflow=workflow, role="router source")
     where = f"router {name!r} on node {source!r}"
     hint = _router_hint(spec, reading, where=where, node=source_id)
     ends = spec.ends
     if ends is None:
-        reading.conditional_edges.append(
-            DynamicEdge(kind="dynamic", **{"from": source_id}, condition=name)
+        _emit_targetless_router(
+            reading,
+            source_id,
+            name,
+            why=(
+                "the router declares no targets — no `path_map`, no `Literal` return hint, no "
+                "`destinations=` — so which node runs next is decided at runtime; the edge "
+                "records the router and its guard, and says nothing about targets "
+                "(`kind: dynamic`)"
+            ),
         )
-        reading.warn_unsupported(
-            "router-without-declared-targets",
-            "the router declares no targets — no `path_map`, no `Literal` return hint, no "
-            "`destinations=` — so which node runs next is decided at runtime; the edge records "
-            "the router and its guard, and says nothing about targets (`kind: dynamic`)",
-            location={"branch": name, "source": source_id},
-            ir_partial=True,
-            node=source_id,
+        return
+    declared = _branch_ends(ends)
+    if declared is None:
+        _refuse_unread_branch(ends, where=where, workflow=workflow)
+    if not declared:
+        _emit_targetless_router(
+            reading,
+            source_id,
+            name,
+            why=(
+                "the router's declared target map is empty, which declares no targets, so which "
+                "node runs next is decided at runtime, as for a router with neither a `path_map` "
+                "nor a `Literal` return hint; the "
+                "edge records the router and its guard, and says nothing about targets "
+                "(`kind: dynamic`); to declare targets, pass a non-empty `path_map`, or no "
+                "`path_map` beside a `Literal` return hint"
+            ),
         )
         return
     path_map: dict[str, str] = {}
     seen_labels: set[str] = set()
-    for declared_label, target in _branch_ends(
-        ends, reading, location={"branch": name, "source": source_id}
-    ):
+    for declared_label, target in declared:
         label = _path_map_label(declared_label, workflow=workflow, where=where)
         _refuse_label_collision(label, seen_labels, workflow=workflow, where=where)
         resolved = _path_map_target(
@@ -1183,17 +1284,37 @@ def _read_router(
         if resolved is not None:
             path_map[label] = resolved
     if not path_map:
-        # Every declared label named a target with no ir 1.0 carrier, each already warned. An
-        # edge with an empty `path_map` is exactly the shape DEC-18 D4 ruled out in terms, and
-        # `kind: dynamic` would be a *stronger* claim than the declaration supports — targets
-        # were declared, they just have no carrier — so the group is not emitted at all.
+        # A non-empty declaration every label of which named a target with no carrier, each
+        # dropped with its own warning (the all-dropped rule; DEC-45 §3.9 leaves it unchanged).
+        # An empty declaration never reaches this line — it is the targetless form above — and
+        # neither does an unread one, which is refused. An edge with an empty `path_map` is
+        # exactly the shape DEC-18 D4 ruled out in terms, and `kind: dynamic` would state that
+        # targets the author declared are not statically known — at a router, whose declaration
+        # binds its dispatch, the reason DEC-45 §3.2 (b) upholds (PD-046's, weighing its option
+        # (d)) — so the group is not emitted at all.
         return
     _emit_routing(reading, source_id, path_map, hint, condition=name, where=where, codomain=True)
 
 
-def _branch_ends(
-    ends: object, reading: _Reading, *, location: Mapping[str, Any]
-) -> list[tuple[object, object]]:
+def _emit_targetless_router(reading: _Reading, source_id: str, name: str, *, why: str) -> None:
+    """``{from, kind: dynamic, condition}`` and its ``router-without-declared-targets`` (DEC-28).
+
+    The form of a router whose ``ends`` is ``None`` and, since DEC-45 §3.1 (a), of one whose
+    ``ends`` is an empty ``dict``; the two differ in the warning's ``why`` alone.
+    """
+    reading.conditional_edges.append(
+        DynamicEdge(kind="dynamic", **{"from": source_id}, condition=name)
+    )
+    reading.warn_unsupported(
+        "router-without-declared-targets",
+        why,
+        location={"branch": name, "source": source_id},
+        ir_partial=True,
+        node=source_id,
+    )
+
+
+def _branch_ends(ends: object) -> list[tuple[object, object]] | None:
     """A ``BranchSpec.ends`` mapping as ``(label, target)`` pairs, read without running it.
 
     The substrate builds this member as a ``dict`` — a copy of the declared ``path_map``, the
@@ -1201,33 +1322,40 @@ def _branch_ends(
     when the ``path_map`` was a ``dict`` subclass that overrides it. So the mapping is admitted
     by ``issubclass(type(ends), dict)`` and read as ``dict.items(ends)``, which iterates the
     hash table directly: a subclass's own ``items``, ``__iter__``, ``__len__`` or ``__bool__``
-    never runs (measured in the re-probe PD-067 records). A member that is not a ``dict`` —
-    reachable through a ``path_map`` whose own ``copy()`` returns something else, or a
-    ``BranchSpec`` assigned into ``builder.branches`` by hand — is warned as unreadable and
-    declares nothing, which leaves the router to the existing all-dropped rule: no edge for a
-    group none of whose declared targets this build can carry, the reading the module already
-    takes for a group whose every target is the reserved START. Two cases differ in what they
-    were before EX-27. A member that is no mapping at all (a tuple) cannot compile, and the
-    old bound ``items()`` raised an ``AttributeError`` out of ``extract()``. A mapping that
-    is not a ``dict`` compiles and routes — the substrate's ``validate()`` and
-    ``BranchSpec.run`` use only its ``values()`` and ``items()`` — and the old read ran its
-    own ``items()``, user code the ruled read does not run, and emitted the edge; it is now
-    warned and omitted, which moves that graph's ``graph_version`` (the CHANGELOG names it).
-    DEC-18 D4 rules ``path_map: {}`` and edge omission out for the *targetless* conditional
-    edge; whether omission is the right posture for declared targets held where they cannot
-    be read without running the holder's code is not ruled anywhere, so this is recorded as
-    the existing posture applied, not generalized.
+    never runs (measured in the re-probe PD-067 records), and the entries are what it stores —
+    the substrate's own reading follows the holder's methods, so a subclass that answers
+    otherwise is read by what it stores (DEC-45 §3.4). An empty list is an empty declaration.
+
+    ``None`` when the member is not a ``dict`` — reachable through a ``path_map`` whose own
+    ``copy()`` returns something else, or a ``BranchSpec`` assigned into ``builder.branches`` by
+    hand: nothing about it is read but its type, and both callers refuse it
+    (:func:`_refuse_unread_branch`). Before EX-37 such a member was warned and omitted
+    (``0.2.0``), and before EX-27 its own ``items()`` was run (``0.1.1``).
     """
     if issubclass(type(ends), dict):
         return list(dict.items(cast(dict[object, object], ends)))
-    reading.warn_unsupported(
-        "routing-declaration-unreadable",
-        f"the router's declared targets are held in a {type_identity(ends)}, which is not a "
-        "dict, so reading them would run its own code; no routing edge is derived from them",
-        location=location,
-        ir_partial=True,
+    return None
+
+
+def _refuse_unread_branch(ends: object, *, where: str, workflow: object) -> NoReturn:
+    """Refuse a router's or the conditional entry's ``ends`` of a type this path does not read.
+
+    DEC-45 §3.2: the declaration binds dispatch — the substrate maps a returned label through
+    it — and the IR can carry a declared target set only as read, so a holder that is neither
+    ``None`` nor a ``dict`` is refused at the object boundary, by its type alone, empty or not.
+    The message names the router (``where``, already rendered for every router), the holder's
+    type through ``type``'s own descriptors, and the remedy.
+    """
+    raise ExtractionError.for_object(
+        workflow,
+        f"{where} holds its declared targets in a {type_identity(ends)}, which is not a dict; "
+        "a router's declared targets bind its dispatch and this build reads them only from a "
+        "dict, so the declaration has no carrier and is refused by its type alone, empty or "
+        "not (INTROSPECTION-SPEC §3, DEC-45 §3.2) — pass the targets as a dict `path_map` "
+        "(LangGraph converts a list of target names to one)",
+        reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
+        family=ObjectFamily.BUILDER,
     )
-    return []
 
 
 def _router_hint(spec: Any, reading: _Reading, *, where: str, node: str | None) -> RouterHint:

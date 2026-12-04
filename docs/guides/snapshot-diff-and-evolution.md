@@ -163,7 +163,13 @@ the envelope is outside its own hash scope: True
 A second call on an unchanged definition records nothing and reports the version the store
 already holds. That is the policy, not a coincidence: the label counts *changes*, so a
 definition that did not change does not get a new one, and CI can call `snapshot` on every
-build without growing a store of duplicates.
+build without growing a store of duplicates. An exception is a release that changes what extraction
+writes, which its CHANGELOG names (EXTRACTOR-API-FREEZE §3); DEC-45 is one: since DEC-45 a
+router with an empty `path_map`, or a node whose `destinations=` holds a dict keys view, a
+`deque` or a type extraction does not read, extracts with an edge the earlier releases did not
+write, so an unedited workflow of one of those shapes re-extracts to a different document (an
+S move; the CHANGELOG entry names the shapes). Such a re-snapshot records
+that S move once.
 
 The digest is a content hash of the core IR and of nothing else — the envelope that carries
 the label and the provenance is outside the scope, which is why the recomputed digest above
@@ -991,7 +997,8 @@ Everything above, as the order of operations a reviewer can follow:
    already depended on — but do not skip the `+` lines either: an added edge can close a cycle
    through nodes that were never in one, which is a new P-02 obligation for that cycle and a new
    P-06 one for any effect-tagged node now inside it, with no `-` or `~` line anywhere in the
-   diff. A `[dynamic]` line is a router the static picture cannot follow at all — read it
+   diff. A `[dynamic]` line is a source — a router, or a node whose routing declaration extraction
+does not read — the static picture cannot follow at all; read it
    beside the `dynamic_dependent` list on the new version's P-01 witness.
 6. **Then verify the new version.** The diff and the validators answer different questions, and
    two of the four changes this page calls out only become findings on the second one.

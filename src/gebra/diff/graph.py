@@ -47,9 +47,9 @@ authored ``from`` verbatim, so a consumer reads authored facts off attributes an
 never reconstructs them from the sentinel-mapped heads.
 
 **A ``dynamic`` edge is carried on its source vertex, never as an ``nx`` edge** (ruled —
-PD-059, card SD-13). The kind (ir 1.1 — DEC-28) has no head at all: it declares that a
-router's target set is not statically known, and an ``nx`` edge needs two endpoints. The
-graph adopts PROPERTY-CATALOG-SPEC §0.3's convention — "a ``dynamic`` edge contributes NO
+PD-059, card SD-13). The kind (ir 1.1 — DEC-28) has no head at all: it declares that its
+source's target set is not statically known — a router's, or, since DEC-45, a node's — and an
+``nx`` edge needs two endpoints. The graph adopts PROPERTY-CATALOG-SPEC §0.3's convention — "a ``dynamic`` edge contributes NO
 member to $G$; its source participates" — for this builder by PD-059 (§0.3 itself binds the
 catalog's builders of $G$, which this graph is not), the way the shared validator model
 applies it (:attr:`gebra.verify.graph.GraphModel.dynamic_sources` — the convention, not the

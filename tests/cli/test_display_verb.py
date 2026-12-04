@@ -196,9 +196,7 @@ def test_a_dynamic_bearing_document_emits_a_diagram(run_cli: RunCli) -> None:
     assert result.stderr == ""
     assert "%% ir_version: 1.1" in result.stdout
     assert '  n_plan["plan [D1]"]' in result.stdout
-    assert (
-        "dynamic dispatch - plan: 1 dynamic router, targets not statically known" in result.stdout
-    )
+    assert "dynamic dispatch - plan: 1 dynamic edge, targets not statically known" in result.stdout
     assert "-.->" not in result.stdout, "a headless edge was drawn as an arrow"
     check_mermaid(result.stdout)
 

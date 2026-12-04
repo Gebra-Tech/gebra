@@ -10,8 +10,8 @@ unresolved targets | 2 dynamic-dependent nodes
     orphan check            evaluated — no node stands outside every edge
     reference check         evaluated — every edge and path_map target resolves
     dynamic-dependent       2 top-level nodes beside the list above that no declared START-path 
-reaches: a reachable dynamic router may dispatch to them, so their reachability is neither claimed 
-nor denied here, and P-04 generates no obligation for their reads: book_leg, collect
+reaches: a `dynamic` edge from a reachable node declares no targets, so their reachability is 
+neither claimed nor denied here, and P-04 generates no obligation for their reads: book_leg, collect
 
 P-02 termination-witness — pass  [DEFENSIBLE]
   witness                 0 declared witnesses in the inventory | acyclicity certificate present
@@ -32,8 +32,8 @@ P-04 dataflow-completeness — fail  (1 finding: 1 fatal)
     reading node            plan
     shortest path           START -> plan
     finding                 State key is read on a path where nothing writes it
-    outside static coverage book_leg — top-level readers no declared START-path reaches (reachable 
-only through a dynamic router); no analysis in this run covers their reads
+    outside static coverage book_leg — top-level readers no declared START-path reaches (reachable, 
+if at all, only through a `dynamic` edge's source); no analysis in this run covers their reads
 
 P-05 guard-exhaustiveness — not checked  [deferred-to-phase-1]
   status                  no verdict was reached — this is not a pass: it has no validator in this 

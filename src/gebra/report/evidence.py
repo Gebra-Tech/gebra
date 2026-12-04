@@ -108,9 +108,9 @@ def _well_formedness_lines(witness: WellFormednessWitness) -> list[tuple[str, st
                 "dynamic-dependent",
                 (
                     f"{_plural(len(witness.dynamic_dependent), 'top-level node')} beside the "
-                    "list above that no declared START-path reaches: a reachable dynamic router "
-                    "may dispatch to them, so their reachability is neither claimed nor denied "
-                    "here, and P-04 generates no obligation for their reads: "
+                    "list above that no declared START-path reaches: a `dynamic` edge from a "
+                    "reachable node declares no targets, so their reachability is neither "
+                    "claimed nor denied here, and P-04 generates no obligation for their reads: "
                     f"{_listed(witness.dynamic_dependent)}"
                 ),
             )
@@ -319,8 +319,8 @@ def _outside_static_coverage_phrase(readers: tuple[str, ...]) -> str:
     """
     return (
         f"{_plural(len(readers), 'top-level node')} with declared reads that no START-path of "
-        "the static graph reaches — reachable only through a dynamic router, so no analysis in "
-        f"this run covers those reads: {_listed(readers)}"
+        "the static graph reaches — reachable, if at all, only through a `dynamic` edge's "
+        f"source, so no analysis in this run covers those reads: {_listed(readers)}"
     )
 
 
@@ -334,7 +334,8 @@ def _contained_readers_phrase(readers: tuple[str, ...]) -> str:
     """
     return (
         f"{_plural(len(readers), 'contained node')} with declared reads that no START-path of "
-        "the static graph reaches — answered by the containment root, not by a dynamic router, "
+        "the static graph reaches — answered by the containment root, not by a `dynamic` edge's "
+        "source, "
         f"so no obligation was raised and no analysis in this run covers those reads: "
         f"{_listed(readers)}"
     )

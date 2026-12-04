@@ -751,8 +751,9 @@ and comparing two recorded digests is a provenance check, not a verdict. Every p
 carries its claim class, exactly as the terminal renderer does (PD-034, WA-06).
 
 **Every document the loaders accept has a diagram.** An `ir_version` 1.1 document — one
-carrying a `dynamic` edge (DEC-28) — draws like any other since CLI-11: the headless router
-edge is carried on its source, as a marker on that vertex's label and a rendered dispatch note
+carrying a `dynamic` edge (DEC-28) — draws like any other since CLI-11: the headless `dynamic`
+edge — a router's or, since DEC-45, a node's — is carried on its source, as a marker on that
+vertex's label and a rendered dispatch note
 naming the source and stating that no arrow is drawn (DIAGRAM-STYLE-GUIDE §3.3, PD-060). No
 head is invented and no target set implied, so nothing the document declares is dropped and
 nothing it does not declare is drawn.
@@ -1179,7 +1180,7 @@ a model built past validation. `display` still declines the document on DIAGRAM-
 
 **CLI-11 (the `dynamic` edge in `gebra display`) — landed 2026-09-14**, the fourth post-final
 landing note under §6 item 3 of the promotion record (a card plus a note here; no contract of
-this document moves). PD-060 rules the headless router edge's drawn form — carried on its
+this document moves). PD-060 rules the headless `dynamic` edge's drawn form — carried on its
 source as a `[Dn]` marker and a rendered dispatch note, so no vertex is invented (DEC-26 §3)
 and no target set implied (DEC-28) — and amends DIAGRAM-STYLE-GUIDE §3 accordingly, §3.4 now
 declining nothing. So `gebra display` emits a diagram for a `dynamic`-bearing ir 1.1 document,

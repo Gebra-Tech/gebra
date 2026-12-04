@@ -477,12 +477,13 @@ to identical documents and carry identical versions (§6.6).
   DEC-10's, and it is what makes a `graph_version` comparable over time: `ir_version` sits
   inside the hashed payload, where it firewalls false equality across format versions.
 
-Two minors exist. `ir_version` `"1.1"` adds a fourth edge kind, `dynamic`, for a router whose
-target set is not statically knowable (§8; DEC-28). `gebra.extract()` stamps `"1.1"` only if
-the document actually contains such an edge, and `"1.0"` otherwise — §8's minimal-stamping
-rule, which binds **emitters** and not documents (a hand-written document may stamp higher; see
-the floor below). In this release a 1.1 document is **extracted, verified, snapshotted and
-diffed** like any other: P-01, P-02, P-04 and P-06 read the `dynamic` edge under one ruled
+Two minors exist. `ir_version` `"1.1"` adds a fourth edge kind, `dynamic`, for a source whose
+target set is not statically knowable — a router that declares no targets (§8; DEC-28), or,
+since DEC-45, a node whose routing declaration extraction does not read. `gebra.extract()` stamps
+`"1.1"` only if the document actually contains such an edge, and `"1.0"` otherwise — §8's
+minimal-stamping rule, which binds **emitters** and not documents (a hand-written document may stamp
+higher; see the floor below). In this release a 1.1 document is **extracted, verified, snapshotted
+and diffed** like any other: P-01, P-02, P-04 and P-06 read the `dynamic` edge under one ruled
 convention, described in
 [the extraction tutorial](../tutorials/extract-your-first-ir.md#a-dynamic-edge-and-what-the-validators-make-of-it)
 (P-08 reads no edge), and a diff carries it as an edge with no target —

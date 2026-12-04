@@ -732,14 +732,16 @@ class _Topology:
     entry: frozenset[str] = frozenset()
     finish: frozenset[str] = frozenset()
     dynamic_sources: frozenset[str] = frozenset()
-    """Nodes the builder reading recorded as ``kind: dynamic`` sources (ir 1.1 — DEC-28).
+    """Nodes the builder reading recorded as ``kind: dynamic`` sources (ir 1.1 — DEC-28, DEC-45).
 
     Not a fifth thing to compare — the reason the comparison is **declined** on such a document
     (:func:`_cross_check`). §1 rule 3 grades the drawing "heuristic for dynamic branches" (§4.2's own words: "invents implicit conditional edges", "demoted to a cross-check"); what
-    is measured rather than inferred is how far that reaches, and it is further than the router:
-    at the pinned substrate a graph with a targetless router draws ``__start__ → router`` and
-    ``router → __end__`` and **nothing else at all**, dropping every declared edge downstream —
-    so the drawn reading is not a cross-check on this document, it is a different graph.
+    is measured rather than inferred is how far that reaches at each source. At the pinned
+    substrate a graph with a router that has no ``path_map`` draws ``__start__ → router`` and
+    ``router → __end__`` and **nothing else at all**, dropping every declared edge downstream; an
+    empty ``path_map`` draws no edge out of the router; and a node whose routing declaration is
+    not read draws the targets the substrate registered for rendering (DEC-45 §3.5). In none of
+    the three does the document carry targets at the source to compare the drawn ones with.
     """
 
     def reading(self) -> dict[str, Any]:
@@ -790,22 +792,26 @@ def _cross_check(
     if builder_side.dynamic_sources:
         # §4.3 rule 2 is a SHOULD, and `CrossCheck.declined` exists so that "no divergence
         # warning" never silently means "no comparison ran". Declining rather than comparing is
-        # the honest outcome here for a measured reason, not a stylistic one: on a document with
-        # a targetless router the drawing does not merely guess the router's branch (§4.2's
-        # named heuristic) — it stops there, and every declared edge beyond it is missing from
-        # the drawn set. Comparing would report the drawing's own limit as a topology
-        # disagreement, on every map-reduce workflow, forever.
+        # the honest outcome here for a measured reason, not a stylistic one: a `dynamic` edge
+        # declares no target, so the document has nothing at its source for the drawn edges to
+        # be compared with. What the drawing does there depends on the source (measured): at a
+        # router with no `path_map` it stops, and every declared edge beyond it is missing from
+        # the drawn set; at an empty `path_map` it draws no edge out of the router; at a node's
+        # unread routing declaration it draws the targets the substrate registered for rendering
+        # (DEC-45 §3.5, §5 rows 5 and 12). Comparing would report that difference as a topology
+        # disagreement on every such workflow. The reason below is decided from the document
+        # alone — no declaration is read again to choose it — and is true of every source.
         return (
             CrossCheck(
                 performed=False,
                 xray=CROSS_CHECK_XRAY,
                 declined=(
-                    "the builder declares a router with no static target set "
-                    f"({', '.join(sorted(builder_side.dynamic_sources))}), so `get_graph()`'s "
-                    "bounded symbolic execution stops at it and the drawn edge set omits the "
-                    "declared topology beyond it; §4.2 grades the drawing heuristic for dynamic "
-                    "branches, and a comparison against it would report that limit as a "
-                    "divergence"
+                    "the document carries a `kind: dynamic` edge from "
+                    f"({', '.join(sorted(builder_side.dynamic_sources))}), which declares no "
+                    "target for its source, so the document has no targets on that edge for the "
+                    "drawn edges to be compared with; §4.2 grades the drawing heuristic for "
+                    "dynamic branches, and a comparison would report the drawing's reading of "
+                    "that source as a divergence"
                 ),
             ),
             (),

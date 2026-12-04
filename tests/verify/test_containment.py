@@ -735,7 +735,7 @@ def test_the_dataflow_lines_name_the_contained_readers_as_a_coverage_gap() -> No
     assert lines["contained readers"].endswith(": n/%seq[0]")
     assert "no analysis in this run covers those reads" in lines["contained readers"]
     assert "containment root" in lines["contained readers"]
-    assert "not by a dynamic router" in lines["contained readers"]
+    assert "not by a `dynamic` edge's source" in lines["contained readers"]
     assert witness_summary(witness) == "0 (reader, key) obligations covered | 1 contained reader"
 
 

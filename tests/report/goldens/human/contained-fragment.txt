@@ -30,8 +30,8 @@ P-04 dataflow-completeness — pass  [DEFENSIBLE-A]
     coverage                1 (reader, key) obligation covered
     covered                 %seq[1] reads query <- covered by START (boundary source)
     contained readers       1 contained node with declared reads that no START-path of the static 
-graph reaches — answered by the containment root, not by a dynamic router, so no obligation was 
-raised and no analysis in this run covers those reads: %seq[1]/%map[docs]
+graph reaches — answered by the containment root, not by a `dynamic` edge's source, so no obligation
+was raised and no analysis in this run covers those reads: %seq[1]/%map[docs]
 
 P-05 guard-exhaustiveness — not checked  [deferred-to-phase-1]
   status                  no verdict was reached — this is not a pass: it has no validator in this 

@@ -63,7 +63,13 @@ class ExtractionErrorReason(str, Enum):
             ``int``, an ``IntEnum`` or ``Flag`` member, an enum whose stored value is not an
             exact ``str``, an enum with an MRO-shadowed ``_value_`` — is refused rather than
             coerced (DEC-32, amended by DEC-38); the message names the label's type and the
-            admitted form, never a rendering of the label. The same reasoning as
+            admitted form, never a rendering of the label. A ruling also leaves the routing
+            declaration of a ``.branches`` router or of the conditional entry without a carrier
+            when its ``BranchSpec.ends`` is neither ``None`` nor a ``dict`` — reached through a
+            ``path_map`` whose own ``copy()`` returns something else, or a ``BranchSpec``
+            assigned by hand: the declaration binds dispatch and is not read, so it is refused
+            by its type alone, empty or not (DEC-45 §3.2); the message names the router, the
+            holder's type and the remedy, a ``dict`` ``path_map``. The same reasoning as
             :data:`EXTRACTOR_NOT_REGISTERED`, one level in: a caller can do nothing about it
             short of changing the declaration, so the two share a message shape and differ
             only in what the message names.

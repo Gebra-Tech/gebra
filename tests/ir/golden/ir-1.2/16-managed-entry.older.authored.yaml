@@ -1,0 +1,19 @@
+# Companion of IR 1.2 conformance vector 16 — the older document of the pair (not a vector).
+# IR-SPEC §8 (the format-migration pair); DEC-43 §3.1, §3.5. README.md in this directory.
+#
+# The older document of vector 16's pair as DEC-43 §3.5 describes it, written here by hand: the
+# managed key held nowhere, so no `state` member (every release writes none for a Σ with no
+# entry — DEC-43 §3.3), the declared `input` as written, the floor "1.0". Vector 16
+# down-projected to "1.1" and restamped at "1.0" is this document byte for byte, with this
+# digest. Nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.0"
+entry: agent
+finish: tools
+nodes:
+  - id: agent
+    annotations: {input: [remaining_steps]}
+  - id: tools
+edges:
+  - from: agent
+    to: tools

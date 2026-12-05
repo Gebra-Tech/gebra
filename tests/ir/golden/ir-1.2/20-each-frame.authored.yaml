@@ -1,0 +1,26 @@
+# IR 1.2 conformance vector 20 — ids carrying `each`: an `each` frame holding a binding.
+# DEC-40 §3.5 ("an each holding a binding (`%each[0]/%bind[0]`)"); IR-SPEC §5.1, §5.2 (`each`
+# names the one runnable a `RunnableEach` maps over — the `bind` rule), §8 part B "Vectors".
+# README.md in this directory.
+#
+# The chain `prompt | model.bind(stop=["\n"]).map()`: the `RunnableEach` is the chain's second
+# step, `%seq[1]`; its one child is the binding `%seq[1]/%each[0]`, whose bound model
+# `%seq[1]/%each[0]/%bind[0]` carries its configuration digest. The ids beneath the frame are the
+# 1.2 construct; the down-projection removes them and keeps `%seq[1]`. The digests are opaque
+# strings here. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: "%seq[0]"
+finish: "%seq[1]"
+nodes:
+  - id: "%seq[0]"
+    annotations:
+      prompt_digest: "sha256:8d250289fc78df93239f8d7ae7bc80113e02245db5e1be3b7a884c0002b7329a"
+  - id: "%seq[1]"
+  - id: "%seq[1]/%each[0]"
+  - id: "%seq[1]/%each[0]/%bind[0]"
+    annotations:
+      config_digest: "sha256:1544e69135dc17185b570e04671708a0a5aaed4ebc8faf1ec1f41630ab533aa2"
+edges:
+  - from: "%seq[0]"
+    to: "%seq[1]"

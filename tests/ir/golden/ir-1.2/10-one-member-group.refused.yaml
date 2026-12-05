@@ -1,0 +1,23 @@
+# IR 1.2 conformance vector 10 — a document carrying a one-member group, refused at load.
+# DEC-40 §3.3 (the first validity MUST: "every group has two or more members"); IR-SPEC §3.11
+# Validity, §8 part B "Vectors". README.md in this directory.
+#
+# Vector 09's document with `barriers: [[draft]]` written on `review`. A group of one is the plain
+# edge itself — a second canonical form of one wiring fact — so a loader refuses it through every
+# ingestion path, naming the group and its member count; it is never repaired. It has no
+# canonical form, so this vector is the authored document alone. Hand-authored IR; nothing is
+# extracted. A change to it is a WA-05 golden-file event.
+ir_version: "1.2"
+entry: draft
+finish: publish
+nodes:
+  - id: draft
+  - id: review
+    barriers:
+      - [draft]
+  - id: publish
+edges:
+  - from: draft
+    to: review
+  - from: review
+    to: publish

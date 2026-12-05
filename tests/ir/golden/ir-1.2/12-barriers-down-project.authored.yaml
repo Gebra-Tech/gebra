@@ -1,0 +1,28 @@
+# IR 1.2 conformance vector 12 — a `barriers` entry that down-projects away to the 1.1 bytes.
+# DEC-40 §3.3 (Down-projection: "remove the member — the `subgraph` pattern; the result is
+# byte-equal to the 1.1 document apart from `ir_version` … and byte-identical once restamped at
+# its own floor"), §3.7; IR-SPEC §3.11, §8 part B "Vectors". README.md in this directory.
+#
+# `merge` carries one group, {fetch_docs, fetch_web}, and routes at run time (a `dynamic` edge),
+# so the document without the group is a 1.1 document. Its companion triple
+# `12-barriers-down-project.older.*` is that 1.1 document — the document a 1.1 build writes for
+# the same source, written here by hand — and the down-projection of this vector to "1.1",
+# restamped at "1.1", is it byte for byte.
+# Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [fetch_web, fetch_docs]
+finish: []
+nodes:
+  - id: fetch_docs
+  - id: fetch_web
+  - id: merge
+    barriers:
+      - [fetch_web, fetch_docs]
+edges:
+  - from: fetch_docs
+    to: merge
+  - from: fetch_web
+    to: merge
+  - from: merge
+    kind: dynamic

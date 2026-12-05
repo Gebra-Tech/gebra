@@ -1,0 +1,1 @@
+{"edges":[{"from":"fetch_docs","to":"merge"},{"from":"fetch_web","to":"merge"},{"from":"merge","kind":"dynamic"}],"entry":["fetch_docs","fetch_web"],"finish":[],"ir_version":"1.2","nodes":[{"id":"fetch_docs"},{"id":"fetch_web"},{"barriers":[["fetch_docs","fetch_web"]],"id":"merge"}]}

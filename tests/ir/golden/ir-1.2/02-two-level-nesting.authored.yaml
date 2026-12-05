@@ -1,0 +1,40 @@
+# IR 1.2 conformance vector 02 — a two-level nesting.
+# DEC-39 §3.1–§3.2; IR-SPEC §3.8 ("A node of the subdocument MAY itself carry a `subgraph`"), §7
+# (H3), §8 part A "Vectors". README.md in this directory.
+#
+# `trip` mounts a child whose node `trip/flights` mounts a grandchild. Each level is a document
+# of its own: the child declares its own runtime (an interrupt naming its own node, its own
+# checkpointer), and every id is the node's full path from the root. H3, two levels: `trip` is a
+# proper prefix of every id beneath it, `trip/flights` of every id in the grandchild, and of
+# nothing else. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: plan
+finish: trip
+nodes:
+  - id: trip
+    subgraph:
+      entry: trip/flights
+      finish: trip/review
+      runtime:
+        interrupts: {before: [trip/review]}
+        checkpointer: {present: true}
+      nodes:
+        - id: trip/review
+        - id: trip/flights
+          subgraph:
+            entry: trip/flights/search
+            finish: [trip/flights/pick]
+            nodes:
+              - id: trip/flights/search
+              - id: trip/flights/pick
+            edges:
+              - from: trip/flights/search
+                to: trip/flights/pick
+      edges:
+        - from: trip/flights
+          to: trip/review
+  - id: plan
+edges:
+  - from: plan
+    to: trip

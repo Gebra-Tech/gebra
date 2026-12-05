@@ -1,0 +1,1 @@
+{"edges":[{"from":"draft","to":"review"},{"from":"research","to":"review"},{"from":"review","to":"publish"}],"entry":["draft","research"],"finish":"publish","ir_version":"1.2","nodes":[{"id":"draft"},{"id":"publish"},{"id":"research"},{"barriers":[["draft","research"]],"id":"review"}]}

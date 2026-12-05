@@ -1468,3 +1468,44 @@ def test_a_subgraph_level_is_canonicalized_by_the_same_rules_recursively() -> No
         '"entry":"a/b/y","finish":"a/b/y","nodes":[{"id":"a/b/y"}]}},{"id":"a/c"}],'
         '"state":{"k":"str"}}'
     ) in blob
+
+
+# ── The IR 1.2 conformance vectors (IR-10; DEC-39 §3.2, DEC-40 §3.8; §1.3's golden vectors) ──
+#
+# ``golden/ir-1.2/`` holds one authored → canonical → digest triple per accepted vector, and two
+# companion triples (its README states the set and the count; ``test_ir_1_2_vectors.py`` checks
+# what each vector is for). Every triple is re-derived here exactly as vector 001 is: the
+# committed canonical file compared whole, the digest string-compared (§1.2).
+
+VECTOR_DIR = GOLDEN_DIR / "ir-1.2"
+VECTOR_TRIPLES = sorted(VECTOR_DIR.glob("*.authored.yaml"))
+
+
+def test_the_ir_1_2_vector_triples_are_present_and_complete() -> None:
+    """Eighteen accepted vectors and two companions; no canonical file without its source."""
+    assert len(VECTOR_TRIPLES) == 20
+    stems = {path.name.removesuffix(".authored.yaml") for path in VECTOR_TRIPLES}
+    canonical_files = {
+        path.name.removesuffix(".canonical.json") for path in VECTOR_DIR.glob("*.canonical.json")
+    }
+    digest_files = {path.name.removesuffix(".digest") for path in VECTOR_DIR.glob("*.digest")}
+    assert canonical_files == digest_files == stems
+
+
+@pytest.mark.parametrize(
+    "authored", VECTOR_TRIPLES, ids=lambda path: path.name.removesuffix(".authored.yaml")
+)
+def test_every_ir_1_2_vector_reproduces_byte_exactly(authored: Path) -> None:
+    """Authored surface → the committed canonical bytes, byte for byte, and → the committed
+    digest by recompute-and-string-compare. The committed bytes are themselves canonical: loaded
+    and re-serialized, they come back unchanged."""
+    stem = authored.name.removesuffix(".authored.yaml")
+    expected = (VECTOR_DIR / f"{stem}.canonical.json").read_bytes()
+    digest = (VECTOR_DIR / f"{stem}.digest").read_text(encoding="ascii").strip()
+    ir = load_ir(yaml.safe_load(authored.read_text(encoding="utf-8")))
+
+    assert canonical_bytes(ir) == expected
+    assert graph_version(ir) == digest
+    assert DIGEST_GRAMMAR.match(digest)
+    assert verify_graph_version(ir, digest)
+    assert canonical_bytes(WorkflowIR.model_validate_json(expected)) == expected

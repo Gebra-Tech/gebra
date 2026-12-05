@@ -1,0 +1,1 @@
+{"edges":[{"from":"agent","to":"tools"}],"entry":"agent","finish":"tools","ir_version":"1.2","nodes":[{"annotations":{"input":["remaining_steps"]},"id":"agent"},{"id":"tools"}],"state":{"remaining_steps":{"managed":true,"type":"int"}}}

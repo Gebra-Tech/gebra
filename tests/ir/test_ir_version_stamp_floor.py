@@ -75,7 +75,10 @@ from tests._corpus import census
 from tests.ir.test_node_id_uniqueness import (
     CANONICAL_ENTRIES,
     CANONICAL_FINGERPRINT,
+    CANONICAL_FINGERPRINT_BEFORE_IR_10,
+    IR_1_2_VECTOR_ROWS,
     _canonical_table,
+    _fingerprint,
     _ir_blocks,
 )
 
@@ -126,7 +129,9 @@ MINIMALLY_STAMPED: Final = json.dumps({**json.loads(OVER_STAMPED), "ir_version":
 #:
 #: The cost of the reuse, stated rather than hidden: this pin is **not** independent of
 #: IR-07's. A legitimate re-base of that constant moves both cards' no-move claims at once,
-#: with no second signal — so the justification recorded there has to cover both.
+#: with no second signal — so the justification recorded there has to cover both. IR-10's
+#: re-base (its vectors joined the table) carries one: the rows outside ``golden/ir-1.2/`` must
+#: still render to the value both pins held before it, asserted in both tests.
 STAMP_FLOOR_FINGERPRINT: Final = CANONICAL_FINGERPRINT
 
 # The vendored corpus census DEC-34 §4 measured at ratification (78 payloads over 71 files)
@@ -443,9 +448,11 @@ def test_no_canonical_byte_or_digest_moves() -> None:
     The table is rendered fresh and fingerprinted; the constant it is compared against was
     captured from this build before IR-07's constraint landed, and this card is the second
     validation tightening to leave it where it was. Regenerate deliberately, never to make
-    this pass: a move here means either a re-vendored corpus (WA-04, R-05 sign-off) or a
-    canonicalization change (WA-05 justification + an ``ir_version`` bump, DEC-09) — and
-    neither is what a stamp floor is.
+    this pass: a move here means a re-vendored corpus (WA-04, R-05 sign-off), a
+    canonicalization change (WA-05 justification + an ``ir_version`` bump, DEC-09), or a
+    golden added to the set — none of them what a stamp floor is. IR-10 moved it the third
+    way (its 1.2 vectors joined the table, 87 → 107 rows); the 87 earlier rows still render
+    to the value before it, asserted below as the re-base's second signal.
     """
     table = _canonical_table()
     rendered = "\n".join(table) + "\n"
@@ -457,6 +464,8 @@ def test_no_canonical_byte_or_digest_moves() -> None:
         "committed golden. IR-08 adds validation only — it touches no field, no "
         f"serialization rule and no hash input. The table as rendered now:\n{rendered}"
     )
+    earlier = [row for row in table if not row.startswith(IR_1_2_VECTOR_ROWS)]
+    assert _fingerprint(earlier) == CANONICAL_FINGERPRINT_BEFORE_IR_10
 
 
 def test_the_floor_itself_bumped_nothing_and_the_1_2_event_bumps_once() -> None:

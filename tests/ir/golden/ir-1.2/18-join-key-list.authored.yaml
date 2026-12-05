@@ -1,0 +1,23 @@
+# IR 1.2 conformance vector 18 — a list `join_key`.
+# DEC-40 §3.2 ("the list form is a composite key"); IR-SPEC §3.10, §6.2 (the list form is
+# set-valued — sorted, never deduplicated), §6.3, §8 part B "Vectors". README.md in this directory.
+#
+# The same join as vector 17 keyed by a composite key, `destination_city` and `day`, written in
+# two orders; canonicalization sorts each list, so the three declarations serialize alike.
+# Carried, not read: P-11 stays not implemented. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [flights, hotels]
+finish: merge
+nodes:
+  - id: flights
+    annotations: {join_key: [destination_city, day]}
+  - id: hotels
+    annotations: {join_key: [day, destination_city]}
+  - id: merge
+    annotations: {join_key: [destination_city, day]}
+edges:
+  - from: flights
+    to: merge
+  - from: hotels
+    to: merge

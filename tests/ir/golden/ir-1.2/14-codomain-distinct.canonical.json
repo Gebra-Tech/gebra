@@ -1,0 +1,1 @@
+{"edges":[{"codomain":["approve","escalate","reject"],"condition":"verdict(request)","from":"triage","kind":"conditional","path_map":{"approve":"book","reject":"END"}}],"entry":"triage","finish":"book","ir_version":"1.2","nodes":[{"id":"book"},{"id":"triage"}]}

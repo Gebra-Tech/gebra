@@ -1,0 +1,24 @@
+# IR 1.2 conformance vector 11 — a document carrying an empty group, refused at load.
+# DEC-40 §3.3 (the first validity MUST; "the empty group the substrate admits is
+# `unsupported-construct` and has no carrier"); IR-SPEC §3.11 Validity, §8 part B "Vectors".
+# README.md in this directory.
+#
+# Vector 09's document with `barriers: [[]]` written on `review` — one group with no member. It
+# is not the empty outer array, which is the member's absence (IR-SPEC §6.3). A loader refuses it
+# through every ingestion path, naming the group and its member count; it is never repaired. It
+# has no canonical form, so this vector is the authored document alone. Hand-authored IR;
+# nothing is extracted. A change to it is a WA-05 golden-file event.
+ir_version: "1.2"
+entry: draft
+finish: publish
+nodes:
+  - id: draft
+  - id: review
+    barriers:
+      - []
+  - id: publish
+edges:
+  - from: draft
+    to: review
+  - from: review
+    to: publish

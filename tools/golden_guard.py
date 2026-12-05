@@ -10,7 +10,8 @@ job in ``ci.yml`` now runs this tool on every push and pull request, ending the 
 
 * ``tests/extraction/golden/`` — the extractor-conformance goldens (EX-14);
 * ``tests/version_drift/golden/`` — the drift-suite goldens (GOV-05/06);
-* ``tests/ir/golden/`` — golden vector 001 and the round-trip goldens (IR-05).
+* ``tests/ir/golden/`` — golden vector 001 and the round-trip goldens (IR-05), and under
+  ``ir-1.2/`` the ``ir_version`` 1.2 conformance vectors (IR-10).
 
 WA-05's fourth class, the DoD snapshots, has no committed surface: the DoD scenario builds
 its snapshots at run time under a temporary directory (SD-09). If one is ever committed,

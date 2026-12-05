@@ -34,6 +34,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entry; any other `state` stays, less its managed entries, and an authored `state: {}` is kept
   as written. The stamp is left as it is. A 1.2 document whose every node lies beneath such a
   frame has no projection — a document needs a node — and is refused with `ValueError`.
+- **The `ir_version` 1.2 conformance and nesting vectors** (card IR-10; DEC-39 §3.2, DEC-40
+  §3.8, DEC-43 §3.5). `tests/ir/golden/ir-1.2/` holds 21 hand-authored vectors, one for each
+  construct the card lists from the 1.2 records, the comparator vector PD-069 §14 routed to it
+  included — eighteen authored → canonical → digest
+  triples (sixteen stamped `"1.2"`, two forms that carry no 1.2 construct stamped `"1.0"`) and
+  three documents a loader refuses — beside two companion documents, the older side of a
+  format-migration pair. Its README states the count and what each vector pins. The tests
+  re-derive every triple byte for byte; check the subgraph nesting (H3) in both directions on
+  the nesting vectors, and the refusals, with their ruled errors, through every ingestion path;
+  pin the stamp of each 1.2 vector and the lower minor it needs once its 1.2 construct is
+  removed; and pin the two comparators of IR-SPEC §6.2 where they order a non-BMP id and a
+  U+E000–U+FFFF id differently. Beside them, `tests/ir/test_digest_invariance.py` checks every
+  1.0 and 1.1 document in a YAML or JSON file under the trees that hold IR goldens and
+  fixtures, outside the vector directory — golden vector 001, the round-trip,
+  extraction-conformance, parity and drift goldens, the stored pre-DEC-45 documents and every
+  corpus IR block, 128 documents — against the stamp, canonical byte length and
+  `graph_version` the released `gebra 0.2.0` computes for each, recorded in
+  `tests/ir/invariance-1.0-1.1.tsv`: under the 1.2 models each of the 125 with a
+  canonical form keeps its canonical bytes and digest, and round-trip golden 05's three surfaces
+  keep the refusal PD-004 pins. No existing golden file changed; the absolute digest table of
+  the IR tests grew by the twenty new authored documents, its 87 earlier rows unchanged.
 - **The suite's gate and drawing tripwires fail when no gate for a drawing was entered** (card
   EX-42; DEC-47 §4 item (k)). A test that pins the drawing gate or LangGraph's drawing on the
   builder-primary path and extracts in its own process carries the `drawing_gate_tripwire` marker,

@@ -1,0 +1,24 @@
+# IR 1.2 conformance vector 17 — a scalar `join_key`.
+# DEC-40 §3.2; IR-SPEC §3.10 (canonical form: a scalar string iff exactly one key), §6.3, §8 part
+# B "Vectors". README.md in this directory.
+#
+# The branch writers `flights` and `hotels` declare their outputs keyed by `destination_city`,
+# and `merge` declares its join over it: one declared key, written as a string on each node. Any
+# node may carry the slot; it is declared, never produced by re-extraction alone, so the
+# down-projection keeps it. Carried, not read: P-11 stays not implemented. Hand-authored IR;
+# nothing is extracted. A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [flights, hotels]
+finish: merge
+nodes:
+  - id: flights
+    annotations: {join_key: destination_city}
+  - id: hotels
+    annotations: {join_key: destination_city}
+  - id: merge
+    annotations: {join_key: destination_city}
+edges:
+  - from: flights
+    to: merge
+  - from: hotels
+    to: merge

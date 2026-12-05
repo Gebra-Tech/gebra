@@ -1,0 +1,24 @@
+# IR 1.2 conformance vector 16 — a `managed` Σ entry.
+# DEC-40 §3.4 ("one `{type: int, managed: true}` entry, never collapsing, whose down-projection is
+# the 1.1 document"), read as DEC-43 §3.5 rules it; IR-SPEC §2.2, §6.3, §8 part B "Vectors".
+# README.md in this directory.
+#
+# Σ holds the one managed entry alone — DEC-43's corner. The entry keeps its object form in
+# canonical bytes. Its 1.2 construct removed is the down-projection's reading: the whole entry,
+# and the `state` member it empties with it, never the flag stripped. The companion triple
+# `16-managed-entry.older.*` is that document — no `state`, its own floor "1.0" — and this
+# vector down-projected and restamped at "1.0" is it byte for byte, with its digest. The declared
+# `input` naming the key stays as written. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: agent
+finish: tools
+state:
+  remaining_steps: {type: int, managed: true}
+nodes:
+  - id: agent
+    annotations: {input: [remaining_steps]}
+  - id: tools
+edges:
+  - from: agent
+    to: tools

@@ -111,7 +111,9 @@ your branch — is
 
 Three trees pin extracted IR bytes and digests as goldens: the extractor-conformance
 set (`tests/extraction/golden/`), the drift-suite set (`tests/version_drift/golden/`)
-and the IR golden vector + round-trip set (`tests/ir/golden/`). A golden there changes
+and the IR golden vectors + round-trip set (`tests/ir/golden/`: golden vector 001, the
+round-trip goldens, and the hand-authored `ir_version` 1.2 conformance vectors under
+`tests/ir/golden/ir-1.2/`, whose README lists them). A golden there changes
 only in a commit that carries its justification, and there are exactly two accepted
 kinds (working agreement WA-05): a green-path matrix extension citing its drift-suite
 run, or a ratified IR change with the `ir_version` bump and its decision record.

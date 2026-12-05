@@ -1,0 +1,29 @@
+# IR 1.2 conformance vector 13 — the two comparators, on a non-BMP member beside a U+E000–U+FFFF
+# member, in two groups. PD-069 §14 (routed to IR-10); IR-SPEC §6.2 — the set-valued row and
+# `nodes[]` (UTF-16 code units, RFC 8785 §3.2.3) against the `edges[]` row and the outer
+# `barriers` row (bytewise over canonical JCS bytes, i.e. UTF-8). README.md in this directory.
+#
+# The ids are U+1F600 (a non-BMP scalar: UTF-16 D83D DE00, UTF-8 F0 9F 98 80), U+E000 and
+# U+E001 (UTF-16 E000/E001, UTF-8 EE 80 80/81), and `t`. The two orders disagree on them: in
+# UTF-16 code units U+1F600 sorts first, in UTF-8 bytes last. So the canonical bytes pin both:
+# `nodes[]`, `entry` and each group sort U+1F600 before U+E000; `edges[]` and the groups sort the
+# U+E000 ones first. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: ["\uE001", "\uE000", "\U0001F600"]
+finish: t
+nodes:
+  - id: "\uE001"
+  - id: "\uE000"
+  - id: "\U0001F600"
+  - id: t
+    barriers:
+      - ["\uE000", "\U0001F600"]
+      - ["\uE001", "\uE000"]
+edges:
+  - from: "\U0001F600"
+    to: t
+  - from: "\uE001"
+    to: t
+  - from: "\uE000"
+    to: t

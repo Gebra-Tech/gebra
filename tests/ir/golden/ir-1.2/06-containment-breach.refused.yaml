@@ -1,0 +1,29 @@
+# IR 1.2 conformance vector 06 — a containment breach, refused at load.
+# DEC-39 §3.2; IR-SPEC §2.1, §3.8 Identity ("every id in a carrier's `subgraph.nodes[]` MUST carry
+# the carrier's id as a proper segment-prefix over the §5.1 delimiter … loaders MUST reject a
+# document breaking either"), §7 (H3), §8 part A "Vectors". README.md in this directory.
+#
+# `book`'s child writes its second node as `booking/confirm`, not `book/confirm`: the id begins
+# with the carrier's name but not with its segment-prefix `book/`, so by H3's prefix reading it
+# would lie beneath a `booking` carrier, not beneath `book`. A loader refuses the document through
+# every ingestion path, naming the child id and its carrier; it is never repaired. It has no
+# canonical form, so this vector is the authored document alone.
+# Hand-authored IR; nothing is extracted. A change to it is a WA-05 golden-file event.
+ir_version: "1.2"
+entry: plan
+finish: book
+nodes:
+  - id: plan
+  - id: book
+    subgraph:
+      entry: book/search
+      finish: booking/confirm
+      nodes:
+        - id: book/search
+        - id: booking/confirm
+      edges:
+        - from: book/search
+          to: booking/confirm
+edges:
+  - from: plan
+    to: book

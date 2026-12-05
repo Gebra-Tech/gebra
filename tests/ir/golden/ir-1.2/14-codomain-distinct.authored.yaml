@@ -1,0 +1,21 @@
+# IR 1.2 conformance vector 14 — a `codomain` beside a `path_map`.
+# DEC-40 §3.1; IR-SPEC §2.4 (`codomain` declared router content, NFC, distinct, sorted per §6.2),
+# §6.3, §8 part B "Vectors". README.md in this directory.
+#
+# The router `triage` declares by type that it returns `approve`, `escalate` or `reject`; its map
+# routes `approve` and `reject` only. The set differs from `keys(path_map)`, so it is carried,
+# sorted, beside the map — two declarations side by side for P-05 to read, which nothing reads
+# today. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: triage
+finish: book
+nodes:
+  - id: triage
+  - id: book
+edges:
+  - from: triage
+    kind: conditional
+    condition: "verdict(request)"
+    path_map: {reject: END, approve: book}
+    codomain: [reject, escalate, approve]

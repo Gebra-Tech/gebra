@@ -1,0 +1,30 @@
+# IR 1.2 conformance vector 19 — ids carrying `assign`: an `assign` frame with digest carriers
+# beneath it. DEC-40 §3.5 ("an assign whose branch is `prompt | model` (digests on
+# `%assign[k]/%seq[0]` and `…/%seq[1]`)"); IR-SPEC §5.1, §5.2, §8 part B "Vectors".
+# README.md in this directory.
+#
+# The chain `RunnablePassthrough.assign(answer=prompt | model) | parser`: the assign is the
+# chain's first step, `%seq[0]`, and its branch `answer` is the frame child
+# `%seq[0]/%assign[answer]`, itself a sequence whose prompt and model carry their digests. The ids
+# beneath the frame are the 1.2 construct: the 1.1 emitter named the assign as one leaf child of
+# its chain and read nothing beneath it (IR-SPEC §8), so the down-projection removes them with
+# their edge and keeps `%seq[0]`. The digests are opaque strings here. Hand-authored IR; nothing
+# is extracted. A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: "%seq[0]"
+finish: "%seq[1]"
+nodes:
+  - id: "%seq[0]"
+  - id: "%seq[0]/%assign[answer]"
+  - id: "%seq[0]/%assign[answer]/%seq[0]"
+    annotations:
+      prompt_digest: "sha256:e93fa4e5a111c12f75f08ef3c165df74622affc364bba4356e6179a3b658494e"
+  - id: "%seq[0]/%assign[answer]/%seq[1]"
+    annotations:
+      config_digest: "sha256:7a42eb6957ab044429ca3c3d0e908d742af9a0c653959f1253aa3aa59cf92d91"
+  - id: "%seq[1]"
+edges:
+  - from: "%seq[0]"
+    to: "%seq[1]"
+  - from: "%seq[0]/%assign[answer]/%seq[0]"
+    to: "%seq[0]/%assign[answer]/%seq[1]"

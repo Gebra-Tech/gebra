@@ -1,0 +1,37 @@
+# IR 1.2 conformance vector 01 — a subgraph with its own wiring and no boundary edge.
+# DEC-39 §3.1–§3.2; IR-SPEC §3.8, §4.2 (Levels), §8 part A "Vectors". README.md in this directory.
+#
+# `book` carries the compiled graph it mounts as a level of its own: the child's entry, finish,
+# Σ, nodes and edges are the subdocument's. No edge joins two levels — the child's boundary is
+# its own entry/finish — and the carrier stays one vertex of the top level. H3, one level: every
+# child id carries `book` as a proper segment-prefix. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: plan
+finish: book
+state:
+  query: str
+  itinerary: str
+nodes:
+  - id: plan
+    annotations: {output: [query]}
+  - id: book
+    annotations: {input: [query], output: [itinerary]}
+    subgraph:
+      entry: [book/search]
+      finish: book/confirm
+      state:
+        query: str
+        offers: {type: list, reducer: operator.add}
+        itinerary: {type: str}
+      nodes:
+        - id: book/search
+          annotations: {input: [query], output: [offers]}
+        - id: book/confirm
+          annotations: {input: [offers], output: [itinerary]}
+      edges:
+        - from: book/search
+          to: book/confirm
+edges:
+  - from: plan
+    to: book

@@ -1,0 +1,22 @@
+# IR 1.2 conformance vector 09 — a one-member `add_edge` list yields no entry.
+# DEC-40 §3.3 ("extraction writes no entry for a one-member group (an all-of over one source is
+# the edge; H2: `add_edge` with one start, or with a list whose distinct starts number one, →
+# `normal`)"); IR-SPEC §3.11, §7 (H2), §8 part B "Vectors". README.md in this directory.
+#
+# The document `add_edge(["draft"], "review")` yields: the plain `normal` edge and no `barriers`
+# member, so it carries no 1.2 construct and stamps "1.0". Vector 10 is this document with the
+# one-member group written in, which a loader refuses. Hand-authored IR; nothing is extracted (the
+# extractor's golden for the source is EX-23's).
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.0"
+entry: draft
+finish: publish
+nodes:
+  - id: draft
+  - id: review
+  - id: publish
+edges:
+  - from: draft
+    to: review
+  - from: review
+    to: publish

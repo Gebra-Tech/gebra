@@ -1,0 +1,1 @@
+{"edges":[{"from":"flights","to":"merge"},{"from":"hotels","to":"merge"}],"entry":["flights","hotels"],"finish":"merge","ir_version":"1.2","nodes":[{"annotations":{"join_key":["day","destination_city"]},"id":"flights"},{"annotations":{"join_key":["day","destination_city"]},"id":"hotels"},{"annotations":{"join_key":["day","destination_city"]},"id":"merge"}]}

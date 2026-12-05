@@ -1,0 +1,28 @@
+# IR 1.2 conformance vector 07 — two `barriers` groups into one target.
+# DEC-40 §3.3, §3.8; IR-SPEC §3.11 ("Two groups into one target are two inner arrays — an OR of
+# all-ofs"), §6.2 (the set-valued row and the outer `barriers` row), §8 part B "Vectors".
+# README.md in this directory.
+#
+# `confirm` carries two groups as declared, {flights, hotels} and {hotels, cars} — an OR of
+# all-ofs; each group sorted as a set, the pair sorted bytewise by each group's own canonical
+# bytes. The document says nothing about when `confirm` runs. The edges are untouched — one
+# `normal` edge per distinct member, as 1.1 output wrote them. Hand-authored IR; nothing is
+# extracted. A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [hotels, flights, cars]
+finish: confirm
+nodes:
+  - id: flights
+  - id: hotels
+  - id: cars
+  - id: confirm
+    barriers:
+      - [hotels, flights]
+      - [hotels, cars]
+edges:
+  - from: hotels
+    to: confirm
+  - from: flights
+    to: confirm
+  - from: cars
+    to: confirm

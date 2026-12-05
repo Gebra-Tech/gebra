@@ -1,0 +1,1 @@
+{"edges":[{"from":"cars","to":"confirm"},{"from":"flights","to":"confirm"},{"from":"hotels","to":"confirm"}],"entry":["cars","flights","hotels"],"finish":"confirm","ir_version":"1.2","nodes":[{"id":"cars"},{"barriers":[["cars","hotels"],["flights","hotels"]],"id":"confirm"},{"id":"flights"},{"id":"hotels"}]}

@@ -561,9 +561,9 @@ def test_every_roundtrip_golden_reserializes_to_its_committed_surface(authored: 
     assert lowest_ir_version(ir) in IR_VERSIONS_OF_GOLDENS
 
 
-#: The minors any committed document is stamped at and needs: no committed golden or corpus
-#: payload carries a 1.2 member (the first 1.2 vectors are a later card's, never a regenerated
-#: golden — WA-05).
+#: The minors the round-trip and extraction conformance goldens are stamped at and need: none of
+#: them carries a 1.2 member. The 1.2 vectors are IR-10's, in their own directory
+#: (``golden/ir-1.2/``), never a regenerated golden (WA-05).
 IR_VERSIONS_OF_GOLDENS: Final = frozenset({"1.0", "1.1"})
 
 
@@ -1660,10 +1660,13 @@ NO_CANONICAL_FORM: Final = frozenset(
     for surface in ("authored.yaml", "surface.json", "surface.yaml")
 )
 
-#: The committed payloads the loader refuses: none at this card. A vector committed to be refused
-#: at load — IR-10 names a containment breach and a one-member or empty ``barriers`` group — has
-#: no canonical form either, so it is outside the sweep and is named here when it lands.
-REFUSED_AT_LOAD: Final[frozenset[str]] = frozenset()
+#: The committed payloads the loader refuses: IR-10's three refused vectors — the containment
+#: breach and the one-member and empty ``barriers`` groups. Each has no canonical form, so it is
+#: outside the sweep and named here (``tests/ir/test_ir_1_2_vectors.py`` asserts the refusals).
+REFUSED_AT_LOAD: Final[frozenset[str]] = frozenset(
+    f"tests/ir/golden/ir-1.2/{name}.refused.yaml#"
+    for name in ("06-containment-breach", "10-one-member-group", "11-empty-group")
+)
 
 
 def _payloads_in(value: Any, trail: tuple[str, ...] = ()) -> Iterator[tuple[str, dict[str, Any]]]:

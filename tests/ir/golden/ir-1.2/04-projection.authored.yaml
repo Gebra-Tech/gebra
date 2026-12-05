@@ -1,0 +1,39 @@
+# IR 1.2 conformance vector 04 — a `projection` on a carrier.
+# DEC-39 §3.5; IR-SPEC §3.9, §6.3 (both maps REQUIRED, `{}` written), §8 part A "Vectors".
+# README.md in this directory.
+#
+# `book` declares how its level's Σ maps into its child's Σ and back: `destination` crosses in as
+# `city`, `booking` crosses out as `itinerary`. The declaration is P-10's carrier, carried and not
+# read today. It is declared content, never produced by re-extraction alone, so the
+# down-projection keeps it while it removes the `subgraph` beside it (IR-SPEC §8).
+# Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: plan
+finish: book
+state:
+  destination: str
+  itinerary: str
+nodes:
+  - id: plan
+    annotations: {output: [destination]}
+  - id: book
+    annotations:
+      input: [destination]
+      output: [itinerary]
+      projection:
+        in: {destination: city}
+        out: {booking: itinerary}
+    subgraph:
+      entry: book/search
+      finish: book/search
+      state:
+        city: str
+        booking: str
+      nodes:
+        - id: book/search
+          annotations: {input: [city], output: [booking]}
+      edges: []
+edges:
+  - from: plan
+    to: book

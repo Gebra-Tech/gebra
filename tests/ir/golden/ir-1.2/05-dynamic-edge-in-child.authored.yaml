@@ -1,0 +1,33 @@
+# IR 1.2 conformance vector 05 — a `dynamic` edge inside a child.
+# DEC-39 §3.2–§3.3; IR-SPEC §2.4, §3.8, §6.2 (the rows apply per level), §8 part A "Vectors".
+# README.md in this directory.
+#
+# The child of `dispatch` routes at run time: its router `dispatch/route` carries a `dynamic`
+# edge, so that level, read as a document of its own, needs "1.1"; the document needs "1.2" for
+# the `subgraph` that carries it. The child's edges sort by their own canonical bytes, the
+# dynamic edge among them. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: intake
+finish: dispatch
+nodes:
+  - id: intake
+  - id: dispatch
+    subgraph:
+      entry: dispatch/route
+      finish: [dispatch/hotels, dispatch/flights]
+      nodes:
+        - id: dispatch/route
+        - id: dispatch/flights
+        - id: dispatch/hotels
+      edges:
+        - from: dispatch/route
+          to: dispatch/flights
+        - from: dispatch/route
+          kind: dynamic
+          condition: "pick_leg(request)"
+        - from: dispatch/route
+          to: dispatch/hotels
+edges:
+  - from: intake
+    to: dispatch

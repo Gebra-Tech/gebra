@@ -1,0 +1,1 @@
+{"edges":[{"condition":"verdict(request)","from":"triage","kind":"conditional","path_map":{"approve":"book","reject":"END"}}],"entry":"triage","finish":"book","ir_version":"1.0","nodes":[{"id":"book"},{"id":"triage"}]}

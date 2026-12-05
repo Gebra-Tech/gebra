@@ -1,0 +1,39 @@
+# IR 1.2 conformance vector 03 — sibling subgraphs sharing a child segment.
+# DEC-39 §3.2 ("The same child mounted under two carriers is two subdocuments under two prefixes
+# — two identities"); IR-SPEC §3.8 Identity, §5.3, §7 (H3), §8 part A "Vectors". README.md here.
+#
+# `flights` and `hotels` mount children of one shape, each with nodes named `search` and `book`.
+# The shared segments name four distinct nodes — `flights/search`, `flights/book`,
+# `hotels/search`, `hotels/book` — unique over the whole document, each contained in its own
+# carrier and in no other. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [hotels, flights]
+finish: summarize
+nodes:
+  - id: summarize
+  - id: hotels
+    subgraph:
+      entry: hotels/search
+      finish: hotels/book
+      nodes:
+        - id: hotels/search
+        - id: hotels/book
+      edges:
+        - from: hotels/search
+          to: hotels/book
+  - id: flights
+    subgraph:
+      entry: flights/search
+      finish: flights/book
+      nodes:
+        - id: flights/search
+        - id: flights/book
+      edges:
+        - from: flights/search
+          to: flights/book
+edges:
+  - from: hotels
+    to: summarize
+  - from: flights
+    to: summarize

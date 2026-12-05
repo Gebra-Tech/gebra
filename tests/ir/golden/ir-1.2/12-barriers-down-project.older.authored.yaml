@@ -1,0 +1,22 @@
+# Companion of IR 1.2 conformance vector 12 — the older document of the pair (not a vector).
+# IR-SPEC §8 (the format-migration pair); DEC-40 §3.3, §3.7. README.md in this directory.
+#
+# The 1.1 document of vector 12's pair as IR-SPEC §8 and DEC-40 §3.3 describe it ("`edges[]` is
+# exactly what 1.1 emits"), written here by hand: the same nodes and edges, no `barriers`
+# member, and the `dynamic` edge that makes its floor "1.1". Vector 12 down-projected to "1.1"
+# and restamped there is this document byte for byte, with this digest. Nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.1"
+entry: [fetch_web, fetch_docs]
+finish: []
+nodes:
+  - id: fetch_docs
+  - id: fetch_web
+  - id: merge
+edges:
+  - from: fetch_docs
+    to: merge
+  - from: fetch_web
+    to: merge
+  - from: merge
+    kind: dynamic

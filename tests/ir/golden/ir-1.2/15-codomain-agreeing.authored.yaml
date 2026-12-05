@@ -1,0 +1,21 @@
+# IR 1.2 conformance vector 15 — an agreeing `codomain` canonicalizing to the document without it.
+# DEC-40 §3.1 ("a set equal after NFC to the same edge's `keys(path_map)` is collapsed to absence
+# by representation-normalization"), §3.6; IR-SPEC §6.3, §8 part B "Vectors". README.md here.
+#
+# The router declares exactly the labels its map routes, in another order. Canonicalization drops
+# the member, so this document's canonical bytes are those of the same document without it. The
+# floor reads the canonical form, so the agreeing member requires nothing and the document stamps
+# "1.0" — not under-stamped, and admitted. Hand-authored IR; nothing is extracted.
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.0"
+entry: triage
+finish: book
+nodes:
+  - id: triage
+  - id: book
+edges:
+  - from: triage
+    kind: conditional
+    condition: "verdict(request)"
+    path_map: {reject: END, approve: book}
+    codomain: [reject, approve]

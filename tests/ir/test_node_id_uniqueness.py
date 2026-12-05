@@ -117,14 +117,16 @@ def _canonical_table() -> list[str]:
     return rows
 
 
-#: How many rows :func:`_canonical_table` renders — the vendored corpus's IR payloads plus
-#: the six committed goldens (``vector-001`` and the five round-trip triples).
-CANONICAL_ENTRIES: Final = 87
+#: How many rows :func:`_canonical_table` renders — the vendored corpus's 81 IR payloads plus
+#: the 26 committed authored goldens: ``vector-001``, the five round-trip triples and, since
+#: IR-10, the twenty authored triples under ``golden/ir-1.2/`` (eighteen 1.2 conformance vectors
+#: and two companions; its three refused vectors are ``.refused.yaml`` files, not rows).
+CANONICAL_ENTRIES: Final = 107
 
 #: SHA-256 over the rendered table, captured from this build **before** the IR-07 constraint
 #: landed and unchanged by it. This is acceptance box 2's absolute pin: the existing corpus
 #: tests prove canonicalization is self-consistent (recompute-and-compare), which stays true
-#: even if every digest moved together — this says they did not move at all. It was last
+#: even if every digest moved together — this says they did not move at all. It was
 #: re-captured when DEC-37's ``send``-payload trio was re-vendored (VAL-17, vault ``7b6995d``):
 #: the table grew 84 → 87 rows, and each of the 84 earlier rows stayed byte-identical.
 #:
@@ -141,7 +143,26 @@ CANONICAL_ENTRIES: Final = 87
 #:     rows = _canonical_table()
 #:     text = chr(10).join(rows) + chr(10)
 #:     print(len(rows), hashlib.sha256(text.encode()).hexdigest())"
-CANONICAL_FINGERPRINT: Final = "d50d74fcae04675e3a53d45ed758595e846d5fd6b32562388e61df48a7997e55"
+#:
+#: Re-captured at IR-10 (2026-12-04), the third kind of move: twenty authored goldens joined the
+#: set (the IR 1.2 conformance vectors, DEC-39 §3.2 and DEC-40 §3.8), so the table grew 87 → 107
+#: rows. The 87 earlier rows are unchanged, and the test says so on its own: those rows alone
+#: still render to :data:`CANONICAL_FINGERPRINT_BEFORE_IR_10`, the value this constant held from
+#: VAL-17 until IR-10 — a second signal for the re-base, which IR-08's pin shares.
+CANONICAL_FINGERPRINT: Final = "84524102d49bf31cfb32c430a4182c2a491d1622056b07d12f90f85925812a59"
+
+#: The fingerprint of the table before IR-10's vectors joined it (87 rows; last re-captured at
+#: VAL-17, vault ``7b6995d``). The rows outside ``golden/ir-1.2/`` must still render to it.
+CANONICAL_FINGERPRINT_BEFORE_IR_10: Final = (
+    "d50d74fcae04675e3a53d45ed758595e846d5fd6b32562388e61df48a7997e55"
+)
+
+#: The rows IR-10 added: the authored goldens under this directory of the golden tree.
+IR_1_2_VECTOR_ROWS: Final = "golden/ir-1.2/"
+
+
+def _fingerprint(rows: list[str]) -> str:
+    return hashlib.sha256(("\n".join(rows) + "\n").encode("utf-8")).hexdigest()
 
 
 # ── Box 1: the PD-032 repro documents are rejected at model validation ────────────────────
@@ -485,3 +506,6 @@ def test_no_canonical_byte_or_digest_moves() -> None:
         "committed golden. IR-07 adds validation only — it touches no field, no "
         f"serialization rule and no hash input. The table as rendered now:\n{rendered}"
     )
+    earlier = [row for row in table if not row.startswith(IR_1_2_VECTOR_ROWS)]
+    assert len(earlier) == 87
+    assert _fingerprint(earlier) == CANONICAL_FINGERPRINT_BEFORE_IR_10

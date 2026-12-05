@@ -1,0 +1,28 @@
+# IR 1.2 conformance vector 08 — a group beside a plain edge from one of its members.
+# DEC-40 §3.3, §3.8 ("one edge, one group — the document identical to the group-only source's,
+# the fact the vector records"); IR-SPEC §3.11, §8 part B "Vectors". README.md in this directory.
+#
+# A source that wires `add_edge(["research", "draft"], "review")` and also `add_edge("draft",
+# "review")` writes this document, and so does the source with the group alone: the emitter's
+# set-merge folds the plain edge into the member's edge, so `draft → review` appears once and the
+# group once. The document does not say whether `review` waits on the group alone — the limit
+# DEC-40 records for the reading of the all-of semantics. Hand-authored IR; nothing is extracted
+# (the extraction of both sources is EX-23's).
+# A change to this triple is a WA-05 golden-file event, never a quiet edit.
+ir_version: "1.2"
+entry: [research, draft]
+finish: publish
+nodes:
+  - id: research
+  - id: draft
+  - id: review
+    barriers:
+      - [research, draft]
+  - id: publish
+edges:
+  - from: research
+    to: review
+  - from: draft
+    to: review
+  - from: review
+    to: publish

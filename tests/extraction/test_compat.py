@@ -1,9 +1,9 @@
 """The first-``extract()`` version check (VERSION-COMPAT §4) — EX-12.
 
-Normative authority: the VERSION-COMPAT living document §1 (ranges, the three frozen pair cells)
-and §4 (the import-time-never-fails check). Covers the two acceptance claims: simulated
-substrate combinations produce the specified warning classes, and importing ``gebra`` never
-raises on version grounds.
+Normative authority: the VERSION-COMPAT living document §1 (ranges, the three frozen pair cells
+and cell 4's extension record) and §4 (the import-time-never-fails check). Covers the two
+acceptance claims: simulated substrate combinations produce the specified warning classes, and
+importing ``gebra`` never raises on version grounds.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ def _versions(
     )
 
 
-# ── classify_substrate: the three tested cells, in-range-untested, out-of-range ──────────
+# ── classify_substrate: the four tested cells, in-range-untested, out-of-range ───────────
 
 
 @pytest.mark.parametrize(
@@ -78,12 +78,15 @@ def _versions(
         ((1, 1, 9), (1, 3, 9)),
         ((1, 2, 0), (1, 4, 7)),
         ((1, 2, 10), (1, 5, 3)),
+        ((1, 3, 0), (1, 4, 7)),
+        ((1, 3, 0), (1, 9, 2)),
     ],
 )
 def test_each_frozen_cell_classifies_as_tested(
     langgraph: tuple[int, int, int], langchain_core: tuple[int, int, int]
 ) -> None:
-    """A pairing inside one of §1's three frozen cells, on a tested Python, is TESTED."""
+    """A pairing inside one of the four tested cells — §1's three frozen cells and cell 4, the
+    langgraph 1.3 line — on a Python that cell runs on, is TESTED."""
     versions = _versions(langgraph=langgraph, langchain_core=langchain_core)
 
     assert classify_substrate(versions) is CompatClass.TESTED
@@ -97,13 +100,33 @@ def test_every_tested_python_minor_is_tested(python: tuple[int, int]) -> None:
     assert classify_substrate(versions) is CompatClass.TESTED
 
 
+@pytest.mark.parametrize("python", [(3, 11), (3, 12), (3, 13)])
+def test_a_langgraph_1_3_pair_is_tested_on_the_pythons_cell_4_runs_on(
+    python: tuple[int, int],
+) -> None:
+    """Cell 4 runs on 3.11-3.13: langgraph 1.3 declares ``Requires-Python >=3.11``."""
+    versions = _versions(python=python, langgraph=(1, 3, 0), langchain_core=(1, 9, 2))
+
+    assert classify_substrate(versions) is CompatClass.TESTED
+
+
+def test_a_langgraph_1_3_pair_on_python_3_10_is_in_range_untested() -> None:
+    """Each cell carries its own Python set, so 3.10 — tested beside cells 1-3 — is not tested
+    beside cell 4: the pair is in range and untested there, never out of range."""
+    versions = _versions(python=(3, 10), langgraph=(1, 3, 0), langchain_core=(1, 9, 2))
+
+    assert classify_substrate(versions) is CompatClass.IN_RANGE_UNTESTED
+
+
 @pytest.mark.parametrize(
     ("langgraph", "langchain_core", "why"),
     [
         ((1, 0, 5), (1, 3, 0), "langgraph cell-1 band paired with a cell-2 core"),
         ((1, 1, 5), (1, 0, 0), "langgraph cell-2 band paired with a cell-1 core"),
-        ((1, 3, 0), (1, 5, 0), "langgraph past the 1.2.x band this build tests"),
+        ((1, 4, 0), (1, 9, 2), "langgraph past the 1.3.x band this build tests"),
         ((1, 2, 0), (1, 4, 6), "core one patch short of the 1.4.7 floor"),
+        ((1, 3, 0), (1, 4, 6), "core one patch short of cell 4's 1.4.7 floor"),
+        ((1, 3, 0), (1, 3, 3), "langgraph cell-4 band paired with a cell-2 core"),
     ],
 )
 def test_an_untested_pairing_is_in_range_untested(

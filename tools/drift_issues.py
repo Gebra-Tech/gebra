@@ -16,8 +16,8 @@ What it does, exactly:
 
 * parses every ``drift-report.txt`` under ``--reports`` — loudly: an unparseable line is
   an automation failure (exit 1, red job), never a dropped signal;
-* groups frozen-cell signals per substrate cell (``1``/``2``/``3`` — a version gap is a
-  property of the pinned pair, so the four Pythons of a cell share one issue) and routes
+* groups pinned-cell signals per substrate cell (``1``/``2``/``3``/``4`` — a version gap
+  is a property of the pinned pair, so the Pythons of a cell share one issue) and routes
   the ``pre`` cell's signals — or a red pre pytest gate recorded in ``pre-outcome.txt`` —
   into the supported-range-review payload instead;
 * opens at most one issue per fingerprint (``version-gap/cell-N``, ``range-review/pre``)
@@ -75,8 +75,9 @@ HARD_MARKER: Final = "DRIFT-HARD-FAILURE"
 SOFT_MARKER: Final = "DRIFT-SOFT-DIVERGENCE"
 REVIEW_MARKER: Final = "DRIFT-REVIEW-PROPOSAL"
 
-#: Cell identities: the three frozen substrate cells and the single early-warning cell.
-FROZEN_CELLS: Final = ("1", "2", "3")
+#: Cell identities: the four pinned substrate cells — the three frozen at F2 and cell 4, the
+#: langgraph 1.3 line (GOV-19) — and the single early-warning cell.
+FROZEN_CELLS: Final = ("1", "2", "3", "4")
 PRE_CELL: Final = "pre"
 
 #: Issue markers: the fingerprint is the dedup key; the signals digest decides whether an

@@ -1,0 +1,2760 @@
+{
+ "census": {
+  "1.0": [
+   "CachePolicy()-key_func-is-default_cache_key=True",
+   "CachePolicy-key_func-default-is-default_cache_key=True",
+   "CachePolicy-slotted=True",
+   "PregelNode-stores-a-RetryPolicy-list-as=the-list-itself",
+   "PregelNode-stores-one-RetryPolicy-as=an-exact-tuple-holding-it",
+   "PregelNode-takes-timeout=False",
+   "PregelNode-takes-trace_policy=False",
+   "Send-hash-takes=node+arg",
+   "Send-holds-a-timeout-slot=False",
+   "TimeoutPolicy=absent",
+   "TracePolicy=absent",
+   "channel-classes-with-an-instance-dictionary=none",
+   "class-statements-naming-a-keyed-base=graph/state.py:CompiledStateGraph+managed/is_last_step.py:IsLastStepManager+managed/is_last_step.py:RemainingStepsManager",
+   "functions-named-cache_key=default_cache_key+input_cache_key",
+   "string-mixin-enum-first-definers=holds",
+   "subclasses-langgraph-defines:ChannelWriteEntry=none",
+   "subclasses-langgraph-defines:ChannelWriteTupleEntry=none",
+   "subclasses-langgraph-defines:ManagedValue=langgraph.managed.is_last_step.IsLastStepManager+langgraph.managed.is_last_step.RemainingStepsManager",
+   "subclasses-langgraph-defines:Pregel=langgraph.graph.state.CompiledStateGraph",
+   "subclasses-langgraph-defines:PregelNode=none",
+   "subclasses-langgraph-defines:Send=none",
+   "subclasses-langgraph-defines:Topic=none",
+   "trace-policy-truth-test-expressions-found-in=none",
+   "truth-hooks-on-mro:CachePolicy=none",
+   "truth-hooks-on-mro:CompiledStateGraph=none",
+   "truth-hooks-on-mro:Pregel=none",
+   "truth-hooks-on-mro:PregelNode=none"
+  ],
+  "1.1": [
+   "CachePolicy()-key_func-is-default_cache_key=True",
+   "CachePolicy-key_func-default-is-default_cache_key=True",
+   "CachePolicy-slotted=True",
+   "PregelNode-stores-a-RetryPolicy-list-as=the-list-itself",
+   "PregelNode-stores-one-RetryPolicy-as=an-exact-tuple-holding-it",
+   "PregelNode-takes-timeout=False",
+   "PregelNode-takes-trace_policy=False",
+   "Send-hash-takes=node+arg",
+   "Send-holds-a-timeout-slot=False",
+   "TimeoutPolicy=absent",
+   "TracePolicy=absent",
+   "channel-classes-with-an-instance-dictionary=none",
+   "class-statements-naming-a-keyed-base=graph/state.py:CompiledStateGraph+managed/is_last_step.py:IsLastStepManager+managed/is_last_step.py:RemainingStepsManager",
+   "functions-named-cache_key=default_cache_key+input_cache_key",
+   "string-mixin-enum-first-definers=holds",
+   "subclasses-langgraph-defines:ChannelWriteEntry=none",
+   "subclasses-langgraph-defines:ChannelWriteTupleEntry=none",
+   "subclasses-langgraph-defines:ManagedValue=langgraph.managed.is_last_step.IsLastStepManager+langgraph.managed.is_last_step.RemainingStepsManager",
+   "subclasses-langgraph-defines:Pregel=langgraph.graph.state.CompiledStateGraph",
+   "subclasses-langgraph-defines:PregelNode=none",
+   "subclasses-langgraph-defines:Send=none",
+   "subclasses-langgraph-defines:Topic=none",
+   "trace-policy-truth-test-expressions-found-in=none",
+   "truth-hooks-on-mro:CachePolicy=none",
+   "truth-hooks-on-mro:CompiledStateGraph=none",
+   "truth-hooks-on-mro:Pregel=none",
+   "truth-hooks-on-mro:PregelNode=none"
+  ],
+  "1.2": [
+   "CachePolicy()-key_func-is-default_cache_key=True",
+   "CachePolicy-key_func-default-is-default_cache_key=True",
+   "CachePolicy-slotted=True",
+   "PregelNode-stores-a-RetryPolicy-list-as=the-list-itself",
+   "PregelNode-stores-one-RetryPolicy-as=an-exact-tuple-holding-it",
+   "PregelNode-takes-timeout=True",
+   "PregelNode-takes-trace_policy=True",
+   "Send-hash-takes=node+arg+timeout",
+   "Send-holds-a-timeout-slot=True",
+   "TimeoutPolicy=slotted:True;truth-hooks:none",
+   "TracePolicy=slotted:True;truth-hooks:none",
+   "channel-classes-with-an-instance-dictionary=none",
+   "class-statements-naming-a-keyed-base=graph/state.py:CompiledStateGraph+managed/is_last_step.py:IsLastStepManager+managed/is_last_step.py:RemainingStepsManager",
+   "functions-named-cache_key=default_cache_key+input_cache_key",
+   "string-mixin-enum-first-definers=holds",
+   "subclasses-langgraph-defines:ChannelWriteEntry=none",
+   "subclasses-langgraph-defines:ChannelWriteTupleEntry=none",
+   "subclasses-langgraph-defines:ManagedValue=langgraph.managed.is_last_step.IsLastStepManager+langgraph.managed.is_last_step.RemainingStepsManager",
+   "subclasses-langgraph-defines:Pregel=langgraph.graph.state.CompiledStateGraph",
+   "subclasses-langgraph-defines:PregelNode=none",
+   "subclasses-langgraph-defines:Send=none",
+   "subclasses-langgraph-defines:Topic=none",
+   "trace-policy-truth-test-expressions-found-in=_internal/_runnable.py:RunnableSeq.__init__",
+   "truth-hooks-on-mro:CachePolicy=none",
+   "truth-hooks-on-mro:CompiledStateGraph=none",
+   "truth-hooks-on-mro:Pregel=none",
+   "truth-hooks-on-mro:PregelNode=none"
+  ],
+  "1.3": [
+   "CachePolicy()-key_func-is-default_cache_key=True",
+   "CachePolicy-key_func-default-is-default_cache_key=True",
+   "CachePolicy-slotted=True",
+   "PregelNode-stores-a-RetryPolicy-list-as=the-list-itself",
+   "PregelNode-stores-one-RetryPolicy-as=an-exact-tuple-holding-it",
+   "PregelNode-takes-timeout=True",
+   "PregelNode-takes-trace_policy=True",
+   "Send-hash-takes=node+arg+timeout",
+   "Send-holds-a-timeout-slot=True",
+   "TimeoutPolicy=slotted:True;truth-hooks:none",
+   "TracePolicy=slotted:True;truth-hooks:none",
+   "channel-classes-with-an-instance-dictionary=none",
+   "class-statements-naming-a-keyed-base=graph/state.py:CompiledStateGraph+managed/is_last_step.py:IsLastStepManager+managed/is_last_step.py:RemainingStepsManager",
+   "functions-named-cache_key=default_cache_key+input_cache_key",
+   "string-mixin-enum-first-definers=holds",
+   "subclasses-langgraph-defines:ChannelWriteEntry=none",
+   "subclasses-langgraph-defines:ChannelWriteTupleEntry=none",
+   "subclasses-langgraph-defines:ManagedValue=langgraph.managed.is_last_step.IsLastStepManager+langgraph.managed.is_last_step.RemainingStepsManager",
+   "subclasses-langgraph-defines:Pregel=langgraph.graph.state.CompiledStateGraph",
+   "subclasses-langgraph-defines:PregelNode=none",
+   "subclasses-langgraph-defines:Send=none",
+   "subclasses-langgraph-defines:Topic=none",
+   "trace-policy-truth-test-expressions-found-in=_internal/_runnable.py:RunnableSeq.__init__",
+   "truth-hooks-on-mro:CachePolicy=none",
+   "truth-hooks-on-mro:CompiledStateGraph=none",
+   "truth-hooks-on-mro:Pregel=none",
+   "truth-hooks-on-mro:PregelNode=none"
+  ]
+ },
+ "reads": {
+  "1.0": {
+   "async-cache-policy-recording-names@child": [],
+   "async-cache-policy-recording-names@root": [],
+   "bound-dict-subclass@child": [],
+   "bound-dict-subclass@root": [],
+   "bound-forged-dict@child": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-forged-dict@root": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-method-set@child": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-method-set@root": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-name@child": [],
+   "bound-name@root": [],
+   "bound-subclass@child": [],
+   "bound-subclass@root": [],
+   "bound-tools-in-dictionary@child": [],
+   "bound-tools-in-dictionary@root": [],
+   "bound-tools-property@child": [],
+   "bound-tools-property@root": [],
+   "bound-uuid-name@child": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "bound-uuid-name@root": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "cache-key-forged-module@child": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-key-forged-module@root": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@child": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@root": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@child": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@root": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@child": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@root": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cached-flat-writers@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-flat-writers@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-input-cache-key@child": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-input-cache-key@root": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-node@child": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "cached-node@root": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "channel-attribute-access@child": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-attribute-access@root": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-own-hash@child": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "channel-own-hash@root": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "entry-forged-subclass@child": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "entry-forged-subclass@root": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "identifier-callable-instance@child": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-callable-instance@root": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "invoked-send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-target@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "invoked-send-target@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "key-class-body-binding-dict@child": [
+    "DictBoundCompiled.get_graph|langgraph.pregel.main"
+   ],
+   "key-class-body-binding-dict@root": [
+    "DictBoundCompiled.get_graph|probe"
+   ],
+   "key-config-content-not-plain@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-content-not-plain@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-dict-subclass-instance-dictionary@child": [],
+   "key-dict-subclass-instance-dictionary@root": [],
+   "key-discovery-tripwire@root": [
+    "ForeignChild.__bool__|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(__class__)|langgraph._internal._runnable",
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|langgraph.pregel.main",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-foreign-root@root": [
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|probe",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|probe",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@child": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@root": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-input-channels-not-plain@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-input-channels-not-plain@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-interrupt-list-subclass@child": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-interrupt-list-subclass@root": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-method-set-on-the-level@child": [
+    "instance.get_graph|langgraph.pregel.main"
+   ],
+   "key-method-set-on-the-level@root": [
+    "instance.get_graph|probe"
+   ],
+   "key-node-not-a-pregelnode@child": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-node-not-a-pregelnode@root": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-str-subclass-channel-name@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-channel-name@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-node-name@child": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__format__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw",
+    "RecStr.__str__|langchain_core.runnables.graph"
+   ],
+   "key-str-subclass-node-name@root": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw"
+   ],
+   "key-subclass-defining-nothing@child": [],
+   "key-subclass-defining-nothing@root": [],
+   "key-subclass-with-recording-metaclass-hooks@child": [
+    "HookedCompiled.get_graph|langgraph.pregel.main",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-with-recording-metaclass-hooks@root": [
+    "HookedCompiled.get_graph|probe",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@child": [
+    "ForgedCompiled.get_graph|langgraph.pregel.main",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@root": [
+    "ForgedCompiled.get_graph|probe",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@child": [
+    "MeasuredCompiled.get_graph|langgraph.pregel.main",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@root": [
+    "MeasuredCompiled.get_graph|probe",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-trigger-to-nodes-not-plain@child": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-trigger-to-nodes-not-plain@root": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-truth-child@child": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "key-truth-child@grandchild": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "label-own-hash@child": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "label-own-hash@root": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "managed-forged-class@child": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-forged-class@root": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@child": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@root": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "mapper-forged-slot@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "mapper-forged-slot@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "node-channels@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-channels@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@child": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@root": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-metadata@child": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-metadata@root": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-method-set@child": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-method-set@root": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-triggers@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "node-triggers@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "not-a-saver@child": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "not-a-saver@root": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "own-bodies@child": [],
+   "own-bodies@root": [],
+   "own-registered-mapper@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-registered-mapper@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-root-value-type@child": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-root-value-type@root": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "reducer-input-channel@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-input-channel@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "registered-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-tuple-entry@child": [],
+   "registered-tuple-entry@root": [],
+   "retry-policy-author@child": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "retry-policy-author@root": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "saver-attribute-access@child": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-attribute-access@root": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-dict-subclass@child": [],
+   "saver-dict-subclass@root": [],
+   "saver-method-set@child": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "saver-method-set@root": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-target-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "skip-none-flag@child": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "skip-none-flag@root": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "static-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-reducer@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-channel-reducer@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "static-write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "tag-str-subclass@child": [],
+   "tag-str-subclass@root": [],
+   "tags-list-subclass@child": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tags-list-subclass@root": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tasks-not-a-topic@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tasks-not-a-topic@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "value-type@child": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "value-type@root": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "writer-dict-subclass@child": [],
+   "writer-dict-subclass@root": [],
+   "writer-forged-dict@child": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-forged-dict@root": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-method-set@child": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writer-method-set@root": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writers-container@child": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writers-container@root": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writes-container@child": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-container@root": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-not-iterable@child": [],
+   "writes-not-iterable@root": []
+  },
+  "1.1": {
+   "async-cache-policy-recording-names@child": [],
+   "async-cache-policy-recording-names@root": [],
+   "bound-dict-subclass@child": [],
+   "bound-dict-subclass@root": [],
+   "bound-forged-dict@child": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-forged-dict@root": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-method-set@child": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-method-set@root": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-name@child": [],
+   "bound-name@root": [],
+   "bound-subclass@child": [],
+   "bound-subclass@root": [],
+   "bound-tools-in-dictionary@child": [],
+   "bound-tools-in-dictionary@root": [],
+   "bound-tools-property@child": [],
+   "bound-tools-property@root": [],
+   "bound-uuid-name@child": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "bound-uuid-name@root": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "cache-key-forged-module@child": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-key-forged-module@root": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@child": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@root": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@child": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@root": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@child": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@root": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cached-flat-writers@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-flat-writers@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-input-cache-key@child": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-input-cache-key@root": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-node@child": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "cached-node@root": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "channel-attribute-access@child": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-attribute-access@root": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-own-hash@child": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "channel-own-hash@root": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "entry-forged-subclass@child": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "entry-forged-subclass@root": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "identifier-callable-instance@child": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-callable-instance@root": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "invoked-send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-target@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "invoked-send-target@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "key-class-body-binding-dict@child": [
+    "DictBoundCompiled.get_graph|langgraph.pregel.main"
+   ],
+   "key-class-body-binding-dict@root": [
+    "DictBoundCompiled.get_graph|probe"
+   ],
+   "key-config-content-not-plain@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-content-not-plain@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-dict-subclass-instance-dictionary@child": [],
+   "key-dict-subclass-instance-dictionary@root": [],
+   "key-discovery-tripwire@root": [
+    "ForeignChild.__bool__|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(__class__)|langgraph._internal._runnable",
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|langgraph.pregel.main",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-foreign-root@root": [
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|probe",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|probe",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@child": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@root": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-input-channels-not-plain@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-input-channels-not-plain@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-interrupt-list-subclass@child": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-interrupt-list-subclass@root": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-method-set-on-the-level@child": [
+    "instance.get_graph|langgraph.pregel.main"
+   ],
+   "key-method-set-on-the-level@root": [
+    "instance.get_graph|probe"
+   ],
+   "key-node-not-a-pregelnode@child": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-node-not-a-pregelnode@root": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-str-subclass-channel-name@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-channel-name@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-node-name@child": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__format__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw",
+    "RecStr.__str__|langchain_core.runnables.graph"
+   ],
+   "key-str-subclass-node-name@root": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw"
+   ],
+   "key-subclass-defining-nothing@child": [],
+   "key-subclass-defining-nothing@root": [],
+   "key-subclass-with-recording-metaclass-hooks@child": [
+    "HookedCompiled.get_graph|langgraph.pregel.main",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-with-recording-metaclass-hooks@root": [
+    "HookedCompiled.get_graph|probe",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@child": [
+    "ForgedCompiled.get_graph|langgraph.pregel.main",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@root": [
+    "ForgedCompiled.get_graph|probe",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@child": [
+    "MeasuredCompiled.get_graph|langgraph.pregel.main",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@root": [
+    "MeasuredCompiled.get_graph|probe",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-trigger-to-nodes-not-plain@child": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-trigger-to-nodes-not-plain@root": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-truth-child@child": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "key-truth-child@grandchild": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "label-own-hash@child": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "label-own-hash@root": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "managed-forged-class@child": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-forged-class@root": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@child": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@root": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "mapper-forged-slot@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "mapper-forged-slot@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "node-channels@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-channels@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@child": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@root": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-metadata@child": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-metadata@root": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-method-set@child": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-method-set@root": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-triggers@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "node-triggers@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "not-a-saver@child": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "not-a-saver@root": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "own-bodies@child": [],
+   "own-bodies@root": [],
+   "own-registered-mapper@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-registered-mapper@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-root-value-type@child": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-root-value-type@root": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "reducer-input-channel@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-input-channel@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "registered-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-tuple-entry@child": [],
+   "registered-tuple-entry@root": [],
+   "retry-policy-author@child": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "retry-policy-author@root": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "saver-attribute-access@child": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-attribute-access@root": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-dict-subclass@child": [],
+   "saver-dict-subclass@root": [],
+   "saver-method-set@child": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "saver-method-set@root": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-target-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "skip-none-flag@child": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "skip-none-flag@root": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "static-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-reducer@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-channel-reducer@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "static-write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "tag-str-subclass@child": [],
+   "tag-str-subclass@root": [],
+   "tags-list-subclass@child": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tags-list-subclass@root": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tasks-not-a-topic@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tasks-not-a-topic@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "value-type@child": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "value-type@root": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "writer-dict-subclass@child": [],
+   "writer-dict-subclass@root": [],
+   "writer-forged-dict@child": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-forged-dict@root": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-method-set@child": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writer-method-set@root": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writers-container@child": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writers-container@root": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writes-container@child": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-container@root": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-not-iterable@child": [],
+   "writes-not-iterable@root": []
+  },
+  "1.2": {
+   "async-cache-policy-recording-names@child": [],
+   "async-cache-policy-recording-names@root": [],
+   "bound-dict-subclass@child": [],
+   "bound-dict-subclass@root": [],
+   "bound-forged-dict@child": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-forged-dict@root": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-method-set@child": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-method-set@root": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-name@child": [],
+   "bound-name@root": [],
+   "bound-subclass@child": [
+    "BoundSubclass.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-subclass@root": [
+    "BoundSubclass.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-tools-in-dictionary@child": [
+    "AuthorMeta.__iter__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._draw"
+   ],
+   "bound-tools-in-dictionary@root": [
+    "AuthorMeta.__iter__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._draw"
+   ],
+   "bound-tools-property@child": [
+    "ToolsRunnable.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-tools-property@root": [
+    "ToolsRunnable.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-uuid-name@child": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "bound-uuid-name@root": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "cache-key-forged-module@child": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-key-forged-module@root": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@child": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@root": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@child": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@root": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@child": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@root": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cached-flat-writers@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-flat-writers@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-input-cache-key@child": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-input-cache-key@root": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-node@child": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "cached-node@root": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "channel-attribute-access@child": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-attribute-access@root": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-own-hash@child": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "channel-own-hash@root": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "entry-forged-subclass@child": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "entry-forged-subclass@root": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "identifier-callable-instance@child": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-callable-instance@root": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "invoked-send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-target@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "invoked-send-target@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "key-class-body-binding-dict@child": [
+    "DictBoundCompiled.get_graph|langgraph.pregel.main"
+   ],
+   "key-class-body-binding-dict@root": [
+    "DictBoundCompiled.get_graph|probe"
+   ],
+   "key-config-content-not-plain@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-content-not-plain@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-dict-subclass-instance-dictionary@child": [],
+   "key-dict-subclass-instance-dictionary@root": [],
+   "key-discovery-tripwire@root": [
+    "ForeignChild.__bool__|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(__class__)|langgraph._internal._runnable",
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(tools_by_name)|langgraph.pregel._draw",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|langgraph.pregel.main",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-foreign-root@root": [
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|probe",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|probe",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@child": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@root": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-input-channels-not-plain@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-input-channels-not-plain@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-interrupt-list-subclass@child": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-interrupt-list-subclass@root": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-method-set-on-the-level@child": [
+    "instance.get_graph|langgraph.pregel.main"
+   ],
+   "key-method-set-on-the-level@root": [
+    "instance.get_graph|probe"
+   ],
+   "key-node-not-a-pregelnode@child": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(timeout)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(trace_policy)|langgraph.pregel._read",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-node-not-a-pregelnode@root": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(timeout)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(trace_policy)|langgraph.pregel._read",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-str-subclass-channel-name@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-channel-name@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-node-name@child": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__format__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw",
+    "RecStr.__str__|langchain_core.runnables.graph"
+   ],
+   "key-str-subclass-node-name@root": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw"
+   ],
+   "key-subclass-defining-nothing@child": [],
+   "key-subclass-defining-nothing@root": [],
+   "key-subclass-with-recording-metaclass-hooks@child": [
+    "HookedCompiled.get_graph|langgraph.pregel.main",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-with-recording-metaclass-hooks@root": [
+    "HookedCompiled.get_graph|probe",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@child": [
+    "ForgedCompiled.get_graph|langgraph.pregel.main",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@root": [
+    "ForgedCompiled.get_graph|probe",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@child": [
+    "MeasuredCompiled.get_graph|langgraph.pregel.main",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@root": [
+    "MeasuredCompiled.get_graph|probe",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-trigger-to-nodes-not-plain@child": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-trigger-to-nodes-not-plain@root": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-truth-child@child": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "key-truth-child@grandchild": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "label-own-hash@child": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "label-own-hash@root": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "managed-forged-class@child": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-forged-class@root": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@child": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@root": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "mapper-forged-slot@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "mapper-forged-slot@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "node-channels@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-channels@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@child": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@root": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-metadata@child": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-metadata@root": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-method-set@child": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-method-set@root": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-triggers@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "node-triggers@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "not-a-saver@child": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "not-a-saver@root": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "own-bodies@child": [],
+   "own-bodies@root": [],
+   "own-registered-mapper@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-registered-mapper@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-root-value-type@child": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-root-value-type@root": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-trace-policy-processors@child": [],
+   "own-trace-policy-processors@root": [],
+   "own-trace-policy-truthy@child": [],
+   "own-trace-policy-truthy@root": [],
+   "reducer-delta-written@child": [
+    "author delta reducer|langgraph.channels.delta"
+   ],
+   "reducer-delta-written@root": [
+    "author delta reducer|langgraph.channels.delta"
+   ],
+   "reducer-input-channel@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-input-channel@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "registered-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-tuple-entry@child": [],
+   "registered-tuple-entry@root": [],
+   "retry-policy-author@child": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "retry-policy-author@root": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "saver-attribute-access@child": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-attribute-access@root": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-dict-subclass@child": [],
+   "saver-dict-subclass@root": [],
+   "saver-method-set@child": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "saver-method-set@root": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-target-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-timeout-invoked-refresh-on@child": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-refresh-on@root": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-subclass@child": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-subclass@root": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-refresh-on@child": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-refresh-on@root": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-subclass@child": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-subclass@root": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "skip-none-flag@child": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "skip-none-flag@root": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "static-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-reducer@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-channel-reducer@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "static-write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "tag-str-subclass@child": [],
+   "tag-str-subclass@root": [],
+   "tags-list-subclass@child": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tags-list-subclass@root": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tasks-not-a-topic@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tasks-not-a-topic@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "timeout-refresh-on@child": [
+    "HashStr.__eq__|langgraph.types"
+   ],
+   "timeout-refresh-on@root": [
+    "HashStr.__eq__|langgraph.types"
+   ],
+   "timeout-subclass@child": [
+    "RecTimeout.__getattribute__(idle_timeout)|langgraph.types",
+    "RecTimeout.__getattribute__(refresh_on)|langgraph.types",
+    "RecTimeout.__getattribute__(run_timeout)|langgraph.types"
+   ],
+   "timeout-subclass@root": [
+    "RecTimeout.__getattribute__(idle_timeout)|langgraph.types",
+    "RecTimeout.__getattribute__(refresh_on)|langgraph.types",
+    "RecTimeout.__getattribute__(run_timeout)|langgraph.types"
+   ],
+   "trace-policy-falsy@child": [
+    "FalsyTrace.__bool__|langgraph._internal._runnable"
+   ],
+   "trace-policy-falsy@root": [
+    "FalsyTrace.__bool__|langgraph._internal._runnable"
+   ],
+   "tuple-entry-value@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "value-type@child": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "value-type@root": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "writer-dict-subclass@child": [],
+   "writer-dict-subclass@root": [],
+   "writer-forged-dict@child": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-forged-dict@root": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-method-set@child": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writer-method-set@root": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writers-container@child": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writers-container@root": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writes-container@child": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-container@root": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-not-iterable@child": [],
+   "writes-not-iterable@root": []
+  },
+  "1.3": {
+   "async-cache-policy-recording-names@child": [],
+   "async-cache-policy-recording-names@root": [],
+   "bound-dict-subclass@child": [],
+   "bound-dict-subclass@root": [],
+   "bound-forged-dict@child": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-forged-dict@root": [
+    "ForgedDictBound.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "bound-method-set@child": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-method-set@root": [
+    "get_name set on the bound object|langchain_core.runnables.graph"
+   ],
+   "bound-name@child": [],
+   "bound-name@root": [],
+   "bound-subclass@child": [
+    "BoundSubclass.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-subclass@root": [
+    "BoundSubclass.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-tools-in-dictionary@child": [
+    "AuthorMeta.__iter__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._draw"
+   ],
+   "bound-tools-in-dictionary@root": [
+    "AuthorMeta.__iter__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._draw"
+   ],
+   "bound-tools-property@child": [
+    "ToolsRunnable.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-tools-property@root": [
+    "ToolsRunnable.tools_by_name|langgraph.pregel._draw"
+   ],
+   "bound-uuid-name@child": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "bound-uuid-name@root": [
+    "NamedRunnable.get_name|langchain_core.runnables.graph"
+   ],
+   "cache-key-forged-module@child": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-key-forged-module@root": [
+    "forged key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@child": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-falsy@root": [
+    "FalsyPolicy.__bool__|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@child": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-key-property@root": [
+    "KeyPropertyPolicy.key_func|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@child": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cache-policy-two-faced@root": [
+    "TwoFacedPolicy.key_func|langgraph.pregel._algo",
+    "author key function|langgraph.pregel._algo"
+   ],
+   "cached-flat-writers@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-flat-writers@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "cached-input-cache-key@child": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-input-cache-key@root": [
+    "HashStr.__hash__|langgraph.pregel._algo"
+   ],
+   "cached-node@child": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "cached-node@root": [
+    "RecValue.__bool__|langgraph.pregel._algo"
+   ],
+   "channel-attribute-access@child": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-attribute-access@root": [
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(__class__)|langgraph.pregel._draw",
+    "RecAttrChannel.__getattribute__(finish)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(from_checkpoint)|langgraph.pregel._checkpoint",
+    "RecAttrChannel.__getattribute__(is_available)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(key)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(typ)|langgraph.channels.last_value",
+    "RecAttrChannel.__getattribute__(update)|langgraph.pregel._algo",
+    "RecAttrChannel.__getattribute__(value)|langgraph.channels.last_value"
+   ],
+   "channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "channel-own-hash@child": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "channel-own-hash@root": [
+    "HashStr.__eq__|langgraph.pregel._algo",
+    "HashStr.__eq__|langgraph.pregel._write",
+    "HashStr.__hash__|langgraph.pregel._algo",
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "entry-forged-subclass@child": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "entry-forged-subclass@root": [
+    "ForgedEntry.mapper|langgraph.pregel._write"
+   ],
+   "identifier-callable-instance@child": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-callable-instance@root": [
+    "CallableNode.__getattr__(__name__)|langgraph.pregel._call",
+    "CallableNode.__getattr__(__qualname__)|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-module-slot@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@child": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "identifier-partial-qualname@root": [
+    "FmtStr.__format__|langgraph.pregel._call",
+    "FmtStr.__str__|langgraph.pregel._call"
+   ],
+   "invoked-send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "invoked-send-target@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "invoked-send-target@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "key-class-body-binding-dict@child": [
+    "DictBoundCompiled.get_graph|langgraph.pregel.main"
+   ],
+   "key-class-body-binding-dict@root": [
+    "DictBoundCompiled.get_graph|probe"
+   ],
+   "key-config-content-not-plain@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-content-not-plain@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@child": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-config-copy@root": [
+    "RecValue.__bool__|langgraph._internal._config"
+   ],
+   "key-dict-subclass-instance-dictionary@child": [],
+   "key-dict-subclass-instance-dictionary@root": [],
+   "key-discovery-tripwire@root": [
+    "ForeignChild.__bool__|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(__class__)|langgraph._internal._runnable",
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(tools_by_name)|langgraph.pregel._draw",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|langgraph.pregel.main",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-foreign-root@root": [
+    "ForeignChild.__getattribute__(channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(checkpointer)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(config)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(get_graph)|probe",
+    "ForeignChild.__getattribute__(get_subgraphs)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(input_channels)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_after_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(interrupt_before_nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(nodes)|langgraph.pregel.main",
+    "ForeignChild.__getattribute__(trigger_to_nodes)|langgraph.pregel.main",
+    "ForeignChild.get_graph|probe",
+    "ForeignChild.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@child": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-getter-set-on-the-level@root": [
+    "instance.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-input-channels-not-plain@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-input-channels-not-plain@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo"
+   ],
+   "key-interrupt-list-subclass@child": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-interrupt-list-subclass@root": [
+    "RecList.__contains__|langgraph.pregel._draw"
+   ],
+   "key-method-set-on-the-level@child": [
+    "instance.get_graph|langgraph.pregel.main"
+   ],
+   "key-method-set-on-the-level@root": [
+    "instance.get_graph|probe"
+   ],
+   "key-node-not-a-pregelnode@child": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(timeout)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(trace_policy)|langgraph.pregel._read",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-node-not-a-pregelnode@root": [
+    "RecNode.__getattribute__(bound)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(bound)|langgraph.pregel._read",
+    "RecNode.__getattribute__(cache_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(channels)|langgraph.pregel._read",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(flat_writers)|langgraph.pregel._read",
+    "RecNode.__getattribute__(input_cache_key)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(mapper)|langgraph.pregel._read",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(metadata)|langgraph.pregel._draw",
+    "RecNode.__getattribute__(node)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(retry_policy)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(subgraphs)|langgraph.pregel.main",
+    "RecNode.__getattribute__(tags)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(timeout)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(trace_policy)|langgraph.pregel._read",
+    "RecNode.__getattribute__(triggers)|langgraph.pregel._algo",
+    "RecNode.__getattribute__(writers)|langgraph.pregel._read"
+   ],
+   "key-str-subclass-channel-name@child": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-channel-name@root": [
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._checkpoint"
+   ],
+   "key-str-subclass-node-name@child": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__format__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw",
+    "RecStr.__str__|langchain_core.runnables.graph"
+   ],
+   "key-str-subclass-node-name@root": [
+    "RecStr.__eq__|langchain_core.runnables.graph",
+    "RecStr.__eq__|langgraph.pregel._algo",
+    "RecStr.__eq__|langgraph.pregel._draw",
+    "RecStr.__hash__|langchain_core.runnables.graph",
+    "RecStr.__hash__|langgraph.pregel._algo",
+    "RecStr.__hash__|langgraph.pregel._draw"
+   ],
+   "key-subclass-defining-nothing@child": [],
+   "key-subclass-defining-nothing@root": [],
+   "key-subclass-with-recording-metaclass-hooks@child": [
+    "HookedCompiled.get_graph|langgraph.pregel.main",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-with-recording-metaclass-hooks@root": [
+    "HookedCompiled.get_graph|probe",
+    "HookedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@child": [
+    "ForgedCompiled.get_graph|langgraph.pregel.main",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-subclass-writing-a-langgraph-module@root": [
+    "ForgedCompiled.get_graph|probe",
+    "ForgedCompiled.get_subgraphs|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@child": [
+    "MeasuredCompiled.get_graph|langgraph.pregel.main",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-three-measured-members@root": [
+    "MeasuredCompiled.get_graph|probe",
+    "MeasuredCompiled.get_subgraphs|langgraph.pregel.main",
+    "config|langgraph.pregel.main"
+   ],
+   "key-trigger-to-nodes-not-plain@child": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-trigger-to-nodes-not-plain@root": [
+    "RecDict.__iter__|langgraph.pregel._algo",
+    "RecDict.__len__|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._algo"
+   ],
+   "key-truth-child@child": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "key-truth-child@grandchild": [
+    "TruthCompiled.__bool__|langgraph.pregel.main"
+   ],
+   "label-own-hash@child": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "label-own-hash@root": [
+    "HashStr.__hash__|langgraph.pregel._draw"
+   ],
+   "managed-forged-class@child": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-forged-class@root": [
+    "ForgedManagedValue.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@child": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "managed-instance@root": [
+    "ForgedManaged.__class__|langgraph.pregel._checkpoint",
+    "ForgedManaged.get|langgraph.pregel._algo"
+   ],
+   "mapper-forged-slot@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "mapper-forged-slot@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "node-channels@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-channels@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__iter__|langgraph.pregel._read",
+    "RecList.__len__|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@child": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-dict-subclass@root": [
+    "RecDict.__setitem__|langgraph.pregel._algo",
+    "RecDict.__setitem__|langgraph.pregel._read",
+    "RecDict.get|langgraph.pregel._algo",
+    "RecDict.get|langgraph.pregel._read"
+   ],
+   "node-metadata@child": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-metadata@root": [
+    "AuthorMeta.__getitem__|langgraph.pregel._algo",
+    "AuthorMeta.__getitem__|langgraph.pregel._draw",
+    "AuthorMeta.__len__|langgraph.pregel._algo",
+    "AuthorMeta.__len__|langgraph.pregel._draw",
+    "AuthorMeta.keys|langgraph.pregel._algo",
+    "AuthorMeta.keys|langgraph.pregel._draw"
+   ],
+   "node-method-set@child": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-method-set@root": [
+    "node copy set on the instance|langgraph.pregel._draw"
+   ],
+   "node-triggers@child": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "node-triggers@root": [
+    "RecList.__iter__|langgraph.pregel._algo",
+    "RecList.__len__|langgraph.pregel._algo"
+   ],
+   "not-a-saver@child": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "not-a-saver@root": [
+    "ForgedNotASaver.__class__|langgraph.pregel._draw"
+   ],
+   "own-bodies@child": [],
+   "own-bodies@root": [],
+   "own-registered-mapper@child": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-registered-mapper@root": [
+    "forged-slot mapper|langgraph.pregel._write"
+   ],
+   "own-root-value-type@child": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-root-value-type@root": [
+    "RootValue.__init__|langgraph.pregel._draw"
+   ],
+   "own-trace-policy-processors@child": [],
+   "own-trace-policy-processors@root": [],
+   "own-trace-policy-truthy@child": [],
+   "own-trace-policy-truthy@root": [],
+   "reducer-delta-written@child": [
+    "author delta reducer|langgraph.channels.delta"
+   ],
+   "reducer-delta-written@root": [
+    "author delta reducer|langgraph.channels.delta"
+   ],
+   "reducer-input-channel@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-input-channel@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-registered@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-static-value-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "reducer-written-entry@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "registered-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "registered-tuple-entry@child": [],
+   "registered-tuple-entry@root": [],
+   "retry-policy-author@child": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "retry-policy-author@root": [
+    "FalsyRetry.__bool__|langgraph.pregel._algo"
+   ],
+   "saver-attribute-access@child": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-attribute-access@root": [
+    "RecAttrSaver.__getattribute__(get_next_version)|langgraph.pregel._draw"
+   ],
+   "saver-dict-subclass@child": [],
+   "saver-dict-subclass@root": [],
+   "saver-method-set@child": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "saver-method-set@root": [
+    "get_next_version set on the saver|langgraph.pregel._algo"
+   ],
+   "send-payload@child": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-payload@root": [
+    "RecValue.__hash__|langgraph.types"
+   ],
+   "send-target-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-target-subclass@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo",
+    "FmtStr.encode|langgraph.pregel._algo"
+   ],
+   "send-timeout-invoked-refresh-on@child": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-refresh-on@root": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-subclass@child": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-invoked-subclass@root": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-refresh-on@child": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-refresh-on@root": [
+    "HashStr.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-subclass@child": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "send-timeout-registered-subclass@root": [
+    "RecTimeout.__hash__|langgraph.types"
+   ],
+   "skip-none-flag@child": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "skip-none-flag@root": [
+    "RecValue.__bool__|langgraph.pregel._write"
+   ],
+   "static-channel-not-held@child": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-not-held@root": [
+    "FmtStr.__format__|langgraph.pregel._algo",
+    "FmtStr.__str__|langgraph.pregel._algo"
+   ],
+   "static-channel-reducer@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-channel-reducer@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "static-write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "static-write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "tag-str-subclass@child": [],
+   "tag-str-subclass@root": [],
+   "tags-list-subclass@child": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tags-list-subclass@root": [
+    "RecList.__bool__|langgraph._internal._config"
+   ],
+   "tasks-not-a-topic@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tasks-not-a-topic@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "timeout-refresh-on@child": [
+    "HashStr.__eq__|langgraph.types"
+   ],
+   "timeout-refresh-on@root": [
+    "HashStr.__eq__|langgraph.types"
+   ],
+   "timeout-subclass@child": [
+    "RecTimeout.__getattribute__(idle_timeout)|langgraph.types",
+    "RecTimeout.__getattribute__(refresh_on)|langgraph.types",
+    "RecTimeout.__getattribute__(run_timeout)|langgraph.types"
+   ],
+   "timeout-subclass@root": [
+    "RecTimeout.__getattribute__(idle_timeout)|langgraph.types",
+    "RecTimeout.__getattribute__(refresh_on)|langgraph.types",
+    "RecTimeout.__getattribute__(run_timeout)|langgraph.types"
+   ],
+   "trace-policy-falsy@child": [
+    "FalsyTrace.__bool__|langgraph._internal._runnable"
+   ],
+   "trace-policy-falsy@root": [
+    "FalsyTrace.__bool__|langgraph._internal._runnable"
+   ],
+   "tuple-entry-value@child": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "tuple-entry-value@root": [
+    "author reducer operator|langgraph.channels.binop"
+   ],
+   "value-type@child": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "value-type@root": [
+    "AuthorList.__init__|langgraph.channels.binop"
+   ],
+   "write-value@child": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "write-value@root": [
+    "RecValue.__bool__|langgraph.pregel._draw",
+    "RecValue.__hash__|langgraph.pregel._draw"
+   ],
+   "writer-dict-subclass@child": [],
+   "writer-dict-subclass@root": [],
+   "writer-forged-dict@child": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-forged-dict@root": [
+    "ForgedDictWriter.__getattr__(__call__)|langgraph._internal._runnable"
+   ],
+   "writer-method-set@child": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writer-method-set@root": [
+    "invoke set on the writer|langgraph.pregel._draw"
+   ],
+   "writers-container@child": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writers-container@root": [
+    "RecList.copy|langgraph.pregel._read"
+   ],
+   "writes-container@child": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-container@root": [
+    "RecList.__iter__|langgraph.pregel._write"
+   ],
+   "writes-not-iterable@child": [],
+   "writes-not-iterable@root": []
+  }
+ }
+}

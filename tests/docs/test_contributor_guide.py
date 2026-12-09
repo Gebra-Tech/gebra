@@ -672,8 +672,8 @@ def test_the_four_local_gates_are_the_four_contributing_declares(page_text: str)
 def test_the_matrix_size_agrees_with_contributing(prose: str) -> None:
     contributing = re.sub(r"\s+", " ", CONTRIBUTING.read_text(encoding="utf-8"))
 
-    assert "twelve blocking cells" in contributing
-    assert "twelve tested Python and substrate pairings" in prose
+    assert "fifteen blocking cells" in contributing
+    assert "fifteen tested Python and substrate pairings" in prose
 
 
 def test_the_review_path_is_the_one_codeowners_encodes(prose: str) -> None:

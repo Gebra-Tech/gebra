@@ -54,8 +54,9 @@ pytestmark = pytest.mark.skipif(
     reason="constraint tests describe the source tree; no uv.lock/workflow beside tests/",
 )
 
-#: The distributions the three cells pin to different versions — never constrained. pydantic
-#: and langchain-protocol joined at cell 3's GOV-16 extension (2.14.3 and 0.0.21 there).
+#: The distributions the cells pin to different versions — never constrained. pydantic and
+#: langchain-protocol joined at cell 3's GOV-16 extension (2.14.3 and 0.0.21 there); cell 4
+#: (GOV-19) pins the same seven, under its Python marker.
 DIVERGENT_FAMILY = (
     "langgraph",
     "langchain-core",
@@ -110,7 +111,7 @@ def test_the_divergent_substrate_family_is_never_constrained(
     pins: dict[str, list[str]], name: str
 ) -> None:
     """The compat-cell extras are the substrate's single source of truth (PD-005 item 4);
-    a constraint would contradict two of the three cells."""
+    a constraint would contradict the cells that pin it otherwise."""
     assert name not in pins
 
 

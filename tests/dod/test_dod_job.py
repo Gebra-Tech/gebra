@@ -2,12 +2,13 @@
 
 R5 states the job verifiably: one dedicated CI job on a standard GitHub-hosted
 ``ubuntu-latest`` runner, on one designated blocking matrix cell (recorded by SD-09 in
-PHASE-0-DOD-CHECKLIST §S1 as **py3.13 / cell 3** — the newest frozen pair, the substrate
-line ``uv.lock`` tracks), whose total wall-clock is under 5:00. This module pins the
-workflow to that ruling the way every other gate's guardrail test pins its job: the job
-exists, it runs on the designated cell's pins, its timeout *is* the budget (a job that
-cannot finish green over 5:00 makes "green" and "under budget" one observation), and its
-one pytest invocation runs the scenario suite plus the R4 evolution sequence.
+PHASE-0-DOD-CHECKLIST §S1 as **py3.13 / cell 3** — then the newest frozen pair, and the
+substrate line ``uv.lock`` tracks, which cell 4's extension did not move), whose total
+wall-clock is under 5:00. This module pins the workflow to that ruling the way every other
+gate's guardrail test pins its job: the job exists, it runs on the designated cell's pins, its
+timeout *is* the budget (a job that cannot finish green over 5:00 makes "green" and "under
+budget" one observation), and its one pytest invocation runs the scenario suite plus the R4
+evolution sequence.
 
 Since TE-13 that one invocation is issued through the repository's own CI-gate action
 (the card's consumer-proof box: the action runs the plugin gate on this repo's own DoD

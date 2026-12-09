@@ -4,11 +4,15 @@ Normative authority: docs/specs/VERSION-COMPAT.md §3 (the supplementary repo's 
 document) and its fact base, memo A2 §6. The suite runs once per matrix cell — Python
 {3.10..3.13} × the three frozen substrate pair cells, plus the one non-blocking ``--pre``
 cell — because it rides ``pytest -q``, which is what every cell of the CI matrix runs.
-**This package carries the full 12-test §3 inventory** (tests 1-6 landed with GOV-05,
-tests 7-12 with GOV-06 — including the row-4/row-8 review-proposal branches in
-:mod:`tests.version_drift.review` and the row-9 beta xfail).
+**This package carries the twelve §3 tests** (tests 1-6 landed with GOV-05, tests 7-12
+with GOV-06 — including the row-4/row-8 review-proposal branches in
+:mod:`tests.version_drift.review` and the row-9 beta xfail) **and test 13**, the drawing's
+reachable surface DEC-44 §3.6 rules (EX-39; :mod:`tests.version_drift.test_drawing_reachable_surface`),
+which VERSION-COMPAT's living document takes by its own commit citing that record.
 
-**What one drift test is.** The §3 golden-equality contract, executed: build the row's
+**What one drift test is** (tests 1-12; test 13 compares no core IR with a golden — its
+hard half allows no read outside the extractor's own, and its soft half compares the drawing's
+reads with a recorded inventory). The §3 golden-equality contract, executed: build the row's
 minimal fixture workflow live, run ``gebra.extract()``, and compare the **core IR only** —
 the ir-field-ledger §6 hash scope; the envelope (``version``, ``extracted_from``,
 ``graph_version``) is excluded — against a golden committed as canonical JSON. The

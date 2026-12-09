@@ -205,7 +205,10 @@ def reducer() -> BinaryOperatorAggregate[Any]:
 
 def writes_b() -> NodeBuilder:
     """A stock hand-built node reading ``a`` and writing ``b``."""
-    return NodeBuilder().subscribe_only("a").do(body).write_to("b")
+    # Annotated, not returned bare: langgraph 1.3 imports ``Self`` from ``typing``, which the
+    # declared 3.10 floor mypy checks against lacks, so the chain reads as ``Any`` there.
+    node: NodeBuilder = NodeBuilder().subscribe_only("a").do(body).write_to("b")
+    return node
 
 
 def node_of(graph: Any, name: str) -> Any:

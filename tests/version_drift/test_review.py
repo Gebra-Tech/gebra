@@ -11,8 +11,12 @@ file drop, step summary) plus every classifier outcome, with stubs.
 
 All proposals here are staged onto a patched ledger — the real
 :data:`~tests.version_drift.review.PROPOSALS` list is never appended to, so no phantom
-proposal reaches the suite's own summary. The driven test functions run under the package's
-autouse armed-fixture check like any other test; nothing here invokes a node (WA-07).
+proposal reaches the suite's own summary — and the soft-divergence ledger is patched empty
+beside it, so the summary-hook tests read only what they stage, whatever an earlier test
+recorded on the installed line (test 13's module, collected before this one, records two
+divergences on a line with no inventory: its fixture set and its census). The driven test
+functions run under the package's autouse armed-fixture check like any other test; nothing
+here invokes a node (WA-07).
 """
 
 from __future__ import annotations
@@ -23,15 +27,17 @@ from typing import Any
 
 import pytest
 
-from tests.version_drift import conftest, review, test_version_drift, workflows
+from tests.version_drift import conftest, inventory, review, test_version_drift, workflows
 from tests.version_drift import drawable as drawable_module
 
 
 @pytest.fixture()
 def staged_proposals(monkeypatch: pytest.MonkeyPatch) -> list[review.ReviewProposal]:
-    """A patched proposal ledger, so staged proposals never reach the real summary."""
+    """A patched proposal ledger, so staged proposals never reach the real summary, and an
+    empty soft-divergence ledger, so the summary reads only what a test stages here."""
     staged: list[review.ReviewProposal] = []
     monkeypatch.setattr(review, "PROPOSALS", staged)
+    monkeypatch.setattr(inventory, "DIVERGENCES", [])
     monkeypatch.delenv(review.REVIEW_DIR_VARIABLE, raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.delenv(conftest.REPORT_FILE_VARIABLE, raising=False)

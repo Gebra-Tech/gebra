@@ -120,7 +120,7 @@ pip install .
 Python 3.10–3.13 is the tested range (`requires-python` is `>=3.10`, with no ceiling), against
 `langgraph` 1.x and `langchain-core` 1.x. Those two library ranges are the installability
 envelope; the compatibility *promise* is the tested pair matrix inside them, pinned by the
-`compat-cell-1|2|3` extras in [pyproject.toml](pyproject.toml) and run as twelve CI cells. Importing gebra never fails on version grounds, and never checks either — the first
+`compat-cell-1|2|3|4` extras in [pyproject.toml](pyproject.toml) and run as fifteen CI cells (the langgraph 1.3 cell on Python 3.11–3.13 only). Importing gebra never fails on version grounds, and never checks either — the first
 `gebra.extract()` call is what compares what you have against that matrix. A pairing inside the
 declared ranges but outside a tested cell (including a Python newer than 3.13) runs, and warns
 once with a `GebraVersionWarning`: "extraction is unverified against this pair". A substrate
@@ -385,7 +385,7 @@ the repository documents worth reading beside them:
   per-version audit export and the freshness check, and why a bump class tells a reviewer where to
   look rather than what to conclude.
 - [Install and compatibility](docs/guides/install-and-compatibility.md) — a guide to running
-  gebra somewhere: the install routes and the CI job behind each, the twelve tested Python and
+  gebra somewhere: the install routes and the CI job behind each, the fifteen tested Python and
   substrate pairs against the wider ranges that merely install, what `GebraVersionWarning` and
   the out-of-range envelope warning each report, and what a version change moves — the
   substrate's, gebra's own, and your workflow's V.S.F.E label.

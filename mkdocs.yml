@@ -4,7 +4,7 @@
 # the pages are the source, `mkdocs build --strict` is the gate, and the dependency is one
 # pure-Python distribution pinned in `docs/requirements.txt` rather than in the package's own
 # extras — a docs generator is not part of what `gebra` needs to run, and keeping it out of
-# `pyproject.toml` keeps it out of `uv.lock` and out of all thirteen compatibility cells.
+# `pyproject.toml` keeps it out of `uv.lock` and out of all sixteen compatibility cells.
 #
 # `docs_dir` is the whole `docs/` tree because that is where a package's users look, and the
 # repository-internal contract documents that also live there are excluded **by name** below.

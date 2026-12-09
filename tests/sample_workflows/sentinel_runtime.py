@@ -147,12 +147,18 @@ def bind_declared_loop(bound: object = LIMIT) -> CompiledStateGraph[Any, Any, An
     compiled = gebra.recursion_limit(
         build_review_loop().compile(), LIMIT, justification=JUSTIFICATION
     )
-    return compiled.with_config(recursion_limit=bound)
+    # Annotated, here and below: langgraph 1.3 imports ``Self`` from ``typing``, which the
+    # declared 3.10 floor mypy checks against lacks, so ``with_config`` reads as ``Any`` there.
+    bound_copy: CompiledStateGraph[Any, Any, Any, Any] = compiled.with_config(recursion_limit=bound)
+    return bound_copy
 
 
 def bind_undeclared_loop(bound: object = LIMIT) -> CompiledStateGraph[Any, Any, Any, Any]:
     """The undeclared loop, compiled and bound — the binding alone, which never fills the slot."""
-    return build_review_loop().compile().with_config(recursion_limit=bound)
+    bound_copy: CompiledStateGraph[Any, Any, Any, Any] = (
+        build_review_loop().compile().with_config(recursion_limit=bound)
+    )
+    return bound_copy
 
 
 def declare_on_a_copy() -> CompiledStateGraph[Any, Any, Any, Any]:
@@ -194,7 +200,8 @@ def declare_then_bind_pregel() -> Pregel[Any, Any, Any, Any]:
     the declaration (A1 addendum A1-D36), so the copy carries the binding alone — the vector the
     EX-D3 critique named, whose answer is the disclosure."""
     declared = gebra.recursion_limit(build_review_pregel(), LIMIT, justification=JUSTIFICATION)
-    return declared.with_config(recursion_limit=LIMIT)
+    bound_copy: Pregel[Any, Any, Any, Any] = declared.with_config(recursion_limit=LIMIT)
+    return bound_copy
 
 
 # ── Recording hooks ──────────────────────────────────────────────────────────────────────

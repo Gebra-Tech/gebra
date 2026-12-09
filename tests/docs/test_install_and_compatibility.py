@@ -25,7 +25,7 @@ so this module does:
 
 One consequence of the page, recorded here because this is where someone debugging it will
 look. Its ``checking-your-own-install`` example classifies the **live** install and prints
-``inside the declared ranges: True``, which holds on all twelve frozen cells but would print
+``inside the declared ranges: True``, which holds on all fifteen pinned cells but would print
 ``False`` on the ``--pre`` cell the day a langgraph or langchain-core 2.0 prerelease appears.
 That is not a defect in the page: a red ``--pre`` pytest gate is exactly the signal
 VERSION-COMPAT §4's 2.0 watch routes to a supported-range review, and the cell never blocks.
@@ -121,12 +121,21 @@ INSTALL_COMMANDS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     ('pip install -e ".[dev,compat-cell-3]" -c tools/matrix-constraints.txt', ("dod",)),
 )
 
-#: The frozen cells as the page's pin table shows them: cell number → the three pins it names.
+#: The pinned cells as the page's pin table shows them: cell number → the three pins it names.
 #: Held to ``pyproject.toml``'s extras in both directions below, never transcribed as truth.
-CELLS: Final[tuple[str, ...]] = ("1", "2", "3")
+CELLS: Final[tuple[str, ...]] = ("1", "2", "3", "4")
 
 #: The tested Python minors, as the page's line under the pin table shows them.
 PAGE_PYTHONS: Final[tuple[str, ...]] = ("3.10", "3.11", "3.12", "3.13")
+
+#: The Pythons each cell runs on, as the same line shows them: cell 4 (the langgraph 1.3 line)
+#: on three of the four, since langgraph 1.3 declares ``Requires-Python >=3.11``.
+CELL_PYTHONS: Final[dict[str, tuple[str, ...]]] = {
+    "1": PAGE_PYTHONS,
+    "2": PAGE_PYTHONS,
+    "3": PAGE_PYTHONS,
+    "4": ("3.11", "3.12", "3.13"),
+}
 
 #: The two yanked langgraph releases the page names as excluded by the pins.
 YANKED: Final[tuple[str, ...]] = ("1.1.7", "1.2.3")
@@ -314,10 +323,10 @@ def _pins(requirements: list[str], python: str) -> dict[str, str]:
 
 
 def _pin_cell(extras: dict[str, list[str]], cell: str, distribution: str) -> str:
-    """The page's table cell for one pin: the version alone when every tested Python gets it,
-    else each version, newest first, with the Pythons that get it (``3.11–3.13``)."""
+    """The page's table cell for one pin: the version alone when every Python the cell runs on
+    gets it, else each version, newest first, with the Pythons that get it (``3.11–3.13``)."""
     by_version: dict[str, list[str]] = {}
-    for python in PAGE_PYTHONS:
+    for python in CELL_PYTHONS[cell]:
         version = _pins(extras[f"compat-cell-{cell}"], python)[distribution]
         by_version.setdefault(version, []).append(python)
     if len(by_version) == 1:
@@ -431,7 +440,7 @@ def test_the_locked_sync_count_the_page_gives_is_the_workflows(page_text: str) -
 
 
 def test_the_matrix_cells_install_the_extra_the_page_shows(workflow: dict[str, Any]) -> None:
-    """The page says to swap the cell number; the twelve matrix cells do exactly that."""
+    """The page says to swap the cell number; the fifteen matrix cells do exactly that."""
     steps = _run_steps(workflow, "test-matrix")
 
     assert any(
@@ -490,7 +499,7 @@ def test_the_pin_table_is_the_compat_cell_extras(
 
 
 def test_the_page_shows_every_frozen_cell(extras: dict[str, list[str]]) -> None:
-    """A fourth cell added to the metadata would leave this page describing three."""
+    """A fifth cell added to the metadata would leave this page describing four."""
     declared = {name.rpartition("-")[2] for name in extras if name.startswith("compat-cell-")}
 
     assert declared == set(CELLS)
@@ -505,14 +514,35 @@ def test_the_tested_pythons_are_the_workflow_matrix(
     assert f"**{', '.join(PAGE_PYTHONS)}**" in page_text
 
 
-def test_the_cell_counts_are_the_workflow_matrix(page_text: str, workflow: dict[str, Any]) -> None:
-    """12 blocking cells and a 13th that never blocks — counted from the workflow itself."""
-    matrix = workflow["jobs"]["test-matrix"]["strategy"]["matrix"]
-    blocking = len(matrix["python-version"]) * len(matrix["cell"])
+def _matrix_runs(matrix: dict[str, Any]) -> set[tuple[str, str]]:
+    """The (cell, Python) pairs the workflow's matrix runs: its product less its excludes."""
+    excluded = {(str(entry["cell"]), str(entry["python-version"])) for entry in matrix["exclude"]}
+    return {
+        (str(cell), str(python))
+        for cell in matrix["cell"]
+        for python in matrix["python-version"]
+        if (str(cell), str(python)) not in excluded
+    }
 
-    assert blocking == 12
-    assert "**12 blocking CI cells**" in page_text
-    assert "= 13" in page_text
+
+def test_each_cells_pythons_are_the_workflow_matrix(
+    page_text: str, workflow: dict[str, Any]
+) -> None:
+    """The page's line under the pin table, cell by cell, against the matrix's own runs."""
+    runs = _matrix_runs(workflow["jobs"]["test-matrix"]["strategy"]["matrix"])
+
+    assert runs == {(cell, python) for cell in CELLS for python in CELL_PYTHONS[cell]}
+    assert f"**{', '.join(CELL_PYTHONS['4'])}** against cell 4" in page_text
+
+
+def test_the_cell_counts_are_the_workflow_matrix(page_text: str, workflow: dict[str, Any]) -> None:
+    """15 blocking cells and a 16th that never blocks — counted from the workflow itself."""
+    matrix = workflow["jobs"]["test-matrix"]["strategy"]["matrix"]
+    blocking = len(_matrix_runs(matrix))
+
+    assert blocking == 15
+    assert "**15 blocking CI cells**" in page_text
+    assert "= 16" in page_text
     assert "strategy" not in workflow["jobs"]["test-matrix-pre"], "the --pre cell is one cell"
     assert workflow["jobs"]["test-matrix-pre"]["continue-on-error"] is True
 
@@ -534,7 +564,7 @@ def test_the_yanked_releases_the_page_names_are_pinned_by_no_cell(
     for version in YANKED:
         assert f"`{version}`" in page_text
         for cell in CELLS:
-            for python in PAGE_PYTHONS:
+            for python in CELL_PYTHONS[cell]:
                 assert _pins(extras[f"compat-cell-{cell}"], python)["langgraph"] != version
 
 
@@ -575,9 +605,9 @@ def test_the_band_table_calls_tested_exactly_what_the_classifier_does(page_text:
     The grid is built from the table's own numbers — every band's floor, the version just
     below its ceiling, and its ceiling — and every langgraph value is paired with every
     langchain-core value, so the cross-cell pairings the page calls untested are in it. For
-    each of the 81 pairs the table's own verdict ("inside one row's two bands") is compared
-    with :func:`classify_substrate`'s. A row the classifier disagrees with, in either
-    direction, fails.
+    each of the 99 pairs the table's own verdict ("inside one row's two bands") is compared
+    with :func:`classify_substrate`'s, on Python 3.13, which every cell runs on. A row the
+    classifier disagrees with, in either direction, fails.
     """
     bands = _band_table(page_text)
     langgraphs: set[tuple[int, int, int]] = set()
@@ -637,7 +667,7 @@ def test_each_cells_pins_land_inside_that_cells_band(
 
     for cell in CELLS:
         langgraph_band, core_band = bands[cell]
-        for python in PAGE_PYTHONS:
+        for python in CELL_PYTHONS[cell]:
             pinned = _pins(extras[f"compat-cell-{cell}"], python)
             for band, pin in (
                 (langgraph_band, pinned["langgraph"]),
@@ -651,9 +681,9 @@ def test_each_cells_pins_land_inside_that_cells_band(
 def test_every_tested_python_makes_every_cells_pins_tested(
     extras: dict[str, list[str]], python: str
 ) -> None:
-    """The whole matrix, through the check ``extract()`` calls: twelve tested cells."""
+    """The whole matrix, through the check ``extract()`` calls: fifteen tested cells."""
     major, minor = (int(part) for part in python.split("."))
-    for cell in CELLS:
+    for cell in (cell for cell in CELLS if python in CELL_PYTHONS[cell]):
         pinned = _pins(extras[f"compat-cell-{cell}"], python)
         versions = _install(
             (major, minor), _triple(pinned["langgraph"]), _triple(pinned["langchain-core"])
@@ -671,7 +701,7 @@ def test_the_class_table_is_the_enumeration(page_text: str) -> None:
     assert [row[0] for row in rows] == [f"`{member.value}`" for member in CompatClass]
 
 
-def test_the_transcript_of_six_installs_is_what_the_classifier_returns(page_text: str) -> None:
+def test_the_transcript_of_eight_installs_is_what_the_classifier_returns(page_text: str) -> None:
     """Every ``->`` line in the page's first transcript, re-derived from its own inputs."""
     [block] = [
         body
@@ -680,7 +710,7 @@ def test_the_transcript_of_six_installs_is_what_the_classifier_returns(page_text
     ]
     lines = [line for line in block.splitlines() if "->" in line]
 
-    assert len(lines) == 6
+    assert len(lines) == 8
     for line in lines:
         described, _, expected = line.partition("  ->  ")
         python, langgraph, core = (part.strip() for part in described.split(","))
@@ -914,8 +944,8 @@ def test_the_policy_paragraphs_are_on_the_page(prose: str, claim: str, _source: 
 def test_the_page_says_where_the_pins_live_and_it_is_where_they_live(
     prose: str, extras: dict[str, list[str]]
 ) -> None:
-    assert "`compat-cell-{1,2,3}` extras of `pyproject.toml`" in prose
-    assert {"compat-cell-1", "compat-cell-2", "compat-cell-3"} <= set(extras)
+    assert "`compat-cell-{1,2,3,4}` extras of `pyproject.toml`" in prose
+    assert {"compat-cell-1", "compat-cell-2", "compat-cell-3", "compat-cell-4"} <= set(extras)
 
 
 def test_the_phrase_lint_runs_over_this_page() -> None:
@@ -952,16 +982,18 @@ def test_the_frozen_matrix_is_the_specifications(extras: dict[str, list[str]]) -
     """The freeze and extension records name the same pins, the same Pythons and the same
     cell counts.
 
-    A cell whose pins are one pair on every Python is spelled the way the F2 banner spells it
-    (cell 1 in full, the other two in its short form). A cell pinned per Python — cell 3 since
-    its GOV-16 extension (PD-078) — must name each pair with the Pythons that install it,
-    the way the extension's own record does: ``1.2.22 + 1.7.7 on Python 3.10``.
+    A cell whose pins are one pair on every Python it runs on is spelled the way the F2 banner
+    spells it (cell 1 in full, the other two in its short form; cell 4 in full). A cell pinned
+    per Python — cell 3 since its GOV-16 extension (PD-078) — must name each pair with the
+    Pythons that install it, the way the extension's own record does: ``1.2.22 + 1.7.7 on
+    Python 3.10``. Cell 4's record names the Pythons it runs on, and §3's sentence counts the
+    blocking cells with it.
     """
     spec = VERSION_COMPAT.read_text(encoding="utf-8")
 
     for cell in CELLS:
         pairs: dict[tuple[str, str], list[str]] = {}
-        for python in PAGE_PYTHONS:
+        for python in CELL_PYTHONS[cell]:
             pinned = _pins(extras[f"compat-cell-{cell}"], python)
             pairs.setdefault((pinned["langgraph"], pinned["langchain-core"]), []).append(python)
         if len(pairs) == 1:
@@ -980,6 +1012,12 @@ def test_the_frozen_matrix_is_the_specifications(extras: dict[str, list[str]]) -
     assert "Python 3.10 · 3.11 · 3.12 · 3.13" in spec
     assert "12 blocking cells" in spec
     assert "13 cells total" in spec or "one `--pre` early-warning cell" in spec
+    cell_4 = _pins(extras["compat-cell-4"], CELL_PYTHONS["4"][0])
+    pair = f"{cell_4['langgraph']} + langchain-core {cell_4['langchain-core']}"
+    assert f"{pair} on Python 3.11 · 3.12 · 3.13" in spec
+    assert f"pydantic {cell_4['pydantic']} transitively" in spec
+    assert "**15 blocking cells**" in spec
+    assert "16 cells total" in spec
 
 
 @requires_the_living_document

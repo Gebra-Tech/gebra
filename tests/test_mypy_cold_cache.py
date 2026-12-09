@@ -13,7 +13,7 @@ cache writer once a cold run actually tried to serialize the surrogate-bearing e
 This test forces the same cold path a CI runner always takes — a ``--cache-dir`` that has
 never been written to — so that class of regression fails here, in the default test-suite
 lane (``pytest -q``, the ``test-locked`` CI job), rather than being discoverable only inside
-the heavier 13-cell compat matrix's own per-cell mypy step.
+the heavier 16-cell compat matrix's own per-cell mypy step.
 
 Runs the ``mypy`` executable as a subprocess against the repository's own ``pyproject.toml``
 configuration; nothing under test is imported, no workflow node runs, no LLM call, no network

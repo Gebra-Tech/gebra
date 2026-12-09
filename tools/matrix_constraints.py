@@ -21,7 +21,7 @@ What the file carries, and what it deliberately leaves out:
   lock's own resolution markers. A constraints line never *installs* anything, so a line
   whose marker does not match the running interpreter is inert.
 * **No line at all for the substrate family** — every distribution the ``compat-cell-N``
-  extras pin. The three cells pin those to mutually exclusive versions by design
+  extras pin. The cells pin those to mutually exclusive versions by design
   (VERSION-COMPAT §1/§3); their single source of truth is the extras, and a constraint
   would either duplicate or contradict them. A family member is still constrained when
   every extra that pins it agrees on one version and the lock resolved exactly that

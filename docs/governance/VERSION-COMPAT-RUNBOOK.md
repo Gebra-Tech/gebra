@@ -8,20 +8,22 @@ and where the two ever disagree, the living document wins and this file gets fix
 
 ## The frozen posture — where every pin lives
 
-The tested matrix is Python 3.10–3.13 × three langgraph/langchain-core pair cells
-(12 blocking CI cells) plus one non-blocking `--pre` early-warning cell. Frozen at F2
-citing green drift-suite CI run 33336160085 (2026-08-30). Cell 3 was extended at GOV-16
-(2026-11-14) to langgraph 1.2.22 with langchain-core pinned per Python — 1.8.0 on 3.11–3.13,
-1.7.7 on 3.10 — citing drift-suite CI run 43651528532, and Python 3.14 was capped
-there (red, run 42656942210; version-gap issue #17). Four files carry
-it:
+The tested matrix is Python 3.10–3.13 × three langgraph/langchain-core pair cells, and
+Python 3.11–3.13 × a fourth (15 blocking CI cells), plus one non-blocking `--pre`
+early-warning cell. Frozen at F2 citing green drift-suite CI run 33336160085 (2026-08-30).
+Cell 3 was extended at GOV-16 (2026-11-14) to langgraph 1.2.22 with langchain-core pinned per
+Python — 1.8.0 on 3.11–3.13, 1.7.7 on 3.10 — citing drift-suite CI run 43651528532, and
+Python 3.14 was capped there (red, run 42656942210; version-gap issue #17). Cell 4, the
+langgraph 1.3 line, was added at GOV-19 (2026-12-09) — langgraph 1.3.0 with langchain-core
+1.9.2, on Python 3.11–3.13 only, since langgraph 1.3 declares `Requires-Python >=3.11` —
+citing drift-suite CI run 48370064060. Four files carry it:
 
 | File | What it pins |
 |---|---|
-| `pyproject.toml` — `compat-cell-{1,2,3}` / `compat-test` extras | The substrate family per cell, exact, transitives included, a family member split by Python with a `python_version` marker (the FROZEN marker cites the freeze run and each extension's) |
+| `pyproject.toml` — `compat-cell-{1,2,3,4}` / `compat-test` extras | The substrate family per cell, exact, transitives included, a family member split by Python with a `python_version` marker, and a cell that runs on fewer Pythons marked on every line (the FROZEN marker cites the freeze run and each extension's) |
 | `tools/matrix-constraints.txt` | The dev toolchain and other lock-resolved dependencies, for every pip-installing CI job — generated from `uv.lock` by `tools/matrix_constraints.py`, agreement-gated (divergently pinned family members are never constrained) |
 | `uv.lock` | The locked default environment the constraints derive from |
-| `.github/workflows/ci.yml` | The 13 cells, the gates each runs, the drift-report seam, the `drift-issues` automation, the `golden-guard` job, and the watch triggers |
+| `.github/workflows/ci.yml` | The 16 cells (an `exclude` keeps cell 4 off 3.10), the gates each runs, the drift-report seam, the `drift-issues` automation, the `golden-guard` job, and the watch triggers |
 
 Between substrate changes, nothing in a cell's resolution follows the day's index — the
 two G6-window drift events (a hypothesis profile change, typer 0.27.2) came through
@@ -38,7 +40,7 @@ so any such gap surfaces there rather than at a release.
 CI runs on every push and pull request, **and**:
 
 - **weekly, on a schedule** (`cron: "23 6 * * 1"`, Mondays 06:23 UTC) — the full run:
-  the 12 frozen cells re-prove themselves, the `--pre` cell resolves that day's newest
+  the 15 pinned cells re-prove themselves, the `--pre` cell resolves that day's newest
   (pre)release substrate, every cell writes its drift report, and the `drift-issues`
   job opens or updates version-gap / range-review issues from them;
 - **on demand** (`workflow_dispatch`) — Actions → CI → *Run workflow*. This is the
@@ -64,7 +66,8 @@ substrate: with the cell's dev half installed under the constraints, a prereleas
 Open the run summary. Each cell's section lists its resolved substrate; the `--pre`
 cell's section additionally reports every gate outcome.
 
-- **All green, `--pre` resolved pair == cell 3's pair:** nothing to do.
+- **All green, `--pre` resolved pair == the newest pinned cell's pair (cell 4's since
+  GOV-19):** nothing to do.
 - **All green, `--pre` resolved a newer stable pair:** the tested ceiling is behind the
   index — a ceiling-extension candidate. Follow the green path below at your cadence
   (upstream ships weekly–biweekly; batching a few patches into one extension is fine).
@@ -92,7 +95,11 @@ When upstream ships a new substrate release you want inside the tested matrix:
    the rule's langchain-core declares a `Requires-Python` that excludes one of the
    cell's Pythons, that Python takes the latest core inside both pins that installs
    there, pinned by a `python_version` marker on the extra's line (PD-078 — cell 3 since
-   GOV-16); the marker is the one form `tools/matrix_constraints.py` reads.
+   GOV-16); the marker is the one form `tools/matrix_constraints.py` reads. Whether a new
+   minor line enters as a cell of its own is the owner's selection each time. The one that
+   did, cell 4 at GOV-19, runs on the Pythons langgraph 1.3.0 installs on (3.11–3.13): the
+   marker sits on every line of its extra, because `uv lock` refuses the bare pins while the
+   project declares 3.10, and an `exclude` entry keeps the workflow's matrix off 3.10.
 2. **Run the drift suite against the candidate before changing anything.** Locally:
 
    ```bash
@@ -105,7 +112,7 @@ When upstream ships a new substrate release you want inside the tested matrix:
    If the candidate needs a newer leaf than the constraints carry (langchain-core 1.7
    needed langsmith 0.14, GOV-16), lock the candidate first and install under the
    constraints rendered from that lock. Or push a branch that bumps the candidate cell's
-   extra — the pull request runs the full 13-cell matrix on it, which is the justifying
+   extra — the pull request runs the full 16-cell matrix on it, which is the justifying
    run you will cite.
 3. **Green → one extension change, containing all of:**
    - the bumped `compat-cell-N` (and `compat-test`, if cell 3 moved) pins in

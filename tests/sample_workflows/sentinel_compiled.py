@@ -517,7 +517,9 @@ def build_drawn_enum_label_builderless() -> CompiledStateGraph[SentinelState]:
     copy keeps the compiled nodes, whose write entries still carry both members raw in their
     ``static`` triples. Extraction refuses it at the boundary before drawing (EX-28).
     """
-    stripped = build_drawn_enum_label_compiled().copy()
+    # Annotated: on langgraph 1.3 ``copy()`` returns a ``typing.Self`` that mypy's declared
+    # 3.10 floor reads as ``Any``.
+    stripped: CompiledStateGraph[SentinelState] = build_drawn_enum_label_compiled().copy()
     del stripped.builder
     return stripped
 

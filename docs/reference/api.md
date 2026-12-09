@@ -4204,8 +4204,8 @@ Where an installed (Python, langgraph, langchain-core) triple lands, per §4.
 
 **Attributes**
 
-- `TESTED` — The pair is inside one of the three §1 frozen cells and Python is one of the four tested minors (3.10-3.13). The conforming, silent case.
-- `IN_RANGE_UNTESTED` — Every package is inside its declared metadata range (`langgraph`/`langchain-core` `>=1.0,<2.0`; Python has no declared ceiling), but the combination is not a tested cell — an untested pairing, or a Python above 3.13. §4: warns `GebraVersionWarning`.
+- `TESTED` — The pair is inside one tested cell's bands and Python is one of that cell's tested minors (3.10-3.13 for the three §1 frozen cells, 3.11-3.13 for cell 4). The conforming, silent case.
+- `IN_RANGE_UNTESTED` — Every package is inside its declared metadata range (`langgraph`/`langchain-core` `>=1.0,<2.0`; Python has no declared ceiling), but the combination is not a tested cell — an untested pairing, a Python above 3.13, or a Python a cell does not run on (3.10 with a 1.3 pair). §4: warns `GebraVersionWarning`.
 - `OUT_OF_RANGE` — langgraph or langchain-core is outside `>=1.0,<2.0` (a pre-1.0 line, or 2.0+), or Python is below the declared 3.10 floor. §4: "loud warning, and extraction proceeds best-effort emitting the `unsupported-construct` extraction warning carrying the version fact".
 
 #### `gebra.extraction.GebraVersionWarning`

@@ -58,7 +58,7 @@ jobs:
         continue-on-error: true
         env:
           # The uv-locked dev environment stands in for cell 3: its pins are cell 3's
-          # (the newest frozen pair, the line uv.lock tracks). The report's context line
+          # (the line uv.lock tracks). The report's context line
           # records the actually-installed pair either way, and everything this drill
           # opens is drill-scoped — it can never touch a real cell-3 gap record.
           GEBRA_DRIFT_REPORT_FILE: drift-reports/drift-report-py3.13-cell3/drift-report.txt

@@ -42,7 +42,7 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Gebra Tech Inc.", email = "gebra.dev@gmail.com" }]
 keywords = ["langgraph", "langchain", "agents", "verification", "static-analysis", "pytest", "ci"]
 # `Development Status` is `3 - Alpha` from the Phase-0.5 polish release on (REL-02's ruling):
-# the public API surfaces are frozen documents, the tested matrix is twelve blocking CI cells,
+# the public API surfaces are frozen documents, the tested matrix is fifteen blocking CI cells,
 # and the package is published — more than "pre-alpha" says, and less than the stable API a
 # `4 - Beta` implies. `Framework :: Pytest` is the `pytest11` plugin the distribution ships;
 # the `Topic ::` lines are what a reader browsing PyPI by subject would look under. The
@@ -131,18 +131,19 @@ dev = [
 # ── The tested matrix (VERSION-COMPAT §3/§4; GOV-04) ──
 #
 # The compatibility *promise* is the pair matrix, never the metadata ranges above: Python
-# {3.10, 3.11, 3.12, 3.13} x the three frozen §1 pair cells = 12 blocking CI cells, plus one
-# `--pre` early-warning cell on 3.13 = 13. These extras are the per-cell pins §4 requires the
+# {3.10, 3.11, 3.12, 3.13} x the three frozen §1 pair cells, plus cell 4 (the langgraph 1.3
+# line, GOV-19) on {3.11, 3.12, 3.13} = 15 blocking CI cells, plus one `--pre` early-warning
+# cell on 3.13 = 16. These extras are the per-cell pins §4 requires the
 # `compat-test` extra to record — "including the transitively resolved pydantic" — so that a
 # CI cell and a local reproduction install the same substrate:
 #
 #     pip install -e ".[dev,compat-cell-1]" -c tools/matrix-constraints.txt   # = a CI cell
 #
-# **One extra per cell, because one extra cannot hold three cells.** The cells pin the same
-# distributions to different versions, so a single requirement set carrying all three
+# **One extra per cell, because one extra cannot hold several cells.** The cells pin the same
+# distributions to different versions, so a single requirement set carrying all of them
 # (`langgraph==1.0.10` and `langgraph==1.2.22` at once) is unsatisfiable by construction.
-# `compat-test` is therefore cell 3 — the newest frozen pair, the substrate line `uv.lock`
-# already tracks — repeated verbatim rather than as a self-referential `gebra[compat-cell-3]`
+# `compat-test` is therefore cell 3 — the substrate line `uv.lock` tracks, which cell 4's
+# extension did not move — repeated verbatim rather than as a self-referential `gebra[compat-cell-3]`
 # requirement, since a self-reference invites the resolver to look for `gebra` on an index
 # rather than in this tree. `tests/test_compat_matrix.py` holds the two lists equal.
 #
@@ -167,6 +168,17 @@ dev = [
 # marker on the requirement — the one marker form these extras carry, which
 # `tools/matrix_constraints.py` reads and refuses in any other form — so at the extension each
 # Python's cell installed what pip installed for that Python's users. Cells 1 and 2 did not move.
+#
+# **Cell 4 — the langgraph 1.3 line (GOV-19, 2026-12-09).** A fourth pair cell beside the three,
+# by the owner's selection of 2026-12-09 (PD-096): §4's ceiling extension to a new minor line,
+# §1's declared ranges and floor unmoved. Its pins are the §3 rule at execution — langgraph 1.3.0
+# and the newest langchain-core inside both its own pin and the cell's band (`>=1.4.7`), 1.9.2 —
+# justified by drift-suite CI run 48370064060 (Gebra-Tech/gebra); the living document
+# records it with the same citation. langgraph 1.3.0 declares `Requires-Python >=3.11`, so the
+# cell runs on 3.11-3.13 and every line carries the `python_version >= '3.11'` marker: `uv lock`
+# refuses the bare pins, because the project declares 3.10, and on 3.10 this extra installs
+# nothing. Cells 1-3 did not move, and `compat-test`, the development lock and the DoD cell
+# stay on cell 3.
 #
 # Every version except one is what the resolver produced from the cell's named pair on each
 # Python. The exception is cell 1's `langgraph-checkpoint==4.0.3`, a Gebra-chosen bound (PD-030 Q1,
@@ -224,8 +236,19 @@ compat-cell-3 = [
     "langchain-protocol==0.0.21",
     "pydantic==2.14.3",
 ]
+# Cell 4 — langgraph 1.3.x + core >=1.4.7 (GOV-19; the 1.3 line's own core pin, `>=1.4.7,<2`).
+# Python 3.11-3.13 only: langgraph 1.3.0 requires 3.11, so each pin carries the marker.
+compat-cell-4 = [
+    "langgraph==1.3.0; python_version >= '3.11'",
+    "langchain-core==1.9.2; python_version >= '3.11'",
+    "langgraph-checkpoint==4.3.2; python_version >= '3.11'",
+    "langgraph-prebuilt==1.1.3; python_version >= '3.11'",
+    "langgraph-sdk==0.4.14; python_version >= '3.11'",
+    "langchain-protocol==0.0.22; python_version >= '3.11'",
+    "pydantic==2.14.4; python_version >= '3.11'",
+]
 
-# The three frozen matrix cells pin mutually exclusive substrate versions by design
+# The matrix cells pin mutually exclusive substrate versions by design
 # (VERSION-COMPAT §3); only CI installs them, one per job. Declared conflicting so
 # `uv lock` can resolve the project (M15 sweep, 2026-08-13 — the lockfile had been
 # unresolvable-and-stale since the extras landed at GOV-04, failing `test-locked`'s
@@ -237,6 +260,7 @@ conflicts = [
     { extra = "compat-cell-1" },
     { extra = "compat-cell-2" },
     { extra = "compat-cell-3" },
+    { extra = "compat-cell-4" },
   ],
 ]
 

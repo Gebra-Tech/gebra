@@ -78,14 +78,16 @@ substrate.
 
 ### One compatibility cell, reproduced
 
-Every tested substrate pair is an installable extra. Cell 3 — the newest of the three — is
-what the acceptance-scenario job installs:
+Every tested substrate pair is an installable extra. Cell 3 is what the acceptance-scenario
+job installs:
 
 ```bash
 pip install -e ".[dev,compat-cell-3]" -c tools/matrix-constraints.txt
 ```
 
-Swap `compat-cell-3` for `compat-cell-1` or `compat-cell-2` for the older pairs. The bare
+Swap `compat-cell-3` for `compat-cell-1` or `compat-cell-2` for the older pairs, or for
+`compat-cell-4` for the langgraph 1.3 line — on Python 3.11 or later: every pin of that extra
+carries a `python_version >= '3.11'` marker, so on 3.10 it installs nothing. The bare
 `compat-test` extra is cell 3 under the name the specification uses.
 
 ### Which job runs which command
@@ -96,7 +98,7 @@ Swap `compat-cell-3` for `compat-cell-1` or `compat-cell-2` for the older pairs.
 | `python -m venv /tmp/wheelcheck` + `/tmp/wheelcheck/bin/pip install --no-cache-dir dist/*.whl` | `build` |
 | `uv sync --extra dev --frozen` | `lint`, `typecheck`, `test-locked`, and four more |
 | `pip install -e ".[dev]" -c tools/matrix-constraints.txt` | `pip-editable`, `docs`, `test-matrix-pre` |
-| `pip install -e ".[dev,compat-cell-N]" -c tools/matrix-constraints.txt` | `dod`, and the twelve `test-matrix` cells |
+| `pip install -e ".[dev,compat-cell-N]" -c tools/matrix-constraints.txt` | `dod`, and the fifteen `test-matrix` cells |
 
 `tests/docs/test_install_and_compatibility.py` holds every shell command on this page to that
 table: a command here that no job runs fails the build, and the index command and the
@@ -170,29 +172,34 @@ describes combinations that cannot be installed together.
 
 ### The tested matrix
 
-Four Python minors × three pair cells = **12 blocking CI cells**, plus one non-blocking
-early-warning cell = 13. Every blocking cell runs `ruff check`, `ruff format --check`,
-`mypy --strict` and the whole test suite; a red one blocks the release.
+Four Python minors × three pair cells, and a fourth pair cell on three of those Pythons:
+**15 blocking CI cells**, plus one non-blocking early-warning cell = 16. Every blocking cell
+runs `ruff check`, `ruff format --check`, `mypy --strict` and the whole test suite; a red one
+blocks the release.
 
 | Cell | `langgraph` | `langchain-core` | `pydantic` (transitive) |
 |---|---|---|---|
 | 1 | `1.0.10` | `1.1.3` | `2.13.4` |
 | 2 | `1.1.10` | `1.3.3` | `2.13.4` |
 | 3 | `1.2.22` | `1.8.0` on 3.11–3.13, `1.7.7` on 3.10 | `2.14.3` |
+| 4 | `1.3.0` | `1.9.2` | `2.14.4` |
 
-Python: **3.10, 3.11, 3.12, 3.13**, all four against all three cells.
+Python: **3.10, 3.11, 3.12, 3.13**, all four against cells 1, 2 and 3, and
+**3.11, 3.12, 3.13** against cell 4.
 
 Those are exact pins, and they are frozen — the tested matrix stopped moving on its own at
 the freeze that closed this phase's compatibility work, and each pin now changes only through
 the extension or cap procedure further down. Cell 3's `langchain-core` is pinned per Python:
 core `1.8.0` declares `Requires-Python >=3.11`, so on 3.10 the cell pins `1.7.7`, the newest
-core that installed there when the cell was last extended. `pydantic` is pinned per cell: it is
+core that installed there when the cell was last extended. Cell 4 is the langgraph 1.3 line,
+added by such an extension; langgraph 1.3 declares `Requires-Python >=3.11`, so cell 4 has no
+3.10 job, and its extra pins nothing on 3.10. `pydantic` is pinned per cell: it is
 a transitive of langchain-core, so it is a property of each cell's resolution rather than an
 axis of its own. Two langgraph releases inside the declared range — `1.1.7` and `1.2.3` — are
 yanked and are excluded by these pins rather than by the range: a version range cannot exclude
 a point version.
 
-The 13th cell installs the newest prerelease of both packages (`pip install --pre`) on the
+The 16th cell installs the newest prerelease of both packages (`pip install --pre`) on the
 newest tested Python and is allowed to fail: it exists to see a change coming, not to gate a
 release.
 
@@ -203,23 +210,27 @@ against one patch release and call everything else untested, so it reads each ce
 The first two are the bands the compatibility promise names outright — langgraph 1.0.x with
 core 1.0–1.1, and 1.1.x with core 1.2–1.3. The third the promise names as "1.2.latest", which
 a runtime check has no patch-exact value to compare against, so this build reads it as the
-whole 1.2.x line — the boundary the next ceiling extension would move anyway:
+whole 1.2.x line. The fourth, the langgraph 1.3 line, is read the same way — the whole 1.3.x
+line, with the core band its own pin gives:
 
 | Cell | `langgraph` | `langchain-core` |
 |---|---|---|
 | 1 | `>=1.0, <1.1` | `>=1.0, <1.2` |
 | 2 | `>=1.1, <1.2` | `>=1.2, <1.4` |
 | 3 | `>=1.2, <1.3` | `>=1.4.7, <2.0` |
+| 4 | `>=1.3, <1.4` | `>=1.4.7, <2.0` |
 
-Python is compared as a minor version against the four tested ones, and against the `>=3.10`
-floor. Prerelease and local suffixes are discarded before the comparison — `2.0.0a1` is read
+Python is compared as a minor version against the Pythons of the cell the pair falls in —
+3.10–3.13 for cells 1, 2 and 3, 3.11–3.13 for cell 4 — and against the `>=3.10` floor. Prerelease and local suffixes are discarded before the comparison — `2.0.0a1` is read
 as `2.0.0`, which is the conservative answer at the range boundary this section is about,
 since an alpha of the next major already carries that major's surface.
 
 A langgraph inside one cell's band paired with a langchain-core from another cell's band is
 **not** a tested pairing, even though both packages are individually inside the envelope.
 That is what "the promise is a pair matrix" means, and it is the case the next section's
-third row shows.
+third row shows. Nor is a cell's pair on a Python that cell does not run on: a langgraph 1.3
+pair on Python 3.10 is in range and untested, as the last row of the next section's
+transcript shows.
 
 ## Which class an install lands in
 
@@ -248,6 +259,8 @@ cases = [
     ("3.14, langgraph 1.2.10, core 1.5.3", install((3, 14), (1, 2, 10), (1, 5, 3))),
     ("3.13, langgraph 2.0.0, core 1.5.3 ", install((3, 13), (2, 0, 0), (1, 5, 3))),
     ("3.9,  langgraph 1.2.10, core 1.5.3", install((3, 9), (1, 2, 10), (1, 5, 3))),
+    ("3.12, langgraph 1.3.0,  core 1.9.2", install((3, 12), (1, 3, 0), (1, 9, 2))),
+    ("3.10, langgraph 1.3.0,  core 1.9.2", install((3, 10), (1, 3, 0), (1, 9, 2))),
 ]
 for label, versions in cases:
     print(f"{label}  ->  {classify_substrate(versions).value}")
@@ -261,18 +274,21 @@ for label, versions in cases:
 3.14, langgraph 1.2.10, core 1.5.3  ->  in-range-untested
 3.13, langgraph 2.0.0, core 1.5.3   ->  out-of-range
 3.9,  langgraph 1.2.10, core 1.5.3  ->  out-of-range
+3.12, langgraph 1.3.0,  core 1.9.2  ->  tested
+3.10, langgraph 1.3.0,  core 1.9.2  ->  in-range-untested
 ```
 
 | Class | What it is | What gebra does |
 |---|---|---|
 | `tested` | a matrix cell's pair, on a tested Python | nothing — the conforming case is silent |
-| `in-range-untested` | everything inside the declared ranges that is not a cell: a cross-cell pairing, a minor line the bands have not reached, or a Python above 3.13 | warns `GebraVersionWarning` once per process |
+| `in-range-untested` | everything inside the declared ranges that is not a cell: a cross-cell pairing, a minor line the bands have not reached, a cell's pair on a Python that cell does not run on, or a Python above 3.13 | warns `GebraVersionWarning` once per process |
 | `out-of-range` | `langgraph` or `langchain-core` outside `>=1.0,<2.0`, or a Python below the declared 3.10 floor | extracts best-effort; every envelope carries the version fact |
 
-The two `in-range-untested` rows in the transcript are the two shapes worth recognising. Row
-three is a **cross-cell pairing** — langgraph from cell 1, langchain-core from cell 3 — and
-row four is a **Python above the tested ceiling**. Neither is an error; both are a statement
-that nobody has run the suite on what you have.
+The first two `in-range-untested` rows in the transcript are the two shapes worth
+recognising. Row three is a **cross-cell pairing** — langgraph from cell 1, langchain-core from
+cell 3 — and row four is a **Python above the tested ceiling**. The last row is the third
+shape: cell 4's own pair — **tested** on 3.12, the row above it — on a Python cell 4 does not
+run on. None is an error; each is a statement that nobody has run the suite on what you have.
 
 A Python *below* the floor is different: `3.9` reads as out-of-range, the same posture the two
 packages get, rather than as merely untested. That last row is this build's reading rather
@@ -294,7 +310,7 @@ versions = read_installed_versions()
 compat = classify_substrate(versions)
 
 # `versions` also carries the three version strings themselves. Printing them here would
-# print thirteen different transcripts, because CI runs this page's examples in every cell.
+# print sixteen different transcripts, because CI runs this page's examples in every cell.
 print("inside the declared ranges:", compat is not CompatClass.OUT_OF_RANGE)
 ```
 
@@ -519,15 +535,17 @@ langgraph ships patches weekly to fortnightly and langchain-core faster still, s
 matrix is behind the index most of the time. That is expected, and it has a procedure rather
 than a promise.
 
-**A new release is tested before it is claimed.** The drift suite — twelve conformance tests
-over the substrate surfaces extraction reads, run once per cell — is what decides. Green
+**A new release is tested before it is claimed.** The drift suite — thirteen tests run once
+per cell, twelve over the substrate surfaces extraction reads and one over what extraction and
+LangGraph's own drawing read where gebra's drawing gate tests an author's objects — is what
+decides. Green
 against the candidate pins, and the matrix extends to include them, in one change that also
 carries the CHANGELOG entry citing the run that justified it. Red, and the tested ceiling is
 capped at the last green pair and a version-gap issue is opened; the cap and the issue land in
 the CHANGELOG too. No assertion is weakened on either path — an assertion downgrade is a
 specification change, not a repository edit.
 
-**The pins live in the packaging metadata**, in the `compat-cell-{1,2,3}` extras of
+**The pins live in the packaging metadata**, in the `compat-cell-{1,2,3,4}` extras of
 `pyproject.toml`, so "which substrate is tested" and "which substrate CI installs" cannot
 disagree: there is nowhere else for a cell's substrate to come from.
 

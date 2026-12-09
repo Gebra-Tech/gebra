@@ -105,8 +105,8 @@ def test_the_frozen_cell_list_is_lockstep_with_the_matrix(workflow: dict[str, An
     assert tuple(matrix["cell"]) == drift_issues.FROZEN_CELLS
 
 
-def test_the_twelve_cell_artifacts_cannot_collide(workflow: dict[str, Any]) -> None:
-    """The artifact name carries both matrix axes — twelve cells, twelve artifacts."""
+def test_the_fifteen_cell_artifacts_cannot_collide(workflow: dict[str, Any]) -> None:
+    """The artifact name carries both matrix axes — fifteen cells, fifteen artifacts."""
     [upload] = _uploads(workflow["jobs"]["test-matrix"])
     name = str(upload["with"]["name"])
 
@@ -115,7 +115,7 @@ def test_the_twelve_cell_artifacts_cannot_collide(workflow: dict[str, Any]) -> N
 
 
 def test_the_report_upload_does_not_soften_a_blocking_cell(workflow: dict[str, Any]) -> None:
-    """`if: always()` is not `continue-on-error`: the twelve cells stay blocking."""
+    """`if: always()` is not `continue-on-error`: the fifteen cells stay blocking."""
     [upload] = _uploads(workflow["jobs"]["test-matrix"])
 
     assert "continue-on-error" not in upload

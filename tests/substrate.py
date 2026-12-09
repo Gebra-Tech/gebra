@@ -1,9 +1,10 @@
 """What the *installed* substrate can do — the one place the suite branches on a version.
 
 VERSION-COMPAT §3 runs this suite on three frozen langgraph/langchain-core pairs across
-four Pythons. A fixture written against a builder API the cell's substrate does not have dies
-at construction rather than testing anything, and an expectation written against one cell's
-model defaults fails on the other two (PD-038 Findings 2–3). Both are portability
+four Pythons, and on cell 4 (the langgraph 1.3 line) across three. A fixture written against a
+builder API the cell's substrate does not have dies at construction rather than testing
+anything, and an expectation written against one cell's model defaults fails on the others
+(PD-038 Findings 2–3). Both are portability
 defects in the *suite*, never in the substrate and never in ``gebra`` — the extraction code
 reads whatever surface is there.
 
@@ -23,7 +24,7 @@ stated release is the first sampled one carrying the surface, and the release be
 sample does not. ``tests/test_substrate.py`` re-derives every predicate from whatever is
 actually installed, so a boundary wrong enough to answer differently on some tested cell fails
 a test rather than silently mis-gating a fixture there. A boundary misplaced *between* two
-adjacent cells' pins answers identically on all twelve blocking cells and is not falsifiable by
+adjacent cells' pins answers identically on all fifteen blocking cells and is not falsifiable by
 the matrix — which is why the stated minors carry their wheel-grep provenance rather than
 standing on the suite alone.
 """

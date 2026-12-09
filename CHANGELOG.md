@@ -133,9 +133,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and entered the gate once inside it; the armed control beside the test, in the same child,
   shows each of the 26 ledgers recording. This changed nothing in the installed package and moved
   no golden or fixture.
+- **Drift test 13, the drawing's reachable surface** (card EX-39; ratified DEC-44 §3.6).
+  `tests/version_drift/` gains a thirteenth drift test beside VERSION-COMPAT §3's twelve, run on
+  every matrix cell. Its fixtures place a recording object at each position the A1-D19 and A1-D44
+  routes and DEC-44 §3.2's tests name — 192 fixtures on langgraph 1.2, 172 on 1.0 and 1.1. Its hard
+  half extracts each through `gebra.extract()`, asked for the cross-check and by default, and fails
+  the cell on a read outside the extractor's own reads — INTROSPECTION-SPEC §1 rule 3 permits
+  them; DEC-44 §3.5 names the dispatch's, §4.1's and the contract walk's among them — each by the
+  `gebra` function that makes it, on a node body, router, reducer or tool run, or on a socket
+  tried. Its soft half takes LangGraph's drawing of the same fixtures directly, with the gate set
+  aside, sockets refused and the two fixtures holding a `RemoteGraph` never drawn, and compares the
+  reads per fixture with an inventory recorded per langgraph line
+  (`tests/version_drift/reachable_inventory.json`, measured on local environments built to CI's
+  twelve cell pins and on the project environment): a difference is a soft divergence on that
+  fixture's own surface, and the cell stays green. Beside it, a soft census of the facts the gate's
+  key and tests rest on. No library code changes and no golden moves
+  (`tests/never_invokes_audit.md`, EX-39's entry).
 
 ### Changed
 
+- **LangGraph 1.3 is a tested pairing: the matrix gains a fourth cell, on Python 3.11–3.13**
+  (card GOV-19; VERSION-COMPAT §4's ceiling extension). langgraph 1.3.0 with langchain-core
+  1.9.2 — the specification's resolution rule run on 2026-12-09, with langgraph-checkpoint
+  4.3.2, langgraph-prebuilt 1.1.3, langgraph-sdk 0.4.14, langchain-protocol 0.0.22 and pydantic
+  2.14.4 — enters as cell 4, the `compat-cell-4` extra, beside cells 1 to 3, which do not move.
+  langgraph 1.3 declares `Requires-Python >=3.11`, so the cell runs on Python 3.11, 3.12 and
+  3.13: every pin of the extra carries a `python_version >= '3.11'` marker (`uv lock` refuses the
+  bare pins, because gebra declares 3.10), the extra installs nothing on 3.10, and CI's matrix
+  has no cell-4 job there — 15 blocking cells and the `--pre` cell, 16 in all. The version check
+  in `gebra.extract()` now reads each cell's own Pythons: a langgraph 1.3 pair is tested on
+  3.11–3.13 and no longer warns `GebraVersionWarning` there, while on 3.10 — reachable only by
+  an install that overrides langgraph 1.3's own `Requires-Python` — it is in range and untested
+  and warns once, as an untested pairing does. Justified by drift-suite CI run
+  48370064060 (`Gebra-Tech/gebra`; langgraph 1.3.0 + langchain-core 1.9.2 on Python
+  3.11–3.13), in which no hard drift assertion failed and every drift golden held. Its soft
+  divergences were the two lines no inventory held yet — langgraph 1.3 and langchain-core 1.9 —
+  and each observed set equals the one langgraph 1.2 or langchain-core 1.8 recorded; they are
+  now recorded in the drift suite's inventory, citing that run and version-gap issue
+  [#35](https://github.com/Gebra-Tech/gebra/issues/35).
+  Drift test 13's inventory gains the 1.3 line too: its fixture set and census as that run
+  reported them, and its per-fixture reads as measured on local environments built to cell 4's
+  pins on CPython 3.11, 3.12 and 3.13 — the run reports no per-fixture read on a line with no
+  record — each equal to the 1.2 line's.
+  The development lock, the `compat-test` extra and the acceptance-scenario job stay on cell 3.
+  The tests that count or name the cells follow it, and three test-side fixes for what the 1.3
+  line turned red came with it, none in the installed package: the per-line pins of the
+  cross-check tests gained langgraph 1.3's entries, measured on it; the two summary-hook tests of
+  `tests/version_drift/test_review.py` now read an emptied soft-divergence ledger, so a line
+  with no recorded inventory, where drift test 13 records two divergences first (its fixture
+  set and its census), no longer fails them; and five sample-workflow returns are annotated,
+  because langgraph 1.3 imports `Self` from `typing`, which `mypy --strict` checking against
+  the declared 3.10 floor reads as `Any`.
 - **Routing declarations that are empty or unreadable get a ruled form, and re-extracting an
   unchanged source of these shapes shows a workflow change** (card EX-37; ratified DEC-45). A
   routing declaration reaches extraction at a `.branches` router, at the conditional entry and at a

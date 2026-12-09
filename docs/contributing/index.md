@@ -582,7 +582,7 @@ told you about:
 | `golden-guard` | a golden-file diff in a commit carrying no well-formed justification |
 | `corpus-lint` | a fixture that does not conform to the corpus schema and its per-directory rules |
 | `docs` | a documentation example whose output is not what the page shows, or a site build warning |
-| `test-matrix` | a failure on any of the twelve tested Python and substrate pairings |
+| `test-matrix` | a failure on any of the fifteen tested Python and substrate pairings |
 
 The site that `docs` gates is the site that gets served: a separate workflow,
 `.github/workflows/docs-pages.yml`, runs the same `mkdocs build --strict` on every push to

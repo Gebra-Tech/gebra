@@ -209,8 +209,8 @@ def test_the_module_name_trust_still_admits_a_class_naming_langgraph() -> None:
     names a ``langgraph`` module passes the bound-object test — which reads the module its
     class's own namespace names and trusts it — so its drawing is taken; the gate records
     nothing, and on a line whose drawing reads ``tools_by_name`` (from langgraph 1.2.19) the
-    author's property runs there, from LangGraph's drawing (measured on 1.2.22; on 1.0.10 and
-    1.1.10 nothing runs)."""
+    author's property runs there, from LangGraph's drawing (measured on 1.2.22 and 1.3.0; on
+    1.0.10 and 1.1.10 nothing runs)."""
     workflow = gt.at_root("forged-module-runnable")
 
     assert compiled_path._drawing_hazard(workflow, xray=True) is None
@@ -753,10 +753,11 @@ def test_each_stock_shape_by_default_enters_no_gate_and_keeps_its_ir(
 def test_the_stock_census_builds_on_each_line_what_the_record_measured() -> None:
     """A stock shape is built where the line builds it, so one whose builder broke would leave the
     census without a failure: the labels each pinned line does not build are pinned instead — on
-    a 1.2 line the string ``error_handler=``, which 1.2 refuses; on 1.0 and 1.1 ``set_node_defaults``,
-    absent there, and, where langgraph-prebuilt does not import beside the line, its four
-    agent shapes — so the census holds forty-three shapes on 1.2.22 and 1.1.10 and thirty-nine
-    on the 1.0.10 cell, as DEC-44 §5 row 19 counts them."""
+    a 1.2 or 1.3 line the string ``error_handler=``, which both refuse; on 1.0 and 1.1
+    ``set_node_defaults``, absent there, and, where langgraph-prebuilt does not import beside the
+    line, its four agent shapes — so the census holds forty-three shapes on 1.3.0, 1.2.22 and
+    1.1.10 and thirty-nine on the 1.0.10 cell, as DEC-44 §5 row 19 counts them (1.3.0 measured
+    at GOV-19)."""
     missing = set(sd.STOCK) - set(sd.built_here())
     prebuilt = {
         "create_react_agent",

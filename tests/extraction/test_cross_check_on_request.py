@@ -42,7 +42,7 @@ from tests import substrate
 from tests.extraction.test_compiled import _run_guarded
 from tests.sample_workflows import cross_check_shapes as xs
 
-#: The pinned langgraph line this environment installs (1.0, 1.1 or 1.2).
+#: The pinned langgraph line this environment installs (1.0, 1.1, 1.2 or 1.3).
 LINE = substrate.LANGGRAPH_VERSION[:2]
 
 _PRELUDE = "import tests.sample_workflows.cross_check_shapes as xs\nxs_built = xs.build()\n"
@@ -633,6 +633,33 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
         "T": frozenset(),
     },
+    (1, 3): {
+        "B1": frozenset(
+            {
+                ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
+                ("RecKey.__hash__", "gebra.extraction.state:read_state"),
+                ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
+            }
+        ),
+        "B2": frozenset(
+            {
+                ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
+                ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
+                ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
+                ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
+                ("RecName.replace", "gebra.ir.identity:escape_segment"),
+            }
+        ),
+        "B3": frozenset(),
+        "B4": frozenset(
+            {
+                ("ClassLiar.__class__", "abc:__instancecheck__"),
+                ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
+            }
+        ),
+        "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        "T": frozenset(),
+    },
 }
 
 #: Item (d)'s and (g)'s controls: what drawing the shape with ``get_graph`` itself records.
@@ -1051,6 +1078,144 @@ DRAWN_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
             }
         ),
     },
+    (1, 3): {
+        "A0": frozenset(),
+        "A1": frozenset(
+            {
+                ("TwoFacedPolicy.key_func", "langgraph.pregel._algo:prepare_single_task"),
+                ("author key function", "langgraph.pregel._algo:prepare_single_task"),
+            }
+        ),
+        "A10": frozenset(
+            {
+                ("AuthorCompiled.get_graph", "langgraph.pregel.main:get_graph"),
+                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
+            }
+        ),
+        "A11": frozenset({("author reducer operator", "langgraph.channels.binop:update")}),
+        "A12": frozenset(
+            {
+                ("CallableNode.__getattr__(__name__)", "langgraph.pregel._call:identifier"),
+                ("CallableNode.__getattr__(__qualname__)", "langgraph.pregel._call:identifier"),
+            }
+        ),
+        "A13": frozenset({("Falsy.__bool__", "langgraph._internal._runnable:__init__")}),
+        "A14": frozenset(),
+        "A15": frozenset(),
+        "A16": frozenset(),
+        "A2": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
+        "A3": frozenset({("Falsy.__bool__", "langgraph.pregel._algo:prepare_single_task")}),
+        "A4": frozenset({("ToolsRunnable.tools_by_name", "langgraph.pregel._draw:draw_graph")}),
+        "A5": frozenset(
+            {("NamedRunnable.get_name", "langchain_core.runnables.graph:node_data_str")}
+        ),
+        "A6b": frozenset(
+            {
+                ("RecLabel.__hash__", "langgraph.pregel._draw:draw_graph"),
+                ("RecLabel.__ne__", "langgraph.pregel._draw:draw_graph"),
+            }
+        ),
+        "A7": frozenset({("AuthorList.__init__", "langgraph.channels.binop:__init__")}),
+        "A8": frozenset(
+            {
+                ("AuthorMeta.__getitem__", "langgraph.pregel._algo:prepare_single_task"),
+                ("AuthorMeta.__getitem__", "langgraph.pregel._draw:draw_graph"),
+                ("AuthorMeta.__len__", "langgraph.pregel._algo:prepare_single_task"),
+                ("AuthorMeta.__len__", "langgraph.pregel._draw:draw_graph"),
+                ("AuthorMeta.keys", "langgraph.pregel._algo:prepare_single_task"),
+                ("AuthorMeta.keys", "langgraph.pregel._draw:draw_graph"),
+            }
+        ),
+        "A9a": frozenset(
+            {
+                ("ArmedList.__iter__", "langgraph._internal._config:merge_configs"),
+                ("ArmedList.__len__", "langgraph._internal._config:merge_configs"),
+            }
+        ),
+        "A9b": frozenset({("Armed.__bool__", "langgraph._internal._config:merge_configs")}),
+        "B1": frozenset(
+            {
+                ("RecKey.__hash__", "langgraph.pregel._algo:_proc_input"),
+                ("RecKey.__hash__", "langgraph.pregel._algo:apply_writes"),
+                ("RecKey.__hash__", "langgraph.pregel._checkpoint:channels_from_checkpoint"),
+            }
+        ),
+        "B2": frozenset({("RecName.replace", "uuid:__init__")}),
+        "B3": frozenset(
+            {
+                ("AuthorCompiled.get_graph", "__main__:<module>"),
+                ("AuthorCompiled.get_subgraphs", "langgraph.pregel.main:get_graph"),
+            }
+        ),
+        "B4": frozenset(),
+        "B5": frozenset(),
+        "S-assign": frozenset(),
+        "S-assign own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableAssign.get_graph", "__main__:<module>"),
+                ("RunnableParallel.get_graph", "langchain_core.runnables.passthrough:get_graph"),
+            }
+        ),
+        "S-author": frozenset(),
+        "S-author own": frozenset(
+            {
+                ("AuthorHolder.get_graph", "__main__:<module>"),
+                ("HeldChild.get_graph", "__main__:<module>"),
+            }
+        ),
+        "S-bound": frozenset(),
+        "S-bound own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableBindingBase.get_graph", "__main__:<module>"),
+            }
+        ),
+        "S-branch": frozenset(),
+        "S-branch own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableParallel.get_graph", "__main__:<module>"),
+            }
+        ),
+        "S-capture": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-capture own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "__main__:<module>"),
+            }
+        ),
+        "S-configurable": frozenset(),
+        "S-configurable own": frozenset(
+            {
+                ("DynamicRunnable.get_graph", "__main__:<module>"),
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "langchain_core.runnables.configurable:get_graph"),
+            }
+        ),
+        "S-none": frozenset(),
+        "S-none own": frozenset(
+            {
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "__main__:<module>"),
+            }
+        ),
+        "S-step": frozenset({("HeldChild.get_graph", "langgraph.pregel.main:get_graph")}),
+        "S-step own": frozenset(
+            {
+                ("HeldChild.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("Runnable.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableLambda.get_graph", "langchain_core.runnables.base:get_graph"),
+                ("RunnableSequence.get_graph", "__main__:<module>"),
+            }
+        ),
+        "T": frozenset({("TruthChild.__bool__", "langgraph.pregel.main:get_subgraphs")}),
+    },
 }
 
 #: Item (d)'s asked arm: the one outcome per shape and the exact recorder set.
@@ -1247,5 +1412,70 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "S-configurable": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-author": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-none": ("declined: the compiled graph binds, at the node", frozenset()),
+    },
+    (1, 3): {
+        "A0": ("performed", frozenset()),
+        "A1": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A10": ("declined: the subgraph at 'sub' is a tests:AuthorCompiled,", frozenset()),
+        "A11": ("declined: the subgraph at 'sub' writes, at the", frozenset()),
+        "A12": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A13": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A14": ("performed", frozenset()),
+        "A15": ("declined: the document carries a `kind: dynamic` edge", frozenset()),
+        "A16": ("performed", frozenset()),
+        "A2": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A3": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A4": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A5": ("declined: the compiled graph binds, at the node", frozenset()),
+        "A6b": ("declined: the compiled graph declares the routing label", frozenset()),
+        "A7": ("declined: the compiled graph holds the reducer channel", frozenset()),
+        "A8": ("declined: the compiled graph holds the node 'a'", frozenset()),
+        "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
+        "B1": (
+            "declined: the compiled graph holds `channels` that are",
+            frozenset(
+                {
+                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
+                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
+                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
+                }
+            ),
+        ),
+        "B2": (
+            "declined: the compiled graph holds `nodes` that are",
+            frozenset(
+                {
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
+                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
+                    ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
+                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
+                }
+            ),
+        ),
+        "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
+        "B4": (
+            "performed",
+            frozenset(
+                {
+                    ("ClassLiar.__class__", "abc:__instancecheck__"),
+                    ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
+                }
+            ),
+        ),
+        "B5": (
+            "performed",
+            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        ),
+        "S-assign": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-author": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-bound": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-branch": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-capture": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
+        "S-configurable": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-none": ("declined: the compiled graph binds, at the node", frozenset()),
+        "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
+        "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
     },
 }

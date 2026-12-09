@@ -349,7 +349,7 @@ def test_the_project_metadata_names_its_tracker_its_audience_and_its_maturity(
 
     ``Issues`` is the sidebar link a reader reaches for when something is wrong.
     ``Development Status`` is ``3 - Alpha``: the public API surfaces are frozen documents,
-    the tested matrix is twelve blocking CI cells and the package is published — more than
+    the tested matrix is fifteen blocking CI cells and the package is published — more than
     ``2 - Pre-Alpha`` says, and less than the stable API a ``4 - Beta`` would imply. The
     ``Framework`` and ``Topic`` lines are what a reader browsing PyPI by subject looks
     under. ``Documentation`` joined them at REL-03 and not before: it was absent while the

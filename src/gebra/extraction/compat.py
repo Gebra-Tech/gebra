@@ -1,13 +1,13 @@
 """VERSION-COMPAT §4 — the first-``extract()`` version check.
 
-Normative authority: the VERSION-COMPAT living document §1 (the ratified supported ranges and the
-three frozen pair cells) and §4 ("Import-time check, never import-time failure"): on the
-first ``gebra.extract()`` call, the installed substrate versions and the running Python are
-compared to the tested matrix. In-range-but-untested — including a Python above the tested
-3.13 ceiling — warns :class:`GebraVersionWarning`; out of range (langgraph/langchain-core
-``>=2.0`` or ``<1.0``) proceeds best-effort, and the fact rides the envelope as an
-``unsupported-construct`` extraction warning (INTROSPECTION-SPEC §2, §8) rather than as a
-Python warning. **``import gebra`` never runs this check and never fails on version
+Normative authority: the VERSION-COMPAT living document §1 (the ratified supported ranges, the
+three frozen pair cells and cell 4's extension record) and §4 ("Import-time check, never
+import-time failure"): on the first ``gebra.extract()`` call, the installed substrate versions
+and the running Python are compared to the tested matrix. In-range-but-untested — including a
+Python above the tested 3.13 ceiling — warns :class:`GebraVersionWarning`; out of range
+(langgraph/langchain-core ``>=2.0`` or ``<1.0``) proceeds best-effort, and the fact rides the
+envelope as an ``unsupported-construct`` extraction warning (INTROSPECTION-SPEC §2, §8) rather
+than as a Python warning. **``import gebra`` never runs this check and never fails on version
 grounds** — a bare ``import gebra`` never even reaches this module, let alone reads a
 version or emits a warning (see ``tests/extraction/test_compat.py::``
 ``test_bare_import_never_reaches_the_compat_module`` and
@@ -22,9 +22,11 @@ import, and why, is the module's next section.
   ceiling-extension cadence ("on each new substrate release, run the §3 drift suite …
   green -> extend the tested matrix"). A runtime check has no patch-exact "latest" to
   compare an install against, so this module reads the promise as covering 1.2.x wholesale,
-  up to (but excluding) 1.3.0 — which is exactly the boundary the promise's own next
-  extension would move. A 1.3.x install is in-range-but-untested until that extension
-  lands, which is the check doing its job rather than a gap in it.
+  up to (but excluding) 1.3.0. The langgraph 1.3 line entered as a fourth cell of its own
+  (GOV-19, the §4 extension the living document's §1 records), read the same way: the whole
+  1.3.x line with the core band its own pin gives (``>=1.4.7``), up to (but excluding)
+  1.4.0. A 1.4.x install is in-range-but-untested until an extension reaches it, which is
+  the check doing its job rather than a gap in it.
 * **Cell boundaries are the §1 bands, not the GOV-D3 exact CI pins.** GOV-D3/PD-030's
   candidate pins (e.g. ``langgraph==1.2.10`` + ``langchain-core==1.5.3``) are what the CI
   drift matrix installs per cell for byte-exact comparison — and PD-030's own ratification
@@ -42,6 +44,12 @@ import, and why, is the module's next section.
   say). Treating it as :data:`CompatClass.OUT_OF_RANGE` rather than
   :data:`CompatClass.IN_RANGE_UNTESTED` is the same posture §4 states for the two packages,
   applied to the one other axis this check reads.
+
+**Each cell carries its own Python set** — not a fourth embedding choice of this module's
+card, but the matrix's own shape since GOV-19: VERSION-COMPAT §3 runs the three frozen cells on
+Python 3.10-3.13 and cell 4 on 3.11-3.13 only, because langgraph 1.3.0 declares
+``Requires-Python >=3.11``. §4 compares the running Python with that matrix, so a 1.3 pair is
+tested on 3.11-3.13 and in-range-but-untested on 3.10, the posture an untested pairing gets.
 
 Nothing here imports langgraph or langchain-core — only their installed-distribution
 *metadata* (``importlib.metadata.version``, never the packages themselves) and
@@ -110,12 +118,14 @@ class CompatClass(str, Enum):
     is one — usable as a report field or a warning-detail value without a conversion step.
 
     Attributes:
-        TESTED: The pair is inside one of the three §1 frozen cells and Python is one of the
-            four tested minors (3.10-3.13). The conforming, silent case.
+        TESTED: The pair is inside one tested cell's bands and Python is one of that cell's
+            tested minors (3.10-3.13 for the three §1 frozen cells, 3.11-3.13 for cell 4). The
+            conforming, silent case.
         IN_RANGE_UNTESTED: Every package is inside its declared metadata range
             (``langgraph``/``langchain-core`` ``>=1.0,<2.0``; Python has no declared
-            ceiling), but the combination is not a tested cell — an untested pairing, or a
-            Python above 3.13. §4: warns :class:`GebraVersionWarning`.
+            ceiling), but the combination is not a tested cell — an untested pairing, a
+            Python above 3.13, or a Python a cell does not run on (3.10 with a 1.3 pair). §4:
+            warns :class:`GebraVersionWarning`.
         OUT_OF_RANGE: langgraph or langchain-core is outside ``>=1.0,<2.0`` (a pre-1.0 line,
             or 2.0+), or Python is below the declared 3.10 floor. §4: "loud warning, and
             extraction proceeds best-effort emitting the `unsupported-construct` extraction
@@ -170,17 +180,20 @@ _Band = tuple[tuple[int, int, int], tuple[int, int, int]]
 
 @dataclass(frozen=True, slots=True)
 class _PairCell:
-    """One §1 frozen pair cell, as the half-open version bands it pairs.
+    """One tested pair cell, as the half-open version bands it pairs and the Pythons it runs on.
 
     Attributes:
-        label: The §1 row this cell is, cited so the mapping stays traceable.
+        label: The §1 row or extension record this cell is, cited so the mapping stays
+            traceable.
         langgraph: The langgraph band.
         langchain_core: The paired langchain-core band.
+        pythons: The Python minors the §3 drift matrix runs this cell on.
     """
 
     label: str
     langgraph: _Band
     langchain_core: _Band
+    pythons: frozenset[tuple[int, int]]
 
     def matches(
         self, langgraph: tuple[int, int, int], langchain_core: tuple[int, int, int]
@@ -191,18 +204,45 @@ class _PairCell:
         return lg_min <= langgraph < lg_max and core_min <= langchain_core < core_max
 
 
-#: §1's three frozen pair cells (ratified, walkthrough #1, 2026-07-18), read as version
-#: bands per the module docstring's first two embedding choices.
-_TESTED_CELLS: Final[tuple[_PairCell, ...]] = (
-    _PairCell("langgraph 1.0.x + core 1.0-1.1", ((1, 0, 0), (1, 1, 0)), ((1, 0, 0), (1, 2, 0))),
-    _PairCell("langgraph 1.1.x + core 1.2-1.3", ((1, 1, 0), (1, 2, 0)), ((1, 2, 0), (1, 4, 0))),
-    _PairCell("langgraph 1.2.x + core >=1.4.7", ((1, 2, 0), (1, 3, 0)), ((1, 4, 7), (2, 0, 0))),
+#: The Python minors the three frozen cells run on (VERSION-COMPAT.md §3: "Python (3.10,
+#: 3.11, 3.12, 3.13) × the three frozen §1 pair cells").
+_FROZEN_CELL_PYTHONS: Final[frozenset[tuple[int, int]]] = frozenset(
+    {(3, 10), (3, 11), (3, 12), (3, 13)}
 )
 
-#: Python minors the §3 drift matrix runs (VERSION-COMPAT.md §3: "Python (3.10, 3.11, 3.12,
-#: 3.13) × the three frozen §1 pair cells").
-_TESTED_PYTHON_MINORS: Final[frozenset[tuple[int, int]]] = frozenset(
-    {(3, 10), (3, 11), (3, 12), (3, 13)}
+#: Cell 4's Python minors (VERSION-COMPAT.md §3 since GOV-19: "plus cell 4 … on Python (3.11,
+#: 3.12, 3.13) only"): langgraph 1.3.0 declares ``Requires-Python >=3.11``.
+_CELL_4_PYTHONS: Final[frozenset[tuple[int, int]]] = frozenset({(3, 11), (3, 12), (3, 13)})
+
+#: §1's three frozen pair cells (ratified, walkthrough #1, 2026-07-18) and cell 4, the langgraph
+#: 1.3 line (GOV-19's §4 extension, recorded in the living document's §1), read as version
+#: bands per the module docstring's first two embedding choices; the langgraph bands do not
+#: overlap, so a pair lands in at most one cell.
+_TESTED_CELLS: Final[tuple[_PairCell, ...]] = (
+    _PairCell(
+        "langgraph 1.0.x + core 1.0-1.1",
+        ((1, 0, 0), (1, 1, 0)),
+        ((1, 0, 0), (1, 2, 0)),
+        _FROZEN_CELL_PYTHONS,
+    ),
+    _PairCell(
+        "langgraph 1.1.x + core 1.2-1.3",
+        ((1, 1, 0), (1, 2, 0)),
+        ((1, 2, 0), (1, 4, 0)),
+        _FROZEN_CELL_PYTHONS,
+    ),
+    _PairCell(
+        "langgraph 1.2.x + core >=1.4.7",
+        ((1, 2, 0), (1, 3, 0)),
+        ((1, 4, 7), (2, 0, 0)),
+        _FROZEN_CELL_PYTHONS,
+    ),
+    _PairCell(
+        "langgraph 1.3.x + core >=1.4.7",
+        ((1, 3, 0), (1, 4, 0)),
+        ((1, 4, 7), (2, 0, 0)),
+        _CELL_4_PYTHONS,
+    ),
 )
 
 #: §1's shared installability envelope for both packages: ``>=1.0.0,<2.0.0``.
@@ -257,7 +297,8 @@ def classify_substrate(versions: SubstrateVersions) -> CompatClass:
     in-range does the check look for a matching tested cell, per §1's "the pair matrix, not
     independent ranges" — a langgraph in one cell's band paired with a langchain-core from a
     *different* cell's band is an untested pairing, not a tested one, even though both
-    packages are individually within the overall envelope.
+    packages are individually within the overall envelope. The running Python is compared
+    with the Pythons of the cell the pair matched, not with every tested Python.
     """
     langgraph_in_range = _INSTALL_FLOOR <= versions.langgraph < _INSTALL_CEILING
     core_in_range = _INSTALL_FLOOR <= versions.langchain_core < _INSTALL_CEILING
@@ -265,11 +306,12 @@ def classify_substrate(versions: SubstrateVersions) -> CompatClass:
     if not (langgraph_in_range and core_in_range and python_in_range):
         return CompatClass.OUT_OF_RANGE
 
-    tested_pair = any(
-        cell.matches(versions.langgraph, versions.langchain_core) for cell in _TESTED_CELLS
+    tested = any(
+        cell.matches(versions.langgraph, versions.langchain_core)
+        and versions.python in cell.pythons
+        for cell in _TESTED_CELLS
     )
-    tested_python = versions.python in _TESTED_PYTHON_MINORS
-    if tested_pair and tested_python:
+    if tested:
         return CompatClass.TESTED
     return CompatClass.IN_RANGE_UNTESTED
 

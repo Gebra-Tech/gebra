@@ -185,8 +185,9 @@ uv run pytest                  # test suite
 ## Compatibility matrix
 
 The four gates above run in the default (locked) environment *and* on a
-compatibility matrix of **13 cells**: Python 3.10, 3.11, 3.12 and 3.13 across
-three pinned langgraph/langchain-core pairings — twelve blocking cells — plus one
+compatibility matrix of **16 cells**: Python 3.10, 3.11, 3.12 and 3.13 across
+three pinned langgraph/langchain-core pairings, and Python 3.11, 3.12 and 3.13
+across a fourth (the langgraph 1.3 line) — fifteen blocking cells — plus one
 non-blocking `--pre` early-warning cell on 3.13.
 
 The pairings are the compatibility *promise*; the version ranges in
@@ -198,6 +199,7 @@ extra, so a CI cell and a local reproduction install the same substrate:
 pip install -e ".[dev,compat-cell-1]" -c tools/matrix-constraints.txt   # langgraph 1.0.x line
 pip install -e ".[dev,compat-cell-2]" -c tools/matrix-constraints.txt   # langgraph 1.1.x line
 pip install -e ".[dev,compat-cell-3]" -c tools/matrix-constraints.txt   # langgraph 1.2.x line
+pip install -e ".[dev,compat-cell-4]" -c tools/matrix-constraints.txt   # langgraph 1.3.x line, Python 3.11+
 pip install -e ".[dev,compat-test]" -c tools/matrix-constraints.txt     # = compat-cell-3
 ```
 
@@ -216,7 +218,9 @@ A few things about these pins are deliberate and easy to undo by accident:
   1.7.7, the newest core that installed there when the cell was extended
   (GOV-16). The split is a `python_version` marker on the extra's line — the
   one marker the extras carry, which `tools/matrix_constraints.py` reads and
-  refuses in any other form.
+  refuses in any other form. Cell 4 carries the same marker on every line:
+  langgraph 1.3 declares `Requires-Python >=3.11`, so the cell has no 3.10 job
+  and its extra installs nothing there.
 - **The `--pre` cell's substrate is unpinned and uncached on purpose.** It
   installs `--pre langgraph langchain-core` fresh on every run, which is the
   point: it reports what tomorrow's substrate would do. It never blocks a run — a
@@ -225,8 +229,8 @@ A few things about these pins are deliberate and easy to undo by accident:
   attributes to the substrate.
 - **The pins are frozen (F2, GOV-08, 2026-08-31).** The tested matrix froze
   citing green drift-suite run 33336160085; `pyproject.toml` says so at the
-  extras themselves, and records cell 3's one extension since (GOV-16, citing
-  its own run). From here the pins change only through a ceiling extension
+  extras themselves, and records cell 3's extension (GOV-16) and cell 4's
+  (GOV-19), each citing its own run. From here the pins change only through a ceiling extension
   or cap — one commit citing its own drift-suite run. The procedure, the red
   path, and the 2.0 watch live in
   [docs/governance/VERSION-COMPAT-RUNBOOK.md](docs/governance/VERSION-COMPAT-RUNBOOK.md).

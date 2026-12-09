@@ -2428,6 +2428,151 @@ validation and drawing read it through its own methods, so what is validated and
 from the extracted declaration (DEC-45 §3.4; `LyingDeque` adds one `builder-compiled-divergence`
 asked for the cross-check).
 
+### EX-39 — drift test 13: LangGraph's drawing taken with the gate set aside, on test 13's own fixtures
+
+DEC-44 §3.6 (ratified 2026-11-28) rules a thirteenth drift test, the drawing's reachable surface,
+and with it the one place that record has `get_graph()` taken with the gate set aside: test 13's
+soft half, which owes this entry. No extraction path is added and no library code changes; the
+test lives in `tests/version_drift/` (`test_drawing_reachable_surface.py`, its fixtures and
+machinery in `reachable.py`, its recorded inventory in `reachable_inventory.json`, loaded by
+`inventory.py`). PD-095 records the readings the test takes.
+
+**The fixtures.** `reachable.FIXTURES` is a closed registry whose reused shapes are named one by
+one (`GATE_SHAPE_NAMES`, `KEPT_NAMES`, `KEY_SHAPE_NAMES`): EX-35's shapes
+(`tests/sample_workflows/sentinel_gate_tests.py` — every shape present on the line and the kept
+`async` shape, each at the root and one `xray` level down), EX-31's (`sentinel_gate_key.py` — its
+fifteen shapes at the root and on a mounted child, the discovery tripwire, the foreign root, the
+truth child at depth one and two, the `with_config()` copy at the root and mounted), and six kinds
+of the module's own, each at the root and one level down: a builderless `Pregel` whose `__root__`
+channel holds a recording value type (A1-D19 route 5); a builderless `Pregel` whose node registers
+a declaration holding EX-35's recording `forged_slot_mapper` (A1-D44 route 11); a truthy author
+object with a recording `__getattr__` and no truth hook as a node's `trace_policy` (PD-085 §19 — on
+a line that has the member); an exact `TracePolicy` holding recording processors (on a line that
+has it); a `StateGraph` whose node body, router, author reducer on a state key and, where
+langgraph-prebuilt imports, `ToolNode` tool record into a body ledger; and a `RemoteGraph` — 192
+fixtures on langgraph 1.2.22, 172 on 1.0.10 and 1.1.10.
+`test_the_registry_names_every_shape_its_source_modules_define` fails when either shape module
+defines a shape the names leave out, so a shape a later card adds there reaches this drawing only
+through an edit to the names — an edit to this test, which owes this audit's review. EX-35's
+module-name residual (`forged-module-runnable`, an author runnable whose class body names a
+`langgraph` module) is the one shape left out by name: DEC-44 §3.5 leaves the module-name trust
+outside the gate, its `tools_by_name` property runs in the drawing the gate admits on 1.2.22, and
+EX-35's `test_the_module_name_trust_still_admits_a_class_naming_langgraph` pins it.
+
+**The soft half's conditions (DEC-44 §3.6), each as held:**
+- *The drawing taken directly, in the test's own code, never through `gebra.extract()` or a switch
+  in the library.* `reachable.draw_directly(name)` calls the fixture's `get_graph(xray=True)` — the
+  call the cross-check makes — itself. `reachable.py` imports nothing of `gebra` (parsed and
+  checked by `test_the_soft_half_takes_test_13s_own_fixtures_only`), no soft-half read may have a
+  `gebra` decider (asserted per drawing), and no library module changed.
+- *On test 13's own fixtures only.* `draw_directly` takes a name from `FIXTURES`, builds that
+  fixture itself and draws it; it takes no object, and an unknown name raises `KeyError`. One
+  control, `test_the_drawing_is_taken_with_sockets_refused`, adds a fixture of its own to the
+  registry for that test alone.
+- *Never on a network-backed shape at any level.* The two `RemoteGraph` fixtures are marked not
+  drawable and `draw_directly` refuses them with `ValueError` (tested). A walk of every fixture's
+  levels — type identity along the unbound MRO; instance dictionaries read through the
+  owner-checked descriptor (a `getset_descriptor` of exact type owned by the class whose namespace
+  holds it, found by iterating that namespace with an exact-`str` key test), `dict`'s own
+  accessors and exact containers; each node's bound object and `subgraphs` — finds a `RemoteGraph`
+  in those two and in no other, each fixture built with sockets refused and none trying one, and
+  nothing of a fixture's own recorded during the walk
+  (`test_no_drawable_fixture_holds_a_network_backed_object`).
+- *With sockets refused.* `reachable.sockets_refused()` replaces a socket's `connect`,
+  `connect_ex` and `sendto` and the module's `create_connection`, `getaddrinfo`,
+  `gethostbyname`, `gethostbyname_ex` and `getnameinfo` with functions that record the attempt
+  and raise `ConnectionRefusedError`, for the fixture's build and its drawing, and puts them back
+  after; each half asserts no attempt. One control fires each of the eight, each only after
+  checking that the guard has replaced it — so a broken guard sends nothing anywhere — and checks
+  all eight restored; a second shows that check — a method read off the socket's class —
+  reporting each of the eight unguarded outside the guard and guarded inside it, by attribute
+  reads alone; a third tries a name lookup from inside a drawing, through route 8's `metadata`
+  length, and sees it refused and counted. The guard covers those entry points; it is not a
+  sandbox.
+- *Feeding no golden and no extraction.* The drawing's return value is dropped; what the soft half
+  keeps is what the recorders recorded, compared with the inventory.
+- *A recorded node-body, router, reducer or tool call fails both halves.* Node bodies, routers,
+  state-key reducers and the tool append to a body ledger (EX-35's and EX-31's `BODIES`, this
+  module's own) and raise or return their first argument, so a call the compiled path swallows
+  still leaves its trace; both halves assert every ledger empty, as does the module's autouse
+  fixture, and a control runs this module's five bodies and each shape module's `body` once to
+  show the ledgers live. Route 14's operator is the recorder at route 14's position — EX-35's
+  `author_operator` — so the drawing's call of it is a recorded call, inventoried, as are the calls
+  routes 3, 4, 11 and 15 name (a key function, an invoked entry's mapper and a registered
+  declaration's, a managed value's `get`); an author reducer on a state key, which no route calls,
+  is a body. PD-095 records this reading of DEC-44 §3.6's "reducers".
+
+**What the soft half ran, measured** on local environments built to CI's twelve cell pins (CPython
+3.10–3.13 × langgraph 1.0.10, 1.1.10, 1.2.22) and on the project environment (CPython 3.13.3,
+langgraph 1.2.22): no body ran and no socket was tried; the recorders the fixtures plant recorded
+341 distinct reads (a hook and its reading module, per fixture) over the 190 drawable fixtures on
+1.2.22 and 308 over the 170 on 1.0.10 and 1.1.10 — the same set on every environment of a line,
+and for `PYTHONHASHSEED` 0–11. Among them are the calls routes 3, 4, 11, 14 and 15 name, the value
+types routes 5 and 13 construct, and the members routes 7–10 and 12 read.
+
+**Attribution, and what the inventory leaves out.** While `reachable.capturing()` is active, each
+shape module's `record` is rebound to one that keeps the module's own arming — a recorder records
+only while its module is armed, as in that module's own tests, and each module's builders arm it
+last — and the module's own recorders record whenever a capture is active. Each record carries
+its hook, its reading module (the nearest frame outside the fixture modules and the standard
+library; `probe` for `draw_directly`'s own call) and its decider (the nearest `gebra` or
+`langgraph` frame). Two kinds of read are kept out of the inventory. A read CPython makes itself
+through `functools._unwrap_partialmethod` — `inspect`'s code-flag tests ask a bound object for
+`__partialmethod__` there from CPython 3.13, and not on 3.10–3.12 (measured;
+`test_only_the_interpreters_own_read_is_left_out_of_the_inventory`). And a metaclass hook `abc`'s
+own machinery runs — a recorder handed a class, called from `abc` — for a class defined anywhere
+in the process: its `__subclasscheck__` and attribute access in the walk over subclasses, and its
+`__hash__` and `__eq__` in the caches' lookups (DEC-44 §3.5's residual). Which check reaches such
+a hook first depends on what the process checked before — measured: a second soft-half run in one
+process lacked the two `__hash__` reads the first one recorded, `ForeignMeta.__hash__` at the
+discovery tripwire and `HookMeta.__hash__` at the metaclass-hook child, a cache's weak reference
+keeping a class's hash once taken — so the mark drops the checked class's own metaclass hooks too.
+The hard half sets nothing apart.
+
+**The hard half** (`test_drift_drawing_reachable_surface`, asked, with the `drawing_gate_tripwire`
+marker, and `..._by_default`, with no keyword): `gebra.extract()` of every fixture records nothing
+whose decider is outside `ALLOWED` — the extractor's own reads, which INTROSPECTION-SPEC §1 rule 3
+permits and DEC-44 §3.5 names among them the dispatch's, §4.1's and the contract walk's, each by
+the `gebra` function that makes it: the dispatch's class checks and `builder` read, §4.1's reads of
+`checkpointer`, the interrupt lists and `node_error_handler_map`, the direct-mount read's class
+check, and the contract and digest walks' reads of a bound object and their class checks — runs no
+body and tries no socket. Asked, every fixture enters the gate; on 1.2.22, 6 drawings are performed with nothing recorded, 141 declined with the gate's own reason and 45 builderless roots refused at the object boundary with it; on 1.0.10
+and 1.1.10, 4, 128 and 40. By default no builder-primary extraction enters a gate and each records the
+cross-check not requested. `test_the_allow_list_holds_what_a_foreign_root_has_read` shows the
+allow-list in use: a foreign root's `builder`, `checkpointer`, interrupt lists and
+`node_error_handler_map` read through its own attribute access, each by its `gebra` function.
+Mutants on a scratch copy: each of six mutants of the gate — admitting every drawing, a decline that
+is not the gate's reason, a default extraction that asks, route 9's, a node's own members' and the
+channels' tests dropped — turns the hard half red; each of seventeen mutants of the machinery turns
+a control red (the capture, its arming, the marks, the socket guard and its use, the registry and
+its names, the network walk, the allow-list check, the soft compare); two census mutants each emit a
+soft divergence, as the census is soft; and one, every class read as slotted, changes nothing on
+today's lines, where every class it reads is slotted (`docs/plan/artifacts/EX-39/out/mutants3.txt`
+in the maintainers' development-process repository).
+
+**The census items** (`reachable.census()`, soft): the `Pregel`, `PregelNode`, write-entry, `Send`,
+`Topic` and managed-value subclasses LangGraph defines (by the closure of `type.__subclasses__`, a
+class counted only where the `langgraph` module it names binds it under its name) and every class
+statement in the installed `langgraph` source naming one of those bases (read as text, so a
+nested, a function-local or a not-imported subclass is counted too); the channel classes with an
+instance dictionary; the truth hooks on the stock MROs; `CachePolicy`'s slots, `key_func` default
+and `default_cache_key`; the functions LangGraph's source defines whose name holds `cache_key`;
+what `PregelNode` stores for one `RetryPolicy` and for a list of them; `TracePolicy` and
+`TimeoutPolicy`; which of the trace and timeout members `PregelNode.__init__`'s parameters and
+`Send`'s slots hold; the fields `Send`'s hash takes and which of the two trace-policy truth tests
+A1-D44's scan found the installed source holds (both read as text); and the string-mixin enum
+first-definer facts. They are read by type, namespace and MRO reads, by constructing LangGraph's
+own `CachePolicy()`, `RetryPolicy()` and two `PregelNode`s with LangGraph's own values, a
+string-mixin enum class and a `StrEnum` class where the interpreter has one, and from text;
+nothing of an author's runs.
+
+**Not covered.** A read at a position no fixture occupies is seen by neither half; the metaclass
+hooks `abc` runs and CPython's own reads are not compared; a recorder records only what it
+overrides, so a `dict` subclass planted where attribute lookup reads it at C level records nothing
+(EX-35's red-by-outcome shapes); the allow-list keys on the deciding function, so a new member an
+allowed function reads would pass it (PD-095); and what the soft half's drawing runs on these
+fixtures is what LangGraph's drawing runs.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

@@ -519,8 +519,10 @@ langgraph ships patches weekly to fortnightly and langchain-core faster still, s
 matrix is behind the index most of the time. That is expected, and it has a procedure rather
 than a promise.
 
-**A new release is tested before it is claimed.** The drift suite — twelve conformance tests
-over the substrate surfaces extraction reads, run once per cell — is what decides. Green
+**A new release is tested before it is claimed.** The drift suite — thirteen tests run once
+per cell, twelve over the substrate surfaces extraction reads and one over what extraction and
+LangGraph's own drawing read where gebra's drawing gate tests an author's objects — is what
+decides. Green
 against the candidate pins, and the matrix extends to include them, in one change that also
 carries the CHANGELOG entry citing the run that justified it. Red, and the tested ceiling is
 capped at the last green pair and a version-gap issue is opened; the cap and the issue land in

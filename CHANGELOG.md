@@ -133,6 +133,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and entered the gate once inside it; the armed control beside the test, in the same child,
   shows each of the 26 ledgers recording. This changed nothing in the installed package and moved
   no golden or fixture.
+- **Drift test 13, the drawing's reachable surface** (card EX-39; ratified DEC-44 §3.6).
+  `tests/version_drift/` gains a thirteenth drift test beside VERSION-COMPAT §3's twelve, run on
+  every matrix cell. Its fixtures place a recording object at each position the A1-D19 and A1-D44
+  routes and DEC-44 §3.2's tests name — 192 fixtures on langgraph 1.2, 172 on 1.0 and 1.1. Its hard
+  half extracts each through `gebra.extract()`, asked for the cross-check and by default, and fails
+  the cell on a read outside the extractor's own reads — INTROSPECTION-SPEC §1 rule 3 permits
+  them; DEC-44 §3.5 names the dispatch's, §4.1's and the contract walk's among them — each by the
+  `gebra` function that makes it, on a node body, router, reducer or tool run, or on a socket
+  tried. Its soft half takes LangGraph's drawing of the same fixtures directly, with the gate set
+  aside, sockets refused and the two fixtures holding a `RemoteGraph` never drawn, and compares the
+  reads per fixture with an inventory recorded per langgraph line
+  (`tests/version_drift/reachable_inventory.json`, measured on local environments built to CI's
+  twelve cell pins and on the project environment): a difference is a soft divergence on that
+  fixture's own surface, and the cell stays green. Beside it, a soft census of the facts the gate's
+  key and tests rest on. No library code changes and no golden moves
+  (`tests/never_invokes_audit.md`, EX-39's entry).
 
 ### Changed
 

@@ -167,7 +167,6 @@ from langgraph.pregel._write import PASSTHROUGH, ChannelWriteEntry, ChannelWrite
 from langgraph.types import CachePolicy, RetryPolicy, Send
 
 from gebra.annotations.inference import SourceCache
-from gebra.annotations.runtime import class_label, type_label
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.base import ObjectFamily, type_identity
 from gebra.extraction.builder import END_LABEL, read_builder
@@ -213,6 +212,7 @@ from gebra.ir.models import (
     WorkflowIR,
     lowest_ir_version,
 )
+from gebra.naming import class_identity
 
 if TYPE_CHECKING:
     from gebra.extraction.dispatch import Dispatch
@@ -1003,7 +1003,7 @@ def _channels_hazard(channels: dict[str, object]) -> str | None:
     foreign: list[str] = []
     for _name, spec in dict.items(channels):
         if _on_mro(type(spec), BaseChannel) and not _defined_by_langgraph(type(spec)):
-            foreign.append(type_label(spec))
+            foreign.append(type_identity(spec))
     if foreign:
         return (
             f"binds the user-defined channel class(es) {', '.join(sorted(set(foreign)))}, whose "
@@ -1022,7 +1022,7 @@ def _channels_hazard(channels: dict[str, object]) -> str | None:
             )
         if str.__eq__(name, TASKS) is True and type(spec) is not Topic:
             return (
-                f"holds its {TASKS!r} channel as a {type_label(spec)} rather than LangGraph's "
+                f"holds its {TASKS!r} channel as a {type_identity(spec)} rather than LangGraph's "
                 "`Topic` itself, and the drawing writes every `Send` there (route 14; "
                 "DEC-44 §3.2)"
             )
@@ -1039,11 +1039,11 @@ def _channels_hazard(channels: dict[str, object]) -> str | None:
 
 def _member_label(spec: object) -> str:
     """A ``channels`` member named for a reason: a class by its own package and qualified name
-    (``class_label``), any other object by its type (``type_label``) — the same readers, through
-    ``type``'s own descriptors, so the label always encodes."""
+    (``class_identity``), any other object by its type (``type_identity``) — the same readers,
+    through ``type``'s own descriptors, so the label always encodes."""
     if _on_mro(type(spec), type):
-        return f"the class {class_label(cast('type', spec))}"
-    return f"a {type_label(spec)}"
+        return f"the class {class_identity(cast('type', spec))}"
+    return f"a {type_identity(spec)}"
 
 
 def _checkpointer_hazard(checkpointer: object) -> str | None:
@@ -1064,12 +1064,12 @@ def _checkpointer_hazard(checkpointer: object) -> str | None:
     kind = type(checkpointer)
     if not (_on_mro(kind, BaseCheckpointSaver) and _defined_by_langgraph(kind)):
         return (
-            f"binds the user-defined checkpointer {type_label(checkpointer)}, whose "
+            f"binds the user-defined checkpointer {type_identity(checkpointer)}, whose "
             "`get_next_version()` the drawing calls once per write-application"
         )
     _members, shape = _instance_members(checkpointer)
     if shape is not None:
-        return f"binds the checkpointer {type_label(checkpointer)}, which {shape}"
+        return f"binds the checkpointer {type_identity(checkpointer)}, which {shape}"
     return None
 
 
@@ -1158,30 +1158,30 @@ def _bound_hazard(name: str, bound: object) -> str | None:
     if _on_mro(kind, Pregel):
         if kind is not Pregel and kind is not CompiledStateGraph:
             return (
-                f"binds, at the node {name!r}, a {type_label(bound)}, a `Pregel` subclass rather "
+                f"binds, at the node {name!r}, a {type_identity(bound)}, a `Pregel` subclass rather "
                 "than `Pregel` or `CompiledStateGraph` itself, which the drawing reads through "
                 "its own attribute access (route 9; DEC-44 §3.2)"
             )
     elif not _defined_by_langgraph(kind):
         return (
-            f"binds, at the node {name!r}, a {type_label(bound)}, an object of a class LangGraph "
+            f"binds, at the node {name!r}, a {type_identity(bound)}, an object of a class LangGraph "
             "does not define, which the drawing reads through its own attribute access — a "
             "node's bound object is admitted only as an instance of a class LangGraph defines "
             "(route 9; DEC-44 §3.2)"
         )
     members, shape = _instance_members(bound)
     if shape is not None:
-        return f"binds, at the node {name!r}, a {type_label(bound)}, which {shape}"
+        return f"binds, at the node {name!r}, a {type_identity(bound)}, which {shape}"
     for key, value in dict.items(members):
         if str.__eq__(key, "tools_by_name") is True:
             return (
-                f"binds, at the node {name!r}, a {type_label(bound)} holding `tools_by_name` in "
+                f"binds, at the node {name!r}, a {type_identity(bound)} holding `tools_by_name` in "
                 "its instance dictionary, which the drawing reads and iterates (route 9; "
                 "DEC-44 §3.2)"
             )
         if str.__eq__(key, "name") is True and value is not None and type(value) is not str:
             return (
-                f"binds, at the node {name!r}, a {type_label(bound)} whose `name` is not an exact "
+                f"binds, at the node {name!r}, a {type_identity(bound)} whose `name` is not an exact "
                 "`str`, which the drawing reads (route 9; DEC-44 §3.2)"
             )
     return None
@@ -1215,7 +1215,7 @@ def _node_members_hazard(name: str, members: dict[str, object]) -> str | None:
     if policy is not None:
         if type(policy) is not CachePolicy:
             return (
-                f"binds, at the node {name!r}, a cache policy of type {type_label(policy)}, not "
+                f"binds, at the node {name!r}, a cache policy of type {type_identity(policy)}, not "
                 "`None` or LangGraph's `CachePolicy` itself — task preparation tests it for truth "
                 "and calls its key function (route 3; DEC-44 §3.2)"
             )
@@ -1247,7 +1247,7 @@ def _node_members_hazard(name: str, members: dict[str, object]) -> str | None:
         trace = members.get("trace_policy")
         if trace is not None and (_TRACE_POLICY is None or type(trace) is not _TRACE_POLICY):
             return (
-                f"holds the node {name!r} whose `trace_policy` is a {type_label(trace)}, not "
+                f"holds the node {name!r} whose `trace_policy` is a {type_identity(trace)}, not "
                 "`None` or LangGraph's `TracePolicy` itself — the drawing builds the node's "
                 "runnable, which tests it for truth (DEC-44 §3.2)"
             )
@@ -1276,7 +1276,7 @@ def _identifier_hazard(name: str, bound: object) -> str | None:
     """
     if type(bound) is not RunnableCallable:
         return (
-            f"holds the node {name!r} with a cache policy, bound to a {type_label(bound)} rather "
+            f"holds the node {name!r} with a cache policy, bound to a {type_identity(bound)} rather "
             "than LangGraph's `RunnableCallable` itself — task preparation forms the cache key's "
             "identifier through the bound function's own attribute access (DEC-44 §3.2)"
         )
@@ -1365,7 +1365,7 @@ def _cached_hazard(name: str, members: dict[str, object], names: _LevelNames) ->
         and not _defined_by_langgraph(type(runnable))
     ):
         return (
-            f"holds the node {name!r} whose cached `node` is a {type_label(runnable)}, an "
+            f"holds the node {name!r} whose cached `node` is a {type_identity(runnable)}, an "
             "object of a class LangGraph does not define (DEC-44 §3.2)"
         )
     cache_key = members.get("input_cache_key", _ABSENT)
@@ -1406,19 +1406,21 @@ def _writer_hazard(name: str, writer: object, names: _LevelNames) -> str | None:
     """
     if not _defined_by_langgraph(type(writer)):
         return (
-            f"binds a writer of type {type_label(writer)}, which is not one LangGraph builds, so "
+            f"binds a writer of type {type_identity(writer)}, which is not one LangGraph builds, so "
             "the drawing would call or read it through that object's own methods"
         )
     members, shape = _instance_members(writer)
     if shape is not None:
-        return f"binds, at the node {name!r}, a writer of type {type_label(writer)}, which {shape}"
+        return (
+            f"binds, at the node {name!r}, a writer of type {type_identity(writer)}, which {shape}"
+        )
     entries = members.get("writes", _ABSENT)
     if entries is not _ABSENT:
         items = _exact_items(entries)
         if items is None:
             return (
                 f"binds, at the node {name!r}, a writer whose `writes` are a "
-                f"{type_label(entries)}, not an exact `list` or `tuple`, which the drawing would "
+                f"{type_identity(entries)}, not an exact `list` or `tuple`, which the drawing would "
                 "iterate through that object's own methods (DEC-44 §3.2)"
             )
         for entry in items:
@@ -1492,18 +1494,18 @@ def _entry_hazard(name: str, entry: object, names: _LevelNames, *, registered: b
         return None
     if registered and kind is ChannelWriteTupleEntry:
         return (
-            f"declares, in a registered declaration, a write entry of type {type_label(entry)}, "
+            f"declares, in a registered declaration, a write entry of type {type_identity(entry)}, "
             "where a registered declaration admits only `ChannelWriteEntry` or `Send` itself "
             "(DEC-44 §3.2)"
         )
     if _defined_by_langgraph(kind):
         return (
-            f"declares a write entry of type {type_label(entry)}, whose class names a `langgraph` "
+            f"declares a write entry of type {type_identity(entry)}, whose class names a `langgraph` "
             "module but is none of `ChannelWriteEntry`, `ChannelWriteTupleEntry` or `Send` "
             "itself — in a registered declaration, `ChannelWriteEntry` or `Send` (DEC-44 §3.2)"
         )
     return (
-        f"declares a write entry of type {type_label(entry)}, which is not one LangGraph builds, "
+        f"declares a write entry of type {type_identity(entry)}, which is not one LangGraph builds, "
         "so the drawing would read it through that object's own methods"
     )
 
@@ -1512,7 +1514,7 @@ def _mapper_hazard(mapper: object) -> str | None:
     """Route 4 on one entry's ``mapper``: ``None``, or a callable LangGraph defines."""
     if mapper is not None and not _callable_from_substrate(mapper):
         return (
-            f"binds the user-defined write mapper {type_label(mapper)}, which the drawing calls — "
+            f"binds the user-defined write mapper {type_identity(mapper)}, which the drawing calls — "
             "through `ChannelWrite.invoke`, a `Runnable.invoke`, or while assembling a writer's "
             "static declaration (`ChannelWrite.get_static_writes`)"
         )
@@ -1534,7 +1536,7 @@ def _channel_hazard(
     """
     if not _str_by_slots(channel):
         return (
-            f"writes, at the node {name!r}, to a channel named by a {type_label(channel)}, whose "
+            f"writes, at the node {name!r}, to a channel named by a {type_identity(channel)}, whose "
             "type does not take its hash and comparison from `str` itself, which the drawing "
             "hashes, compares and sorts (DEC-44 §3.2)"
         )
@@ -1593,13 +1595,13 @@ def _declaration_hazard(
     items = _exact_items(declared)
     if items is None:
         return (
-            f"declares its static writes in a {type_label(declared)}, which is not an exact "
+            f"declares its static writes in a {type_identity(declared)}, which is not an exact "
             "list or tuple, so the drawing would read them through that object's own methods"
         )
     for member in items:
         if type(member) is not tuple or tuple.__len__(cast("tuple[object, ...]", member)) != width:
             return (
-                f"declares a static write that is a {type_label(member)} rather than the "
+                f"declares a static write that is a {type_identity(member)} rather than the "
                 f"{width}-tuple LangGraph builds, so the drawing would read it through that "
                 "object's own methods"
             )
@@ -1608,13 +1610,13 @@ def _declaration_hazard(
         if label is not None and not _str_by_slots(label):
             if not _on_mro(type(label), str):
                 return (
-                    f"declares the routing label of type {type_label(label)}, which is not a "
+                    f"declares the routing label of type {type_identity(label)}, which is not a "
                     "string: the drawing hashes and compares every label it draws, and an object "
                     "that is not a string answers both with its own code — an `Enum` member's "
                     "hash reads `_name_` through the member's own attribute access (DEC-38 §3.10)"
                 )
             return (
-                f"declares the routing label of type {type_label(label)}, whose type does not "
+                f"declares the routing label of type {type_identity(label)}, whose type does not "
                 "take its hash and comparison from `str` itself, which the drawing hashes, "
                 "compares and sorts (DEC-44 §3.2)"
             )
@@ -2170,7 +2172,7 @@ def _key_level(level: object) -> _Keyed:
     elif any(klass is Pregel for klass in _TYPE_MRO.__get__(kind)):
         return _Keyed(
             reason=(
-                f"is a {type_label(level)}, a subclass rather than `Pregel` or "
+                f"is a {type_identity(level)}, a subclass rather than `Pregel` or "
                 "`CompiledStateGraph` itself — the key admits those two classes by identity "
                 f"alone, whatever a subclass's body defines — {_FOREIGN}"
             )
@@ -2245,7 +2247,7 @@ def _node_shape(nodes: object) -> tuple[dict[str, PregelNode] | None, str | None
     for name, node in dict.items(cast("dict[str, object]", nodes)):
         if type(node) is not PregelNode:
             return None, (
-                f"holds the node {name!r} as a {type_label(node)}, which is not LangGraph's "
+                f"holds the node {name!r} as a {type_identity(node)}, which is not LangGraph's "
                 "`PregelNode` itself"
             )
     return cast("dict[str, PregelNode]", nodes), None
@@ -2836,8 +2838,9 @@ def _drawn_edge_records(drawn: object) -> tuple[_DrawnEdge, ...]:
     ``destinations=`` reaches the drawing raw) has no attribute read and no method run here:
     not its ``__class__``, which ``isinstance`` read before EX-28, and none of its methods. Its
     type is named for the warning by :func:`gebra.naming.type_identity`, the spelling every
-    boundary refusal uses, whose lookup in that type's namespace is a recorded route of its own
-    (``tests/never_invokes_audit.md``, EX-27's residue 3). Since EX-28 the gate declines every
+    boundary refusal uses, which reads that type's namespace by iterating it, never by a
+    hashing lookup (``tests/never_invokes_audit.md``, EX-27's residue 3, closed by EX-30).
+    Since EX-28 the gate declines every
     drawing whose declared labels are not ``str`` instances, so such a label reaches this
     reading only from a drawing the substrate did not make.
     """

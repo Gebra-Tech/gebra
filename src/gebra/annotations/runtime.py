@@ -38,11 +38,11 @@ an attribute an author set by hand (§1a — a warning). So a declaration one su
 one every surface refuses, and :class:`RecursionLimitViolation` is one closed vocabulary for
 what was wrong, whichever surface it was written on. The validator reads what it is handed
 through unbound built-in accessors only — ``dict.items``, ``int.__index__``, ``str.__str__``,
-``str.strip`` — and names a rejected value's type with :func:`type_label`, which reads the type
-through ``type``'s own descriptors and copies every string it finds before using it, because at
-extraction time the object is an author's and gebra runs none of its code (WA-07). A value is
-carried into a warning only in a form a report can serialize (:func:`describe_declared`), and a
-type is named only by a label UTF-8 can encode.
+``str.strip`` — and names a rejected value's type with :func:`gebra.naming.type_identity`, which
+reads the type through ``type``'s own descriptors and copies every string it finds before using
+it, because at extraction time the object is an author's and gebra runs none of its code
+(WA-07). A value is carried into a warning only in a form a report can serialize
+(:func:`describe_declared`), and a type is named only by a label UTF-8 can encode.
 
 **What is deliberately not a surface** (§1a): a decorator on a graph factory, a module-level
 object, and ``contract(recursion_limit=…)``, which stays refused at decoration time with a
@@ -67,6 +67,7 @@ from typing import Any, Final, TypeVar, cast
 from gebra.annotations.errors import ContractErrorReason, GebraContractError
 from gebra.ir.canonical import I_JSON_MAX_INT
 from gebra.ir.models import RecursionLimit
+from gebra.naming import type_identity
 
 __all__ = [
     "RECURSION_LIMIT_KEY",
@@ -76,11 +77,9 @@ __all__ = [
     "RecursionLimitViolation",
     "check_recursion_limit",
     "check_runtime_attribute",
-    "class_label",
     "describe_declared",
     "own_namespace",
     "recursion_limit",
-    "type_label",
 ]
 
 #: The one namespaced attribute §1a fixes for the carrier — the sibling of
@@ -103,10 +102,6 @@ G = TypeVar("G")
 
 #: Absence of a member, told apart from a member whose value is ``None``.
 _MISSING: Final = object()
-
-#: ``Py_TPFLAGS_HEAPTYPE`` — a class made by a ``class`` statement or ``type()``, whose
-#: ``__module__`` is an entry of its own namespace rather than part of its C-level name.
-_HEAP_TYPE: Final = 1 << 9
 
 #: How a number outside the I-JSON exact range is named rather than rendered: rendering it
 #: would be digits the canonical form refuses, and past 4300 digits the interpreter refuses to
@@ -253,7 +248,7 @@ def recursion_limit(graph: G, value: int, *, justification: str) -> G:
     except (AttributeError, TypeError) as exc:
         raise GebraContractError(
             f"gebra.recursion_limit() cannot attach {RUNTIME_ATTRIBUTE} to a "
-            f"{type_label(carrier)} (the write raised {type(exc).__name__}; the original is "
+            f"{type_identity(carrier)} (the write raised {type(exc).__name__}; the original is "
             "chained); declare the limit in the [runtime] table of gebra.toml instead "
             "(ANNOTATION-API-SPEC §1a, §2)",
             reason=ContractErrorReason.ATTACHMENT_IMPOSSIBLE,
@@ -263,7 +258,7 @@ def recursion_limit(graph: G, value: int, *, justification: str) -> G:
     if namespace is None or _held(namespace) is not attached:
         raise GebraContractError(
             f"gebra.recursion_limit() assigned {RUNTIME_ATTRIBUTE} on a "
-            f"{type_label(carrier)}, but its instance dictionary does not hold it, and "
+            f"{type_identity(carrier)}, but its instance dictionary does not hold it, and "
             "extraction reads only that dictionary; declare the limit in the [runtime] table "
             "of gebra.toml instead (ANNOTATION-API-SPEC §1a, §2)",
             reason=ContractErrorReason.ATTACHMENT_IMPOSSIBLE,
@@ -287,7 +282,7 @@ def check_recursion_limit(declared: object) -> RecursionLimitCheck:
     """
     if not issubclass(type(declared), dict):
         reason = (
-            f"the declaration is a {type_label(declared)}, not an object with a value and a "
+            f"the declaration is a {type_identity(declared)}, not an object with a value and a "
             "justification"
         )
         return RecursionLimitCheck(
@@ -302,7 +297,9 @@ def check_recursion_limit(declared: object) -> RecursionLimitCheck:
         if type(key) is str and key in _MEMBERS:
             members[key] = member
             continue
-        unknown.append(describe_declared(key) if type(key) is str else f"a {type_label(key)} key")
+        unknown.append(
+            describe_declared(key) if type(key) is str else f"a {type_identity(key)} key"
+        )
     violations: list[RecursionLimitViolation] = []
     reasons: list[str] = []
     if unknown:
@@ -347,7 +344,7 @@ def check_runtime_attribute(carried: object) -> RecursionLimitCheck:
             (RecursionLimitViolation.NOT_A_DECLARATION,),
             (
                 (
-                    f"{RUNTIME_ATTRIBUTE} holds a {type_label(carried)} that is not "
+                    f"{RUNTIME_ATTRIBUTE} holds a {type_identity(carried)} that is not "
                     f'{{"{RECURSION_LIMIT_KEY}": {{"value": …, "justification": …}}}}, the '
                     "shape gebra.recursion_limit() attaches"
                 ),
@@ -364,8 +361,9 @@ def describe_declared(value: object) -> Any:
     UTF-8 can encode are themselves. A larger ``int`` is named as one rather than rendered — its
     digits are what the canonical form refuses, and the interpreter refuses to render one past
     4300 digits. A ``str`` holding a lone surrogate, and everything else — a subclass of any of
-    these included — is named by its type (:func:`type_label`), read off the type and never off
-    the value. So a ``detail`` built from these always serializes to UTF-8 JSON.
+    these included — is named by its type (:func:`~gebra.naming.type_identity`), read off the
+    type and never off the value. So a ``detail`` built from these always serializes to UTF-8
+    JSON.
     """
     kind = type(value)
     if value is None or kind is bool:
@@ -376,30 +374,7 @@ def describe_declared(value: object) -> Any:
     if kind is str:
         text = cast("str", value)
         return text if _encodable(text) else "a string holding a lone surrogate"
-    return f"a {type_label(value)}"
-
-
-def type_label(value: object) -> str:
-    """``value``'s type as ``"<top-level package>:<qualname>"``, read so that nothing of it runs.
-
-    The spelling of :func:`gebra.naming.type_identity`, for messages and warning ``detail`` on
-    the paths this module and :mod:`gebra.extraction.runtime` own; it is never digest input.
-    It reads the type only through ``type``'s own descriptors — the qualified name from its
-    slot; for a class defined in Python, the module from an iteration of the class's own
-    namespace with an exact-``str`` key test (never a hashing lookup, so a planted key's
-    ``__eq__`` never runs); for a built-in type, the module from its C-level name — and copies
-    each string with ``str.__str__`` before it formats or splits it, so a ``str`` subclass
-    stored as a class's ``__qualname__`` or ``__module__`` has none of its own methods run. A
-    name the class does not carry as a string, or carries as one UTF-8 cannot encode, is
-    ``"<unnamed>"``; such a module is the empty package. So the label always encodes.
-    """
-    return class_label(type(value))
-
-
-def class_label(cls: type) -> str:
-    """``cls`` itself as ``"<top-level package>:<qualname>"`` — :func:`type_label`'s reading, of a
-    class rather than of a value's type: the same readers, so the label always encodes."""
-    return f"{_package_of(cls)}:{_qualname_of(cls)}"
+    return f"a {type_identity(value)}"
 
 
 def own_namespace(obj: object) -> dict[Any, Any] | None:
@@ -459,7 +434,7 @@ def _check_value(value: object) -> tuple[RecursionLimitViolation | None, str, in
         return (
             RecursionLimitViolation.VALUE_NOT_AN_INTEGER,
             (
-                f"its value is a {type_label(value)}, and the step budget is an integer "
+                f"its value is a {type_identity(value)}, and the step budget is an integer "
                 "that is not a boolean"
             ),
             None,
@@ -492,7 +467,7 @@ def _check_justification(
     if not issubclass(type(justification), str):
         return (
             RecursionLimitViolation.JUSTIFICATION_NOT_A_STRING,
-            f"its justification is a {type_label(justification)}, not a string",
+            f"its justification is a {type_identity(justification)}, not a string",
             None,
         )
     text = str.__str__(cast("str", justification))
@@ -515,48 +490,6 @@ def _check_justification(
             None,
         )
     return None, "", text
-
-
-def _qualname_of(cls: type) -> str:
-    """``cls``'s qualified name from its type slot, copied to an exact ``str`` — or
-    ``"<unnamed>"`` when the slot holds no string, or one UTF-8 cannot encode (a lone surrogate,
-    which only a name assigned by hand can hold)."""
-    try:
-        name = type.__dict__["__qualname__"].__get__(cls)
-    except Exception:  # noqa: BLE001 - a name is never worth failing a refusal over
-        return "<unnamed>"
-    if not issubclass(type(name), str):
-        return "<unnamed>"
-    text = str.__str__(name)
-    return text if _encodable(text) else "<unnamed>"
-
-
-def _package_of(cls: type) -> str:
-    """The top-level package of ``cls``'s module, without a hashing lookup or a hook.
-
-    A class defined in Python (a heap type) keeps its module as the ``__module__`` entry of its
-    own namespace, found by iterating the namespace (an exact ``dict`` behind its proxy) with an
-    exact-``str`` key test. A built-in type's module is computed from its C-level name by
-    ``type``'s own getset — never read from its namespace, where some built-in types
-    (``function``, ``type``) keep a descriptor under that key. Whatever is found is used only as
-    an exact ``str`` copy, and only when UTF-8 can encode it; otherwise the package is empty.
-    """
-    module: object = _MISSING
-    try:
-        if type.__dict__["__flags__"].__get__(cls) & _HEAP_TYPE:
-            namespace = type.__dict__["__dict__"].__get__(cls)
-            for key, entry in types.MappingProxyType.items(namespace):
-                if type(key) is str and key == "__module__":
-                    module = entry
-                    break
-        else:
-            module = type.__dict__["__module__"].__get__(cls)
-    except Exception:  # noqa: BLE001 - a name is never worth failing a refusal over
-        return ""
-    if module is _MISSING or not issubclass(type(module), str):
-        return ""
-    text = str.__str__(cast("str", module))
-    return str.partition(text, ".")[0] if _encodable(text) else ""
 
 
 def _carrier(graph: object) -> object:
@@ -599,15 +532,15 @@ def _refuse_a_second_declaration(carrier: object) -> None:
         return
     if check_runtime_attribute(held).violations:
         raise GebraContractError(
-            f"{RUNTIME_ATTRIBUTE} is already set on this {type_label(carrier)} to a "
-            f"{type_label(held)} gebra did not attach (it is not a declaration "
+            f"{RUNTIME_ATTRIBUTE} is already set on this {type_identity(carrier)} to a "
+            f"{type_identity(held)} gebra did not attach (it is not a declaration "
             "gebra.recursion_limit() would write); gebra owns this attribute "
             "(ANNOTATION-API-SPEC §1a) and will not overwrite something it did not attach",
             reason=ContractErrorReason.SLOT_VALUE_INVALID,
             slot=RECURSION_LIMIT_SLOT,
         )
     raise GebraContractError(
-        f"this {type_label(carrier)} already declares runtime.recursion_limit; the slot is "
+        f"this {type_identity(carrier)} already declares runtime.recursion_limit; the slot is "
         "settable at most once per carrier — the builder every compiled copy shares — and a "
         "second declaration is an error rather than a merge, identical value included "
         "(ANNOTATION-API-SPEC §1a). Declare the limit once.",

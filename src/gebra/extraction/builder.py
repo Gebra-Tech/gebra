@@ -104,7 +104,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn, TypeGuard, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, NoReturn, TypeGuard, cast
 
 from langgraph.graph import END, START
 from langgraph.pregel import Pregel
@@ -277,6 +277,17 @@ def read_builder(
     return BuilderExtraction(envelope=envelope, declared=declaration.declared)
 
 
+class _NodeRead(NamedTuple):
+    """One node as the builder reading holds it: the name's built-in ``str`` reading, the
+    node id escaped from it, and the node's ``StateNodeSpec`` — taken together from one
+    iteration of ``builder.nodes``, so no later row looks a node up by its name (a lookup
+    hashes the name object, and a ``str`` subclass's own ``__hash__`` would run)."""
+
+    name: str
+    node_id: str
+    spec: Any
+
+
 @dataclass
 class _Reading:
     """What one pass over a builder has read so far.
@@ -300,7 +311,9 @@ class _Reading:
     can never disagree about a digest or a golden.
     """
 
-    node_ids: dict[str, str] = field(default_factory=dict)
+    nodes: list[_NodeRead] = field(default_factory=list)
+    """One entry per ``builder.nodes`` key, in the builder's order (§3 row 1)."""
+
     normal_edges: set[tuple[str, str]] = field(default_factory=set)
     conditional_edges: list[Edge] = field(default_factory=list)
     """Every routing-declaration edge, in reading order — ``conditional``, ``send``, ``dynamic``.
@@ -378,7 +391,7 @@ class _Reading:
                     self.digests.get(node_id),
                 ),
             )
-            for node_id in sorted(self.node_ids.values())
+            for node_id in sorted(node.node_id for node in self.nodes)
         )
         normal = tuple(
             NormalEdge(kind="normal", **{"from": source}, to=target)
@@ -500,11 +513,11 @@ def _read_contracts(
     """
     schema = state_schema_of(builder)
     cache = SourceCache()
-    for name in sorted(builder.nodes):
-        node_id = reading.node_ids[name]
+    for node in sorted(reading.nodes, key=_by_name):
+        node_id = node.node_id
         resolved = resolve_node(
             node_id,
-            getattr(builder.nodes[name], "runnable", None),
+            getattr(node.spec, "runnable", None),
             sidecar_entry=sidecar.entries.get(node_id),
             state_schema=schema,
             cache=cache,
@@ -532,9 +545,9 @@ def _read_digests(builder: StateGraph[Any], reading: _Reading) -> None:
     when §5 discovery lands here, the contained template gets its own child node and the digest
     appears there, on a node that does not exist today, instead of moving off one that does.
     """
-    for name in sorted(builder.nodes):
-        node_id = reading.node_ids[name]
-        digests = digests_for(node_id, getattr(builder.nodes[name], "runnable", None))
+    for node in sorted(reading.nodes, key=_by_name):
+        node_id = node.node_id
+        digests = digests_for(node_id, getattr(node.spec, "runnable", None))
         reading.warnings.extend(digests.warnings)
         if digests:
             reading.digests[node_id] = digests
@@ -565,9 +578,9 @@ def _read_mounted_subgraphs(builder: StateGraph[Any], reading: _Reading) -> None
     is the only subgraph read there is, so every such subgraph goes unseen here, and the
     disclosure says so.
     """
-    for name, spec in builder.nodes.items():
-        if _mounts_compiled_graph(getattr(spec, "runnable", None)):
-            reading.mounted_subgraphs.append(reading.node_ids[name])
+    for node in reading.nodes:
+        if _mounts_compiled_graph(getattr(node.spec, "runnable", None)):
+            reading.mounted_subgraphs.append(node.node_id)
 
 
 def _mounts_compiled_graph(bound: object) -> bool:
@@ -623,9 +636,14 @@ def _read_nodes(builder: StateGraph[Any], reading: _Reading, *, workflow: object
     The reserved ``__start__``/``__end__`` never appear here — the substrate refuses them as
     node names — so the ledger §5 escaping of a literal ``/`` or ``%`` is the only
     transformation a top-level name ever needs.
+
+    Each name is taken as its built-in ``str`` reading (:func:`_source_text`) as it is read,
+    and its spec with it, so the later rows neither sort, compare nor look up the name object.
     """
-    for name in builder.nodes:
-        reading.node_ids[name] = _node_id(name, workflow=workflow, role="node name")
+    for name, spec in builder.nodes.items():
+        text = _source_text(name)
+        node_id = _node_id(text, workflow=workflow, role="node name")
+        reading.nodes.append(_NodeRead(text, node_id, spec))
 
 
 def _read_node_specs(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
@@ -635,8 +653,7 @@ def _read_node_specs(builder: StateGraph[Any], reading: _Reading, *, workflow: o
     the row §3 marks "read but **not mirrored** in ir 1.0 (no ledger slot)" — so they are not
     read at all, which is the same observable behaviour and one fewer attribute touched.
     """
-    for name, spec in builder.nodes.items():
-        node_id = reading.node_ids[name]
+    for name, node_id, spec in reading.nodes:
         _read_declared_destinations(spec, name, node_id, reading, workflow=workflow)
         policy = _project_retry_policy(spec.retry_policy, node_id, reading)
         if policy is not None:
@@ -719,7 +736,7 @@ def _read_declared_destinations(
         return
     if not declared:
         return
-    where = f"node {name!r}'s routing declaration"
+    where = f"node {_source_text(name)!r}'s routing declaration"
     hint = _router_hint(spec, reading, where=where, node=node_id)
     path_map: dict[str, str] = {}
     seen_labels: set[str] = set()
@@ -783,10 +800,10 @@ def _declared_destinations(
     if unordered and not all(issubclass(type(member), str) for member in members):
         raise ExtractionError.for_object(
             workflow,
-            f"node {name!r}'s routing declaration is a {type_identity(ends)} holding a target "
-            "that is not a string; a routing target is a node name or END, so this build "
-            "refuses before reading any member (INTROSPECTION-SPEC §6, DEC-38: the admission "
-            "of an Enum member is for labels only) — declare the targets by name",
+            f"node {_source_text(name)!r}'s routing declaration is a {type_identity(ends)} "
+            "holding a target that is not a string; a routing target is a node name or END, so "
+            "this build refuses before reading any member (INTROSPECTION-SPEC §6, DEC-38: the "
+            "admission of an Enum member is for labels only) — declare the targets by name",
             reason=ExtractionErrorReason.UNREPRESENTABLE_NODE_ID,
             family=ObjectFamily.BUILDER,
         )
@@ -1039,7 +1056,9 @@ def _read_edges(builder: StateGraph[Any], reading: _Reading, *, workflow: object
     ("a supported object contains a construct extraction cannot map"), and the IR is honestly
     partial at that location.
     """
-    for source, target in sorted(builder.edges):
+    for source, target in sorted(
+        (_source_text(source), _source_text(target)) for source, target in builder.edges
+    ):
         if source == START and target == END:
             reading.warn_unsupported(
                 "start-to-end-edge",
@@ -1071,7 +1090,11 @@ def _read_waiting_edges(builder: StateGraph[Any], reading: _Reading, *, workflow
     A group whose target is END contributes each source to ``finish`` instead, for the same
     reason the plain ``(x, END)`` pair does: END is a sentinel, not an edge target.
     """
-    for sources, target in sorted(builder.waiting_edges):
+    groups = sorted(
+        (tuple(_source_text(source) for source in sources), _source_text(target))
+        for sources, target in builder.waiting_edges
+    )
+    for sources, target in groups:
         for source in sources:
             source_id = _node_id(source, workflow=workflow, role="waiting-edge source")
             if target == END:
@@ -1113,9 +1136,15 @@ def _read_branches(builder: StateGraph[Any], reading: _Reading, *, workflow: obj
     callable gets — but consumers must not key on ``condition`` alone, which is why two
     routers on one node stay two edges here.
     """
-    for source in sorted(builder.branches):
-        for name in sorted(builder.branches[source]):
-            spec = builder.branches[source][name]
+    sources = sorted(
+        ((_source_text(source), routers) for source, routers in builder.branches.items()),
+        key=_by_first,
+    )
+    for source, routers in sources:
+        named = sorted(
+            ((_source_text(name), spec) for name, spec in routers.items()), key=_by_first
+        )
+        for name, spec in named:
             if source == START:
                 reading.conditional_entry = True
                 _read_conditional_entry(spec, name, reading, workflow=workflow)
@@ -1161,7 +1190,7 @@ def _read_conditional_entry(
             ir_partial=True,
         )
         return
-    where = f"entry router {name!r}"
+    where = f"entry router {_source_text(name)!r}"
     declared = _branch_ends(ends)
     if declared is None:
         _refuse_unread_branch(ends, where=where, workflow=workflow)
@@ -1234,7 +1263,7 @@ def _read_router(
     every router, so neither form adds a read of the routing callable or of a name.
     """
     source_id = _node_id(source, workflow=workflow, role="router source")
-    where = f"router {name!r} on node {source!r}"
+    where = f"router {_source_text(name)!r} on node {_source_text(source)!r}"
     hint = _router_hint(spec, reading, where=where, node=source_id)
     ends = spec.ends
     if ends is None:
@@ -1731,7 +1760,34 @@ def _node_id(name: str, *, workflow: object, role: str) -> str:
     except NodeIdError as error:
         raise ExtractionError.for_object(
             workflow,
-            f"the {role} {name!r} has no representable node id: {error}",
+            f"the {role} {_source_text(name)!r} has no representable node id: {error}",
             reason=ExtractionErrorReason.UNREPRESENTABLE_NODE_ID,
             family=ObjectFamily.BUILDER,
         ) from error
+
+
+def _source_text(name: str) -> str:
+    """A node or branch name as its built-in ``str`` reading, before it is rendered or sorted.
+
+    ``"".join((name,))`` — the C-level read DEC-38 §3.5 gives a routing target — copies what
+    a ``str`` instance stores into an exact ``str``, a subclass included, so a message, a
+    sort's comparisons or a record built from the copy runs none of a subclass's own
+    ``__repr__``, ``__lt__`` or other methods; for a plain ``str`` the copy is the name itself,
+    and the text a message renders is unchanged. A name that is not a ``str`` instance is
+    returned as it is: the substrate stores one where the author's own object supplies it,
+    and a key placed in the builder by hand can be one.
+    """
+    candidate: object = name
+    if issubclass(type(candidate), str):
+        return "".join((cast(str, candidate),))
+    return name
+
+
+def _by_name(node: _NodeRead) -> str:
+    """A node read's sort key: its name's built-in reading, the order the rows read nodes in."""
+    return node.name
+
+
+def _by_first(pair: tuple[str, Any]) -> str:
+    """A ``(name, value)`` pair's sort key — the name alone, so the value is never compared."""
+    return pair[0]

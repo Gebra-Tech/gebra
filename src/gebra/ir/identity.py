@@ -221,17 +221,27 @@ def escape_segment(name: str) -> str:
     source key. The reserved-segment rule is enforced wherever a segment becomes part of an
     id — :func:`join_node_id`, :func:`node_id_from_names`, and every parsing entry point.
 
+    A ``str`` subclass is read through ``str.__str__`` first — an exact copy of what it
+    stores — and only that copy is tested, normalized and escaped. A source name reaches here
+    from objects under extraction, and NFC normalization hands an already-normal subclass
+    object back unchanged on CPython 3.10–3.13, so the emptiness test and the two
+    replacements would otherwise run the subclass's own ``__bool__``/``__len__`` and
+    ``replace`` (WA-07). A subclass whose own methods answer otherwise is escaped by what it
+    stores. Every other argument is handled as before.
+
     Raises:
         NodeIdError: if ``name`` is empty. A segment and a selector are both ``1*(…)`` in
             the grammar: non-empty after unescaping.
     """
-    if not name:
+    candidate: object = name
+    text = str.__str__(candidate) if issubclass(type(candidate), str) else name
+    if not text:
         raise NodeIdError(
             "a source name is non-empty (IR-SPEC §5.1: a segment is non-empty after unescaping)",
             reason=NodeIdErrorReason.EMPTY_SEGMENT,
-            value=name,
+            value=text,
         )
-    normalized = unicodedata.normalize("NFC", name)
+    normalized = unicodedata.normalize("NFC", text)
     return normalized.replace(ESCAPE_MARKER, ESCAPED_MARKER).replace(
         SEGMENT_SEPARATOR, ESCAPED_SEPARATOR
     )

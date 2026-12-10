@@ -34,10 +34,9 @@ from gebra.annotations.runtime import (
     check_runtime_attribute,
     describe_declared,
     own_namespace,
-    type_label,
 )
 from gebra.ir.models import RecursionLimit
-from gebra.naming import type_identity
+from gebra.naming import digest_type_identity, type_identity
 from tests.sample_workflows import sentinel_graph as sg
 from tests.sample_workflows import sentinel_runtime as sr
 
@@ -469,7 +468,7 @@ def test_a_foreign_getset_named_dict_is_not_taken_for_the_instance_dictionary() 
         assert caught.value.reason is ContractErrorReason.ATTACHMENT_IMPOSSIBLE
 
 
-# ── type_label and describe_declared: naming without running ─────────────────────────────
+# ── type_identity and describe_declared: naming without running ──────────────────────────
 
 
 class _Plain:
@@ -497,12 +496,13 @@ class _Plain:
     ],
     ids=lambda value: type(value).__name__,
 )
-def test_type_label_spells_an_honest_type_as_type_identity_does(value: object) -> None:
+def test_an_honest_type_has_one_spelling_in_messages_and_in_digest_input(value: object) -> None:
     """The house spelling, ``"<top-level package>:<qualname>"`` (INTROSPECTION-SPEC §7.4) —
     built-in types whose own namespace keeps a descriptor under ``__module__`` (``function``,
     ``builtin_function_or_method``, ``type``) included: their module comes from the C-level
-    name, as ``type_identity``'s does."""
-    assert type_label(value) == type_identity(value)
+    name. EX-19's ``type_label`` is retired into ``type_identity`` (EX-30), and the message
+    reading and the digest reading agree on every such type."""
+    assert type_identity(value) == digest_type_identity(value)
 
 
 @pytest.mark.parametrize(
@@ -512,40 +512,40 @@ def test_type_label_spells_an_honest_type_as_type_identity_does(value: object) -
         ("qualname-holds-a-surrogate", "tests:<unnamed>"),
     ],
 )
-def test_type_label_never_carries_a_name_utf8_cannot_encode(route: str, label: str) -> None:
+def test_type_identity_never_carries_a_name_utf8_cannot_encode(route: str, label: str) -> None:
     """A ``__module__`` or ``__qualname__`` assigned by hand can hold a lone surrogate, which no
     report can carry; such a module is the empty package and such a name is ``<unnamed>``, as
     for a name that is not a string at all."""
-    named = type_label(sr.UNENCODABLE_NAMED[route]())
+    named = type_identity(sr.UNENCODABLE_NAMED[route]())
 
     assert named == label
     named.encode("utf-8")
 
 
-def test_type_label_spells_a_substrate_class_as_type_identity_does() -> None:
+def test_a_substrate_class_has_one_spelling_in_messages_and_in_digest_input() -> None:
     builder = sr.build_review_loop()
 
-    assert type_label(builder) == type_identity(builder) == "langgraph:StateGraph"
+    assert type_identity(builder) == digest_type_identity(builder) == "langgraph:StateGraph"
 
 
 @pytest.mark.parametrize("route", sorted(sr.HOSTILE_NAMED))
-def test_type_label_runs_none_of_a_hostile_types_name(route: str) -> None:
-    """The four routes ``type_identity`` has (a ``str``-subclass ``__module__`` or ``__qualname__``,
-    a non-string ``__module__``, a planted key that hashes as ``__module__``): ``type_label`` reads
-    the slot, iterates the namespace with an exact-``str`` key test, and copies every string
-    before it formats or splits it — so none of them runs."""
+def test_type_identity_runs_none_of_a_hostile_types_name(route: str) -> None:
+    """The four routes ``type_identity`` had before EX-30 (a ``str``-subclass ``__module__`` or
+    ``__qualname__``, a non-string ``__module__``, a planted key that hashes as ``__module__``):
+    it reads the slot, iterates the namespace with an exact-``str`` key test, and copies every
+    string before it formats or splits it — so none of them runs."""
     instance = sr.HOSTILE_NAMED[route]()
     sr.HOOKS.clear()
 
-    label = type_label(instance)
+    label = type_identity(instance)
 
     assert sr.HOOKS == []
     assert label.endswith(type(instance).__name__)
     assert type(label) is str
 
 
-#: The read each hostile name bars, made directly — the reads ``type_identity`` makes. The red
-#: half of the test above: each runs the author's code that ``type_label`` never reaches.
+#: The read each hostile name bars, made directly — the reads ``type_identity`` made before
+#: EX-30. The red half of the test above: each runs the author's code the helper never reaches.
 _BARRED_READS: dict[str, tuple[str, Callable[[type], object]]] = {
     "module-is-a-string": (
         "text.partition",

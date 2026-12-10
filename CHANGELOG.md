@@ -462,6 +462,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   version, as they always have: the install guide, the pytest-plugin guide and the CLI reference
   print it in a transcript, and the IR concept page's example names it.
 
+### Fixed
+
+- **Naming a type and rendering a node or branch name run none of the author's code** (card EX-30;
+  PD-067, PD-076; the readings taken at landing are PD-100's). `gebra.extraction.type_identity` —
+  the spelling that names a type in every boundary refusal, in warnings, in `extracted_from.source`
+  and in the decorators' errors — now reads a Python-defined class's module by iterating the class's
+  own namespace with an exact-`str` key test rather than by a hashing lookup, and uses each name
+  only as an exact `str` copy. So a planted namespace key's `__eq__`, a `str`-subclass
+  `__module__`'s `partition` and `__format__`, the `__class__` that `isinstance` read of a
+  `__module__` that is no string, and a `str`-subclass `__qualname__`'s `__format__` no longer run.
+  A class whose two names are exact strings, held in its namespace under exact-`str` keys, is
+  spelled as before — the tests check every such class reachable in their process, LangGraph's,
+  langchain-core's, pydantic's, the built-in types' and gebra's among them — and every conformance,
+  round-trip and drift golden is byte-identical. A class whose names were set otherwise by hand can
+  be spelled differently, and where its class identity is digest input — §7.4's `provider` member
+  and its marker for an unrepresentable object — the `config_digest` or `prompt_digest` of the node
+  holding it, and the document's `graph_version`, move with it: a namespace whose `__module__` entry
+  is held only under a `str`-subclass key, and a `__module__` that is no string but whose
+  `__class__` answers `str` (before, naming such a type ran that object's own `partition` —
+  `AttributeError` where it has none), now give an empty package, and a `str`-subclass
+  `__qualname__` or `__module__` whose own methods answer otherwise is read by what it stores. A
+  name holding a lone surrogate, which only an assignment by hand can give a class, is named
+  `<unnamed>` (a qualified name) or as the empty package (a module) wherever a type is named for a
+  report: before, a hand-set `__gebra_contract__`, an unreadable `destinations=` holder or a prompt
+  template of such a type made `gebra.extract()` raise pydantic's `ValidationError`, a refusal
+  naming one carried a message or an `object_type` UTF-8 cannot encode, and such a workflow class
+  put into `extracted_from.source` a string no UTF-8 output could hold. Digest input reads the class
+  identity through `gebra.naming.digest_type_identity`, the same readers without that substitution,
+  so a model whose class identity holds a lone surrogate still makes `gebra.extract()` raise
+  `CanonicalizationError` from the digest computation, as before. `gebra.naming.class_identity`
+  names a class itself; `gebra.annotations.runtime.type_label` and `class_label`, which
+  `gebra.annotations` never exported, are retired into these two — a module holding a lone surrogate
+  past its first `.` is now named by its top-level package in their messages too, as the digest
+  reading names it. **Node and branch names:** the builder reading takes every `str` node and branch
+  name it reads from a builder's `nodes`, `edges`, `waiting_edges` and `branches` as its built-in
+  `str` reading before it renders, sorts, compares or carries it, and carries each node's spec from
+  its one pass over `nodes`, so no name is looked up; and `gebra.ir.escape_segment` copies a `str`
+  subclass before its emptiness test, its normalization and its two replacements. So a node or
+  branch name that is a `str` subclass has none of its own methods run by the builder reading or by
+  node-id escaping — its `__repr__` in a message, its comparisons in a sort or against `START` and
+  `END`, its `__hash__` in a lookup, its `__len__` and `replace`. On the compiled path the
+  folded-defaults read still sorts the node names, on the langgraph lines whose builder carries
+  `_node_defaults` (1.2 and 1.3), and looks each one up where a node default is set. The
+  `barrier-flattened` record's `detail` carries the names as exact `str` objects. A message renders
+  a plain name as before, and a `str`-mixin enum member used as a node name as the string it is
+  (`'a'`), where its own `repr()` gave `<N.A: 'a'>`; its node id and the document's `graph_version`
+  are unchanged. A `str`-subclass name whose own methods answer otherwise is read by what it stores,
+  its node id included, so such a graph's node ids — and its `graph_version` — follow what the names
+  store (in the tests' case the name's own `replace` had given every node one id, and the document
+  was refused at validation). A node or branch name that is not a `str` instance, which LangGraph
+  stores where the author's own object supplies one, is read as before, but for the branch lookup's
+  `__hash__`, which the builder reading no longer makes.
+
 ## [0.2.0] - 2026-11-16
 
 A MINOR after the `0.1.1` patch, because rulings taken since then move public contracts. A loop

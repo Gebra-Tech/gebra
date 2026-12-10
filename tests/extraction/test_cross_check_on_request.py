@@ -183,8 +183,11 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     change; a pair that appears is red. EX-31 removed every pair of rows B3 and T: the author's
     ``get_subgraphs`` that §4.1's discovery called on the B3 root, and the ``__bool__`` of T's
     child that the root's getter ran — INTROSPECTION-SPEC §1 rule 3's order withholds both
-    getters now (DEC-44 §3.1), the discovery taking the order's own read. So a row's recorder is
-    shown to record by its non-empty set here or, for those two rows, by item (d)'s drawn control
+    getters now (DEC-44 §3.1), the discovery taking the order's own read. EX-30 removed row B2's
+    pairs from the builder reading and ``escape_segment``, which read a node name through its
+    built-in ``str`` reading now — every B2 pair on lines 1.0 and 1.1; on 1.2 and 1.3 the
+    folded-defaults read's sort remains (open on PD-099). So a row's recorder is shown to record
+    by its non-empty set here or, for a row whose set is empty, by item (d)'s drawn control
     (:data:`DRAWN_PAIRS`), where LangGraph's own drawing fires it.
     """
     default = report["default"][shape]
@@ -194,7 +197,7 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     assert default["record"] == NOT_REQUESTED, default["record"]
     assert default["divergences"] == [], default["divergences"]
     assert found == DEFAULT_PAIRS[LINE][shape], sorted(found)
-    if shape in EMPTIED_BY_THE_ORDER:
+    if shape in EMPTIED_BY_THE_ORDER or (shape in EMPTIED_BY_EX30 and not found):
         assert DRAWN_PAIRS[LINE][shape], "an armed recorder that recorded nothing is no control"
     else:
         assert found, "an armed recorder that recorded nothing is no control"
@@ -203,6 +206,10 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
 #: The rows whose every default pair EX-31 removed (DEC-44 §3.1's order withholds the getter
 #: that made them): their recorders' control is item (d)'s drawn one.
 EMPTIED_BY_THE_ORDER = frozenset({"B3", "T"})
+
+#: The row whose every default pair EX-30 removed on the lines whose builder holds no
+#: ``_node_defaults`` (1.0, 1.1): its recorder's control is item (d)'s drawn one there too.
+EMPTIED_BY_EX30 = frozenset({"B2"})
 
 
 # ── (d): the control draws the shape itself; asked, each shape has one outcome per line ────────
@@ -250,8 +257,9 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
     extraction (counted in the child), and the outcome pinned per line — admitted with its exact
     recorder set, or declined with the gate's own reason and no drawing taken, the recorder then
     holding exactly what the default extraction of the shape records: gebra's own reads, which
-    the asked arm makes too (empty on every row but B1 and B2, whose names and keys gebra's
-    builder and Σ readings hash and sort — EX-30's and EX-40's routes)."""
+    the asked arm makes too (empty on every row but B1, whose state keys gebra's Σ reading hashes
+    and encodes — EX-40's route — and, on lines 1.2 and 1.3, B2, whose node names the
+    folded-defaults read sorts — open on PD-099)."""
     asked = report["asked"][shape]
     outcome, pairs = ASKED[LINE][shape]
     found = frozenset((hook, caller) for hook, caller in asked["ledger"])
@@ -562,14 +570,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
             }
         ),
-        "B2": frozenset(
-            {
-                ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                ("RecName.replace", "gebra.ir.identity:escape_segment"),
-            }
-        ),
+        "B2": frozenset(),
         "B3": frozenset(),
         "B4": frozenset(
             {
@@ -588,14 +589,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
             }
         ),
-        "B2": frozenset(
-            {
-                ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                ("RecName.replace", "gebra.ir.identity:escape_segment"),
-            }
-        ),
+        "B2": frozenset(),
         "B3": frozenset(),
         "B4": frozenset(
             {
@@ -614,15 +608,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
             }
         ),
-        "B2": frozenset(
-            {
-                ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
-                ("RecName.replace", "gebra.ir.identity:escape_segment"),
-            }
-        ),
+        "B2": frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         "B3": frozenset(),
         "B4": frozenset(
             {
@@ -641,15 +627,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
             }
         ),
-        "B2": frozenset(
-            {
-                ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
-                ("RecName.replace", "gebra.ir.identity:escape_segment"),
-            }
-        ),
+        "B2": frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         "B3": frozenset(),
         "B4": frozenset(
             {
@@ -1249,17 +1227,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "B2": (
-            "declined: the compiled graph holds `nodes` that are",
-            frozenset(
-                {
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                }
-            ),
-        ),
+        "B2": ("declined: the compiled graph holds `nodes` that are", frozenset()),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
             "performed",
@@ -1313,17 +1281,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
                 }
             ),
         ),
-        "B2": (
-            "declined: the compiled graph holds `nodes` that are",
-            frozenset(
-                {
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                }
-            ),
-        ),
+        "B2": ("declined: the compiled graph holds `nodes` that are", frozenset()),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
             "performed",
@@ -1379,15 +1337,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B2": (
             "declined: the compiled graph holds `nodes` that are",
-            frozenset(
-                {
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                    ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
-                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                }
-            ),
+            frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         ),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
@@ -1444,15 +1394,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B2": (
             "declined: the compiled graph holds `nodes` that are",
-            frozenset(
-                {
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_contracts"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_digests"),
-                    ("RecName.__lt__", "gebra.extraction.builder:_read_edges"),
-                    ("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults"),
-                    ("RecName.replace", "gebra.ir.identity:escape_segment"),
-                }
-            ),
+            frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         ),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (

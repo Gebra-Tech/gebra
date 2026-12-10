@@ -54,7 +54,7 @@ spelling for a graph-level slot (§4, DEC-36). The ``annotation-invalid`` and
 records carry their §8 row's ``location`` (the ``config`` member and its ``recursion_limit``
 key) instead. Every foreign value a record carries — what a hand-set attribute or a binding
 holds — passes through :func:`~gebra.annotations.runtime.describe_declared`, and every type is
-named by :func:`~gebra.annotations.runtime.type_label`, so neither puts into a record a string
+named by :func:`~gebra.naming.type_identity`, so neither puts into a record a string
 UTF-8 cannot encode or a number the interpreter will not render.
 
 **The two conflicts carry two shapes, on purpose.** A sidecar object that differs from the
@@ -94,9 +94,9 @@ from gebra.annotations.runtime import (
     RUNTIME_ATTRIBUTE,
     check_runtime_attribute,
     describe_declared,
-    type_label,
 )
 from gebra.annotations.sidecar import SidecarReading
+from gebra.extraction.base import type_identity
 from gebra.extraction.disclosures import ExtractionDisclosure, recursion_limit_binding_disclosure
 from gebra.extraction.envelope import BindingOutcome, RecursionLimitBinding
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
@@ -248,7 +248,7 @@ def read_binding(compiled: object, declared: DeclaredLimit | None) -> BindingRea
             warnings=(
                 _unsupported(
                     "recursion-limit-binding-unreadable",
-                    f"the compiled object's `config` is a {type_label(config)}, not a "
+                    f"the compiled object's `config` is a {type_identity(config)}, not a "
                     "mapping, so no `with_config` binding is read from it; the substrate's own "
                     "type for it is a RunnableConfig mapping",
                     bound=describe_declared(config),

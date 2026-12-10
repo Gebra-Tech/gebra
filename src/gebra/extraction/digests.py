@@ -54,7 +54,7 @@ Containers and scalars are read through unbound built-in accessors, the way
 are never hashed, compared or stringified, and neither are their **classes** — every type
 dispatch here is an identity test, because a ``dict`` keyed by class calls the metaclass's
 ``__hash__`` and a tuple membership test falls through to its ``__eq__``. A class identity is
-built from the unbound ``type`` descriptors (:func:`gebra.naming.type_identity`), so a
+built from the unbound ``type`` descriptors (:func:`gebra.naming.digest_type_identity`), so a
 metaclass never sees that read either. The reads that *are* made are the ones §1 rule 3 admits
 by name: attribute reads, ``isinstance`` checks, and pydantic model introspection.
 
@@ -79,9 +79,10 @@ improvising WA-03 forbids. Both shapes have armed fixtures so the residue is **c
 than described (``tests/sample_workflows/sentinel_digests.py``), and the spec-accuracy question
 is filed as PD-029. The prompt branch has no matching residue: every attribute it reads sits
 behind an exact-type gate, so an unrecognised template or item is decided from ``type()`` and
-never read at all. One residue is package-wide and already named by
-:func:`gebra.naming.type_identity`: deciding what a class *is* takes one descriptor read, which
-a sufficiently exotic metaclass observes.
+never read at all. The class identity the config surface and the markers carry is read as
+:func:`gebra.naming.digest_type_identity` reads a class — its type slot, and its namespace
+iterated with an exact-``str`` key test — and every string found is used as an exact copy, so
+no metaclass hook, planted namespace key or ``str``-subclass name of the author's runs there.
 
 **What is deliberately insensitive**, per (b) and the frozen §3.6 string-template sentence:
 ``template_format`` (an f-string and a jinja2 template with identical text share a digest),
@@ -137,6 +138,7 @@ from gebra.ir.canonical import (
     canonical_foreign_bytes,
     render_digest,
 )
+from gebra.naming import digest_type_identity
 
 __all__ = [
     "UNREPRESENTABLE",
@@ -527,7 +529,7 @@ def config_form(model: object, bindings: Sequence[object] = ()) -> dict[str, Jso
         if _omitted(value):
             continue
         params[name] = coerce(value)
-    form: dict[str, Json] = {"provider": type_identity(model), "params": params}
+    form: dict[str, Json] = {"provider": digest_type_identity(model), "params": params}
     overlay = _bound_overlay(bindings)
     if overlay is not None:
         form["bound"] = overlay
@@ -704,7 +706,7 @@ def _coerce(value: object, path: tuple[int, ...]) -> Json:
             items = list.__iter__(value) if isinstance(value, list) else tuple.__iter__(value)
             return [_coerce(item, inner) for item in items]
         return _coerce_members(value, inner)
-    return _marker(type_identity(value))
+    return _marker(digest_type_identity(value))
 
 
 def _coerce_members(value: set[Any] | frozenset[Any], path: tuple[int, ...]) -> Json:

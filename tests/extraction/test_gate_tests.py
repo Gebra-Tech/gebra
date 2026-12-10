@@ -191,7 +191,7 @@ def test_the_kept_async_node_by_default_enters_no_gate_and_records_nothing(
 @pytest.mark.drawing_gate_tripwire
 def test_a_managed_value_class_with_a_lone_surrogate_is_named_by_an_encodable_reading() -> None:
     """A class member of ``channels`` is named in the reason by its own package and qualified
-    name, read as ``type_label`` reads a type — so a lone surrogate in its ``__qualname__`` is
+    name, read as ``type_identity`` reads a type — so a lone surrogate in its ``__qualname__`` is
     named ``<unnamed>`` and the record encodes as UTF-8 (EX-30's encodable reading; DEC-44 §3.4)."""
     workflow = gt.surrogate_managed_graph()
 
@@ -673,7 +673,7 @@ def test_a_stock_function_node_passes_the_identifier_test_and_a_partial_does_not
 
 def test_the_reasons_never_run_an_author_objects_rendering() -> None:
     """Every reason above was composed with nothing of the author's run (the ledgers are empty);
-    the type names in them come from ``type``'s own descriptors (``type_label``), never from an
+    the type names in them come from ``type``'s own descriptors (``type_identity``), never from an
     object's ``__repr__`` or ``__format__``."""
     workflow = gt.at_root("channel-not-held")
 

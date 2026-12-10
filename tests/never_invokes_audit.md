@@ -48,14 +48,15 @@ records from node ids the builder and compiled paths hand it; see §4's EX-20 en
 itself is `tests/annotations/test_sidecar.py`).
 These hold and serialize IR/envelope/warning data; they read no channel, node, router, model, or
 drawing, so there is no body for them to run. `type_identity` reads the type of the value it
-names, never the value — but four routes through that type's name reach the author's code: its
-hashing lookup of `__module__` in the type's own namespace compares a planted key (§4's EX-27
-entry, residue 3), and, measured at EX-19's review, a `str`-subclass `__module__` has its
-`partition` and `__format__` run, a non-string `__module__` its `__class__` read by
-`isinstance`, and a `str`-subclass `__qualname__` its `__format__`. The helper names the source
-of every extraction and the type in every boundary refusal. EX-30 carries all four routes;
-EX-19's new sites name types with `annotations/runtime.type_label`, which reaches none of them
-(§4's EX-19 entry).
+names, never the value. Four routes through that type's name reached the author's code until
+EX-30 — a hashing lookup of `__module__` in the type's own namespace compared a planted key, a
+`str`-subclass `__module__` had its `partition` and `__format__` run, a non-string `__module__`
+its `__class__` read by `isinstance`, and a `str`-subclass `__qualname__` its `__format__` — and
+EX-30 closed all four (§4's EX-27 entry, residue 3, and the EX-30 entry). The helper names the
+source of every extraction and the type in every boundary refusal; EX-19's
+`annotations/runtime.type_label`, which read the same way, is retired into it, and digest input
+reads the class identity through `naming.digest_type_identity`, the same readers without the
+substitution of a name UTF-8 cannot encode.
 
 ## 2. The six `get_graph()` drawing routes (DEC-19 · INTROSPECTION §1 rule 3/4)
 
@@ -1266,12 +1267,42 @@ extraction makes none of those reads, and a test pins them as the substrate's ow
 the declined drawing directly (its entry below, with `DrawnDecision`, the compiled fixture that
 carries an enum label value). The armed `AgentDecision` is never compiled: the substrate calls
 `str()` on every branch label at `compile()`. (3) Naming a
-type goes through `gebra.naming.type_identity`, which reads `__module__` through `type`'s own
-descriptor — a lookup in that class's namespace, where a planted `str`-subclass `__module__`
-key's comparison would run. On these routes it names the label's type and a refused target's
-type in a refusal message, and a container's type in the `routing-declaration-unreadable`
-warning and in the set refusal; the helper predates this card and every boundary refusal uses
-it, and the label dispatch itself names no type.
+type goes through `gebra.naming.type_identity`, which on these routes names the label's type and
+a refused target's type in a refusal message, and a container's type in the
+`routing-declaration-unreadable` warning and in the set refusal; every boundary refusal uses it,
+and the label dispatch itself names no type. **Closed by EX-30.** Until then the helper read
+`__module__` through `type`'s own descriptor — a hashing lookup in that class's namespace, where
+a planted `str`-subclass `__module__` key's comparison ran — and used the names it found as they
+were, so a `str`-subclass `__module__` had its `partition` and `__format__` run, a `__module__`
+that is no string its `__class__` read by `isinstance`, and a `str`-subclass `__qualname__` its
+`__format__` (PD-076 item 2). It now reads the qualified name from the type's slot and, for a
+Python-defined class, the module by iterating the class's namespace through its proxy's `items`
+with an exact-`str` key test (DEC-38 §3.2's read; a built-in type's module comes from its C-level
+name), tests each value by its type, and uses it only as a `str.__str__` copy. The fixtures:
+`sentinel_runtime.HOSTILE_NAMED`'s four classes — a `str`-subclass `__module__` and a
+`str`-subclass `__qualname__` (`RecordingText`), a `__module__` that is no string
+(`_ModuleObject`, every attribute read of it recording) and a planted key that hashes as
+`__module__` (`_PlantedModuleKey`) — and, in `tests/extraction/test_message_paths.py`,
+`SpelledModuleKey`, whose namespace holds its `__module__` only under a recording `str`-subclass
+key spelled `__module__`, `ModuleIsADotlessString`, whose `str`-subclass module `partition` hands
+back unsplit, `ModuleClaimsStr`, whose `__module__` is no string but has a recording `__class__`
+that answers `str`, `QualnameAnswersOtherwise` and `ModuleAnswersOtherwise`, whose `str`-subclass
+names' own renderings, `partition` and `replace` record and answer otherwise than what they store,
+and `MetaNamed`, whose metaclass records every attribute read of the class and its renderings.
+Each is named by `type_identity`, `naming.class_identity` and
+`naming.digest_type_identity` with zero recorded calls
+(`test_a_hostile_types_name_is_read_with_nothing_of_it_run`), and each shape's barred read is
+shown to record on it by an armed control
+(`test_each_hostile_shape_runs_the_authors_code_on_the_read_it_bars`) — for `MetaNamed` an
+attribute read through its metaclass, which the helper never made; run against the helper as it
+was before EX-30, the first test is red for every shape but `MetaNamed`. For a class whose
+namespace keys are all exact strings and whose two names are exact strings, the digest reading
+keeps the spelling, and the message reading keeps it wherever it encodes
+(`test_every_class_with_plain_names_keeps_its_spelling_in_both_readings`, over every such class
+reachable in the test process); a class whose namespace holds its `__module__` only under a
+`str`-subclass key, or whose `__module__` is no string but whose `__class__` answers `str`, is
+named with an empty package, and a name whose own methods answer otherwise by what it stores.
+§4's EX-30 entry gives the lone-surrogate half and the names.
 
 ### VAL-16 — the catalog charter's registry mechanics, and two children that land a property
 
@@ -1422,16 +1453,17 @@ dictionary is required to be a `dict` instance and iterated as `dict.items` with
 key test — never a hashing probe, never a bound method — and every value is tested by type and
 read through `int.__index__`/`str.__str__`/`str.strip` (DEC-38 §3.2's read). The sidecar's
 `[runtime]` table is parsed by the loader, whose guard (`tests/annotations/test_sidecar.py`)
-now covers twenty-six `[runtime]` fixtures in both of its phases. A rejected value's type is
-named by `annotations/runtime.type_label`, not by the shared `type_identity` (whose four routes
-EX-30 carries — §1): it reads the qualified name from the type's slot, and the module by
+now covers twenty-six `[runtime]` fixtures in both of its phases. A rejected value's type was
+named by `annotations/runtime.type_label`, not by the shared `type_identity`, whose four routes
+were open until EX-30, which retired `type_label` into `type_identity` (§1): it reads the
+qualified name from the type's slot, and the module by
 iterating a Python-defined class's own namespace with an exact-`str` key test (a built-in
 type's comes from its C-level name), and copies each string with `str.__str__` before
 formatting or splitting it, so a `str`-subclass `__qualname__` or `__module__`, a non-string
 `__module__` and a planted key that hashes as `__module__` run nothing; and every foreign value
 a record carries is one a report can serialize (`describe_declared` names a lone surrogate and a
-number past the I-JSON range rather than carrying either, and `type_label` names no type by a
-string UTF-8 cannot encode). The call itself reads
+number past the I-JSON range rather than carrying either, and `type_identity` names no type by
+a string UTF-8 cannot encode). The call itself reads
 `.builder` and assigns one attribute — the author's own object, in the author's own call, as
 the decorators do — and its child runs in an interpreter where the substrate cannot be imported.
 
@@ -1700,8 +1732,9 @@ tests the value a `ChannelWriteEntry` holds for truth and hashes it (a value the
 LangGraph object that is no write entry into its "Invalid write entry" message (measured:
 `Command(update=obj)` ran `obj.__bool__` and `__repr__`). (3) The
 gate names a refused label's, entry's or writer's type, and the drawn reading a warned conditional
-row's, through `gebra.naming.type_identity` — the route EX-27's residue (3) states and EX-30
-carries; the class test reads a class's module through the same namespace lookup. (4) The gate's
+row's, through `gebra.naming.type_identity` — the route EX-27's residue (3) states, closed by
+EX-30; at this card's landing the class test read a class's module through the same namespace
+lookup. (4) The gate's
 reads of a writer (`writes`, and `_is_channel_writer`, new with this card) and of an entry
 (`mapper`; `static`, new with this card) are attribute reads made only once the object's class is
 known to be LangGraph's, so they run LangGraph's attribute access, not the author's. Two of the
@@ -1719,8 +1752,9 @@ only through `+`, and an unscheduled node's `writes` containers not at all — s
 the drawing makes), and `_from_substrate` reads `__module__` off an entry's mapper through the
 mapper's own attribute access — on the registered carrier a read new with this card, made in place
 of the drawing's call of that mapper. Neither is closed here; a container or a mapper that raises
-when read lets the exception leave `extract()`, as a raising planted `__module__` does at every
-`type_identity` in (3), EX-30's route. What the gate admits of a `Pregel` subclass, of a member set
+when read lets the exception leave `extract()`, as a raising planted `__module__` key did at
+every `type_identity` in (3) until EX-30, which reads past such a key without comparing it. What
+the gate admits of a `Pregel` subclass, of a member set
 on a stock instance, and of the content in (2) and (4) is EX-D6's to rule (§5). (5) One more read,
 outside this card's diff and not closed by it: the drawing reads `tools_by_name` from each node's
 bound object and, when the answer is a mapping that is true, iterates it — three lines present in
@@ -1931,7 +1965,8 @@ Measured on the three pinned lines, the calling function in brackets:
   __init__`), on 1.2 only.
 
 An asked extraction also runs, in its gate and its drawing, rows B1–B3's and T's hooks beside
-gebra's own reads (a `str`-subclass state key's hash, a node name's `replace`, a root of the
+gebra's own reads (a `str`-subclass state key's hash, a node name's `replace` until EX-30, a root
+of the
 author's class's own getters, and a mounted child's `__bool__` — three times in all on row T: the
 gate's scan, the drawing and §4.1's discovery, which a default extraction also makes once), pinned
 in the same tables as pairs. None of the gate's or the drawing's runs in a default extraction,
@@ -2094,7 +2129,8 @@ a `PregelNode` by identity, and `config`, `input_channels`, the two interrupt li
 `trigger_to_nodes` plain data, walked through `dict.items`, `list.__iter__` and `tuple.__iter__`
 with its own stack (a container met twice on the walk's path is not plain). No attribute of the
 object is read to decide either clause; a reason names a type through `type_label` (the EX-19
-entry), which reads it through `type`'s own descriptors.
+entry; since EX-30 `naming.type_identity`, the same reading), which reads it through `type`'s own
+descriptors.
 
 **The order.** The gate's scope is the order's walk: each node's first `subgraphs` entry, read
 from the node's instance dictionary as an exact `list` or `tuple`, is a level an `xray` drawing
@@ -2224,7 +2260,7 @@ node-member test binds on a line that has its own member: the trace-policy test 
 `Send`-timeout test where `Send` declares a `timeout` slot — at the pins langgraph 1.2.22 has all
 three and 1.1.10 and 1.0.10 none. Reasons name a type through `type_label`, which reads it through
 `type`'s own descriptors, and a class held in `channels` through `class_label`, with the same
-readers.
+readers (since EX-30 `naming.type_identity` and `naming.class_identity`, the same readings).
 
 **The fixtures** (`tests/sample_workflows/sentinel_gate_tests.py`, asserted in
 `tests/extraction/test_gate_tests.py`): one author object planted at each position — 71 shapes,
@@ -2319,14 +2355,15 @@ truth test or `len()`. A holder of any other type is read for nothing but its ty
 and the conditional entry it is refused (`construct-not-carried`, by the type alone, empty or not),
 at a node it is a `dynamic` edge with no `condition` and one `routing-declaration-unreadable`
 emitted from the type test alone — the node's return hint is not read and its name is not
-rendered on that path. **The type naming and the name rendering, EX-30's routes.** The refusal's
-message and the node's warning name the holder's type through `gebra.naming.type_identity`
-(`type`'s own descriptors), so both reach that reading's lookup of `__module__` in the type's
+rendered on that path. **The type naming and the name rendering, EX-30's routes, closed by
+EX-30.** The refusal's message and the node's warning name the holder's type through
+`gebra.naming.type_identity`, which until EX-30 reached its lookup of `__module__` in the type's
 namespace and its rendering of a `str`-subclass or non-`str` `__module__` value and of a
-`str`-subclass `__qualname__` — EX-27's residue (3), which EX-30 carries. The refusal's message
-also carries the router's message prefix (`router {name!r} on node {source!r}`, `entry router
-{name!r}`), the `repr()` of a `str`-subclass node or branch name, rendered for every router before
-its `ends` is read, as before this card — EX-30's route (2). The refusal adds no rendering of a
+`str`-subclass `__qualname__` — EX-27's residue (3). The refusal's message also carries the
+router's message prefix (`router '…' on node '…'`, `entry router '…'`), which until EX-30 was
+the `repr()` of a `str`-subclass node or branch name itself, rendered for every router before
+its `ends` is read — EX-30's route (2) — and is now the `repr()` of the name's built-in `str`
+reading (§4's EX-30 entry). The refusal adds no rendering of a
 name (measured: a `RecordingName` branch and source with an unread `ends` record no call their
 twins with a one-entry `dict` do not); the node's warning renders none (its location is the node's
 id, and a `RecordingName` node with an unread `destinations=` records exactly what its twin with
@@ -2422,7 +2459,8 @@ disclosed `child-refused`. Child expansion has not landed; EX-21 carries those l
 the two new holders among them.
 
 **Not closed here.** `compile()` runs a holder's own methods and its keys' (above) — the
-substrate's, before extraction; the type naming and name rendering are EX-30's; the `abc` residual
+substrate's, before extraction; the type naming and name rendering were EX-30's, which closed
+them; the `abc` residual
 is routed by PD-086. A holder admitted by subclass is read by what it stores, while LangGraph's
 validation and drawing read it through its own methods, so what is validated and drawn can differ
 from the extracted declaration (DEC-45 §3.4; `LyingDeque` adds one `builder-compiled-divergence`
@@ -2577,6 +2615,90 @@ overrides, so a `dict` subclass planted where attribute lookup reads it at C lev
 (EX-35's red-by-outcome shapes); the allow-list keys on the deciding function, so a new member an
 allowed function reads would pass it (PD-095); and what the soft half's drawing runs on these
 fixtures is what LangGraph's drawing runs.
+
+### EX-30 — message paths: the type naming, and node and branch names read through their built-in `str` reading
+
+No extraction path is added. Two routes on which composing a message reached an author's object
+close (PD-067's owner rulings at EX-27's landing, item 4; PD-076 item 2 and its round-2 item 1;
+CLI-12's never-invokes routing).
+
+**The type naming** is EX-27's residue (3), where its fixtures are named. Outside digest input
+it now substitutes a name UTF-8 cannot encode: `<unnamed>` for such a qualified name, the empty
+package for such a module, in every message, warning `detail` and `extracted_from.source`. The
+class identity written into digest input — `digests.config_form`'s `provider` and Coercion K's
+marker in `digests._coerce`, the only two call sites
+(`test_only_the_digest_input_sites_read_the_unsubstituted_spelling`) — is read by
+`naming.digest_type_identity`, the same readers without that substitution. Measured with
+`sentinel_runtime.UNENCODABLE_NAMED`: a hand-set `__gebra_contract__`, an unreadable
+`destinations=` holder and a prompt template (its gap warning, DEC-44 §3.4) of such a type made
+`gebra.extract()` raise pydantic's `ValidationError` before; a workflow class named so filled
+`extracted_from.source`, on the builder and compiled
+paths, with a string UTF-8 cannot encode; a router's unread declaration held in such a type was
+refused with a message UTF-8 cannot encode; and such an object handed to `extract()` was refused
+with an `object_type` UTF-8 cannot encode (its message encoded). Each
+now extracts with an envelope that encodes and reloads equal, or is refused with a message and
+an `object_type` that encode
+(`test_a_type_named_by_a_lone_surrogate_leaves_an_envelope_that_encodes`,
+`test_a_refusal_naming_such_a_type_carries_a_message_that_encodes`); all were red before the
+change. A model whose class identity holds a lone surrogate still makes `gebra.extract()` raise
+`CanonicalizationError` from the digest computation, as before (measured on the project
+environment; DEC-44 §3.4 rules that case, and this card does not land it).
+
+**The names.** The builder reading takes every node and branch name it reads from a builder —
+`nodes`, `edges`, `waiting_edges`, `branches` — as `"".join((name,))` (DEC-38 §3.5's read) before
+it renders, sorts, compares or carries it, and carries each node's spec from its one pass over
+`nodes`; the three `where` sites (`_read_declared_destinations`, `_read_conditional_entry`,
+`_read_router`) and the two refusals that render a name (`_declared_destinations`, `_node_id`)
+take that reading themselves, whatever their caller hands them; and
+`gebra.ir.identity.escape_segment` copies a `str` subclass through `str.__str__` before its
+emptiness test, its normalization and its two replacements. The fixture is `RecordingNodeName`
+(`tests/extraction/test_message_paths.py`), a `str` subclass whose twenty-two methods — its
+renderings, hash and comparisons, `__len__`, `__bool__`, `__iter__`, `__contains__`,
+`__getitem__`, `__add__`, `replace`, `encode`, `partition`, `split`, `startswith` and `join` —
+each record with the calling function (`test_every_recording_hook_records` fires each), as every
+node and branch name of four shapes: three nodes with an all-of barrier and two routers on one
+node, a conditional entry, a node's `destinations=`, and a router that targets START (builder
+path only). Extracted on the builder path, and on the compiled path by default and with the
+cross-check asked for, no call comes from any site the card names
+(`test_a_recording_name_reaches_none_of_the_boxs_sites`), and on the builder path none comes at
+all; each named site called directly with the name object itself records none
+(`test_each_named_site_handed_the_name_object_itself_calls_none_of_its_methods`). The
+`barrier-flattened` record's `detail` holds exact `str` names, and each document, warning and
+refusal message equals its plain-`str` twin's
+(`test_a_recording_names_document_and_records_are_its_plain_twins`,
+`test_the_two_refusals_name_a_recording_name_as_a_plain_one`). A name whose own `replace`,
+`__repr__` and `__format__` answer otherwise is read by what it stores — node ids, edges and the
+barrier message are its plain twin's
+(`test_a_name_whose_own_methods_answer_otherwise_is_read_by_what_it_stores`) — and a stock
+`str`-mixin enum member used as a node name is rendered as the string it is, `'a'`, where its own
+`repr()` gave `<_Named.A: 'a'>`, with its node id and the document's `graph_version` its plain
+twin's (`test_a_str_mixin_enum_member_as_a_node_name_renders_as_its_value`). Run against the
+library as it was before the change, each of these tests but the twins' comparison of
+documents and warnings, which holds of the old reading too, and the recorder's control is red.
+
+**What remains, stated rather than hidden** — what these fixtures and the archived probes
+recorded, a floor, not a census. On the compiled path the folded-defaults read
+(`compiled._folded_defaults`) still sorts the builder's node names, on the langgraph lines whose
+builder holds `_node_defaults` (1.2 and 1.3), and looks each one up where a node default is set
+(DEC-48 §5 row 16): the test's allow-list for calls admits that function alone, its shapes set
+no default and record the sort's comparison, and a probe with `set_node_defaults` on langgraph
+1.2.22 recorded the sort's `__lt__` and the lookup's `__hash__` there and nothing else. That
+read, and the handler-map read's `__class__` read of an entry that is no `str`, are open on
+PD-099 and are not this card's. A node or branch name that is not a `str` instance — which
+LangGraph stores where the author's own object supplies one (from LangGraph's source) — takes no
+built-in reading and is read as before but for the branch lookup's `__hash__`, which EX-30
+removed: probed with such a key placed in a builder, extraction
+raises `TypeError` out of the escaping as it did, and with a router `Runnable` whose `name` is
+no string, pydantic's `ValidationError` as it did, its `repr()` still run by the router's `where`
+string. The interrupt-gate reading renders, with `repr()`, a gate name it cannot make a node id
+(`compiled._gate_ids`; from the code, not measured). The probes' outputs and the red run are
+archived in the maintainers' development-process repository (`docs/plan/artifacts/EX-30/`).
+EX-41's row B2 pins (`tests/extraction/test_cross_check_on_request.py`)
+lose the pairs EX-30 removes: by default and asked, nothing on langgraph 1.0 and 1.1, and the
+folded-defaults sort alone on 1.2 and 1.3, the row's recorder shown recording by its drawn
+control where its set is empty. Mutation run: of twenty one-line mutants, each re-opening one
+read, nineteen turn the new module red; the twentieth — the router sources' sort without its
+key — differs only when two router sources share one text, which no fixture builds.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

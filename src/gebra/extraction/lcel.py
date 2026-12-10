@@ -1194,8 +1194,9 @@ def _is_stock(value: object) -> bool:
     return isinstance(module, str) and module.partition(".")[0] in _STOCK_ROOTS
 
 
-#: **The residual this gate has, named rather than implied** — the same one
-#: :func:`gebra.naming.type_identity` and ``compiled.py``'s level scan record. Deciding that an
+#: **The residual this gate has, named rather than implied** — the one ``compiled.py``'s level
+#: scan records (:func:`gebra.naming.type_identity` reads a type only through ``type``'s own
+#: descriptors and an iteration of its namespace, so it has none of it). Deciding that an
 #: object is *not* substrate takes one attribute read of its type (or of the module's
 #: ``__name__``), so a sufficiently exotic metaclass — one overriding ``__getattribute__``, or
 #: answering ``__module__`` from a descriptor — observes the question being asked before it is

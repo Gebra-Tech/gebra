@@ -272,7 +272,7 @@ extract(
 
 *function*, defined in `gebra.extraction.dispatch`. Also exported as `gebra.extraction.extract`.
 
-Extract `workflow` into the Gebra IR 1.0 and its provenance envelope.
+Extract `workflow` into the Gebra IR and its provenance envelope.
 
 **Parameters**
 
@@ -2131,7 +2131,7 @@ Build the sentinel-augmented, label-expanded model of `ir` — IR-SPEC §4.2 (m1
 
 **Parameters**
 
-- `ir` — A validated workflow at `ir_version` `"1.0"` or `"1.1"`.
+- `ir` — A validated workflow at any admitted `ir_version`.
 - `carry_unresolved_references` — Materialize each unresolved reference as a vertex and insert the incidence anyway, the way an `nx` `add_edge` auto-vivifies. **Which setting is whose** is not this module's call to make: §0.3's P-01-clean precondition ratifies four *different* local degradation conventions by name and adds that they "are deliberately local, cross-validator agreement on ill-formed input is NOT promised". Off — the default — is **P-01**'s ("drops dangling-target edges") and **P-06**'s ("skips the edge"). On is **P-02**'s ("P-02's `resolve` would carry a dangling vertex", also §2.7) and **P-04**'s ("carries the phantom vertex with an empty contract", §4.4 Step 0). Either way the references stay listed in `GraphModel.unresolved` and the carried vertices in `GraphModel.carried`, so a consumer can always tell a declared node from a phantom — which matters for `DataflowLocation.path`, whose members are report-side node ids.
 
 **Returns** — The model. Equal inputs give equal models: emission order is authored order and every derived ordering is the ledger §6 comparator.
@@ -2673,7 +2673,7 @@ Check the four §1 conditions over `ir`'s sentinel-augmented graph (§1.4).
 
 **Parameters**
 
-- `ir` — A validated workflow IR at `ir_version` `"1.0"` or `"1.1"`. Only `entry`, `finish`, `nodes[].id` and `edges[].{from,to,kind,path_map}` are read (§1.3); `edges[].kind` distinguishes `dynamic` (no target fields) from the other three.
+- `ir` — A validated workflow IR at any admitted `ir_version`. Only `entry`, `finish`, `nodes[].id` and `edges[].{from,to,kind,path_map}` are read (§1.3); `edges[].kind` distinguishes `dynamic` (no target fields) from the other three.
 - `model` — A pre-built model of the *same* `ir`, when a caller already has one — `verify()` builds one model and hands it to every topology-facing validator, and two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=False`, which is P-01's own §0.3 degradation convention; a model carrying phantoms is P-02's or P-04's and is refused rather than silently mis-analysed.
 
 **Returns** — One `PropertyReport`: `pass` with the 5-key `WellFormednessWitness` plus its two optional members when they are non-empty, or `fail` with the root-cause-ordered primary finding and every further finding as a same-property `co_failure` (§0.3 packaging; findings are never dropped).
@@ -3557,7 +3557,7 @@ What was verified, and how it was obtained (§1.2/§1.3).
 
 **Fields**
 
-- `ir_version` — The document's own `ir_version` stamp, verbatim — `"1.0"`, or `"1.1"` for a document carrying a `dynamic` edge (IR-SPEC §8; DEC-28). It is inside the `graph_version` hash scope (IR-SPEC §6.4), so it is part of the identity reported here, and it is read off the document rather than re-derived from its constructs: the stamp's relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10), not this report's to police.
+- `ir_version` — The document's own `ir_version` stamp, verbatim — `"1.0"`, `"1.1"` for a document carrying a `dynamic` edge, or `"1.2"` for one carrying a 1.2 member, which no validator reads (IR-SPEC §8; DEC-28, DEC-39). It is inside the `graph_version` hash scope (IR-SPEC §6.4), so it is part of the identity reported here, and it is read off the document rather than re-derived from its constructs: the stamp's relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10), not this report's to police.
 - `graph_version` — `"sha256:<64 lowercase hex>"` — the IR-SPEC §6 content digest of the core IR, byte-for-byte the string a snapshot envelope carries. Provenance and identity for a report; never a claim about behavior.
 - `version` — The V.S.F.E label; REQUIRED iff `input_mode == "snapshot"`.
 - `extractor_version` — Present iff `input_mode == "extracted"`.
@@ -3656,7 +3656,7 @@ Run the registered validators over `ir` and derive the run's gate.
 
 **Parameters**
 
-- `ir` — A validated workflow IR at `ir_version` `"1.0"` or `"1.1"`. Each validator reads only the fields its own §P-nn.3 I/O contract lists.
+- `ir` — A validated workflow IR at any admitted `ir_version`. Each validator reads only the fields its own §P-nn.3 I/O contract lists, of the document's top level: the members `"1.2"` adds, a mounted graph's level among them, are read by none.
 - `policy` — The §0.2 strict-mode request and the caller's subject label. `None` is strict off over an unnamed in-process IR.
 
 **Returns** — The `RunReport` of §1 — the one artifact the human rendering, the native JSON and the SARIF projection are three views of. It carries no extraction notes: this function never sees an extraction, and a caller that extracted the IR attaches them with `with_extraction_notes()`.
@@ -4177,7 +4177,7 @@ Extract an uncompiled `StateGraph` into the core IR and its provenance envelope.
 - `dispatch` — The §2 classification decision. Its `builder` is the `StateGraph` §3 applies to and is what this path reads; `workflow` is what any boundary refusal names, per §2.
 - `sidecar` — The ANNOTATION §2 sidecar reading for this extraction — already discovered, parsed and validated by the entry point. Its **path** is recorded in `extracted_from`, its findings ride the envelope, and its entries are the §3 tier-3 contribution to each node's resolved contract — filling only the slots the decorator and the tool-carried schema left open (DEC-07). `None` — for a direct call that bypasses the entry point — means "no sidecar", not "not looked for": this path never runs the discovery walk itself, since §2 puts exactly one lookup per extraction and the entry point is where it happens.
 
-**Returns** — The envelope: the core IR, its provenance, the structured warnings and the disclosures. Warning order is by source: the sidecar's own file-level findings, then the §3 reading's, then the graph-level declaration's (an ill-formed `__gebra_runtime__`, a sidecar `[runtime]` object that differs from it), then the unmatched-key findings — which come last because they are the one sidecar fact that cannot be known before the node set exists. The disclosures are one `subgraph-read-as-one-node` record per directly mounted subgraph, in node-id order (INTROSPECTION-SPEC §8; DEC-36) — this path's only subgraph read, since an uncompiled builder has no `get_subgraphs()` to ask. `runtime` carries `recursion_limit` alone when a declaration resolves, and is absent otherwise.
+**Returns** — The envelope: the core IR, its provenance, the structured warnings and the disclosures. Warning order is by source: the sidecar's own file-level findings, then the §3 reading's, then the graph-level declaration's (an ill-formed `__gebra_runtime__`, a sidecar `[runtime]` object that differs from it), then the unmatched-key findings — which come last because they are the one sidecar fact that cannot be known before the node set exists, every level's nodes included. Within the §3 reading, an expanded child's own warnings follow its parent's. The disclosures are one `subgraph-read-as-one-node` record per directly mounted subgraph left unexpanded, at any level, in node-id order (INTROSPECTION-SPEC §8; DEC-39) — the direct-mount read is this path's only subgraph read, since an uncompiled builder has no `get_subgraphs()` to ask. `runtime` carries `recursion_limit` alone when a declaration resolves, and is absent otherwise.
 
 **Raises**
 
@@ -4319,7 +4319,7 @@ Extract a compiled graph (or any Pregel object) into the core IR and its envelop
 - `dispatch` — The §2 classification decision. `workflow` is the compiled object every compiled-level surface is read off and every boundary refusal names; `builder` is the `.builder` backreference §4.3 rule 1 routes topology through, or `None` for the rule-4 downgrade; `cross_check` asks for the rule-2 cross-check, which a dispatch with the member unset does not take.
 - `sidecar` — The ANNOTATION §2 sidecar reading for this extraction, resolved once at the entry point. `None` — for a direct call that bypasses it — means "no sidecar".
 
-**Returns** — The envelope: the core IR (now carrying the `runtime` block §4.1 makes Full-knowable at this level), its provenance including the §4 compiled-only facts, the warnings, and one `subgraph-read-as-one-node` disclosure per node read as one node — over the union of the builder's direct-mount read and §4.1's discovery when a builder is reachable, over the discovery's parents alone when it is not (DEC-36 §3.6); the discovery is `get_subgraphs()`, or the order's own read where §1 rule 3's order withholds the getter (DEC-44 §3.1).
+**Returns** — The envelope: the core IR (now carrying the `runtime` block §4.1 makes Full-knowable at this level), its provenance including the §4 compiled-only facts, the warnings, and one `subgraph-read-as-one-node` disclosure per node left as one node — of the union of the builder's direct-mount read and §4.1's discovery when a builder is reachable, of the discovery's parents alone when it is not (DEC-36 §3.6); the discovery is `get_subgraphs()`, or the order's own read where §1 rule 3's order withholds the getter (DEC-44 §3.1).
 
 **Raises**
 
@@ -4578,7 +4578,7 @@ DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = ...
 
 *constant*, defined in `gebra.extraction.disclosures`.
 
-The two rows this build emits, with the requirement the ruling states for each in 1.0/1.1 output (DEC-36 §3.6, which INTROSPECTION-SPEC §4.1 keeps standing for that output). For the subgraph row, `reason` — why a mount was left unexpanded — is absent: §8 states it is absent in 1.0/1.1 output, where every mount is left unexpanded. The binding row is graph-scoped, so it names no node.
+The two rows this build emits, with the requirement the ruling states for each. The subgraph row has two forms, and `ExtractionDisclosure` holds a record to one of them: the `reason` a mount was left unexpanded (DEC-39 §3.4), or, for a subgraph only the compiled level's discovery found, the pointer DEC-36 §3.6 gave 1.0/1.1 output. The binding row is graph-scoped, so it names no node.
 
 #### `gebra.extraction.DisclosureRule`
 
@@ -4622,7 +4622,7 @@ One structured disclosure record, riding the provenance envelope (INTROSPECTION 
 - `code` — The disclosure code — the whole vocabulary is `ExtractionDisclosureCode`.
 - `message` — The disclosure in words, within the wording §8 rules for its code. **Display-only**: every fact a consumer branches on lives in the fields below, never in this string.
 - `node` — The node id the disclosure is about, in the escaped IR-SPEC §5 form, or `None` for a graph-scoped one. Required for the codes whose row names a node id.
-- `detail` — The rest of the row's "what it carries" column, as JSON data — checked the way a warning's `detail` is, and required to hold the members the code's `DisclosureRule` names. For `subgraph-read-as-one-node`: `seen_by` (the reads that saw this node — `direct-mount`, and `get-subgraphs` or, where INTROSPECTION-SPEC §1 rule 3's order withholds that getter at a level whose type is `Pregel` or `CompiledStateGraph` itself and whose instance dictionary, nodes and their `subgraphs` the order can read, `node-subgraphs`), `reads_performed` (the reads this extraction ran, which is what the lower bound rests on), `interior_not_read` (the child's `nodes`, `edges`, `entry`, `finish` and `state`), `lower_bound` (the ruled sentence that the set of such nodes is a lower bound, not a census) and `child_expansion` (that child expansion is the named ir 1.x feature of DEC-19's design register, not performed in `ir_version` 1.0/1.1 output).
+- `detail` — The rest of the row's "what it carries" column, as JSON data — checked the way a warning's `detail` is, and required to hold the members the code's `DisclosureRule` names. For `subgraph-read-as-one-node`: `seen_by` (the reads that saw this node — `direct-mount`, and `get-subgraphs` or, where INTROSPECTION-SPEC §1 rule 3's order withholds that getter at a level whose type is `Pregel` or `CompiledStateGraph` itself and whose instance dictionary, nodes and their `subgraphs` the order can read, `node-subgraphs`), `reads_performed` (the reads this extraction ran, which is what the lower bound rests on), `interior_not_read` (the child's `nodes`, `edges`, `entry`, `finish` and `state`), `lower_bound` (the ruled sentence that the set of such nodes is a lower bound, not a census) and one of two: `reason`, one of `no-builder`, `re-entered`, `checkpointer-unreadable` and `child-refused` — with, for `re-entered`, `enclosing_carrier` (the carrier of the level whose builder was re-entered, `None` for the top level) and, for `child-refused`, `child_reason` and `child_message` (the refusal's own code and message) and `construct` (the full path it stands at) — or `child_expansion` (that child expansion is the named ir 1.x feature of DEC-19's design register, not performed in `ir_version` 1.0/1.1 output).
 
 #### `gebra.extraction.ExtractionDisclosureCode`
 
@@ -4716,7 +4716,7 @@ extract(
 
 *function*, defined in `gebra.extraction.dispatch`. Also exported as `gebra.extract`.
 
-Extract `workflow` into the Gebra IR 1.0 and its provenance envelope.
+Extract `workflow` into the Gebra IR and its provenance envelope.
 
 **Parameters**
 
@@ -4798,11 +4798,11 @@ class CompiledSurfaces(ExtractionModel):
 
 The §4.1 compiled-level facts that ir 1.0 has no slot for, plus the cross-check record.
 
-§4.1 names two facts outright as provenance-only — `node_error_handler_map` and folded-defaults resolution — and records the parents subgraph discovery found, whose children ir 1.0/1.1 does not emit (see `gebra.extraction.compiled` for why). A `with_config` recursion-limit binding is provenance too (DEC-36 §3.3): it never fills `runtime.recursion_limit`, so it is recorded here, with what it did beside the declarations. Everything §4 knows and the IR cannot carry is collected here rather than spread across `ExtractedFrom`, so a consumer asking "what did the compiled level add?" reads one object.
+§4.1 names two facts outright as provenance-only — `node_error_handler_map` and folded-defaults resolution — and records the parents subgraph discovery found, whether or not the document carries their children (see `gebra.extraction.compiled`). A `with_config` recursion-limit binding is provenance too (DEC-36 §3.3): it never fills `runtime.recursion_limit`, so it is recorded here, with what it did beside the declarations. Everything §4 knows and the IR cannot carry is collected here rather than spread across `ExtractedFrom`, so a consumer asking "what did the compiled level add?" reads one object.
 
 **Attributes**
 
-- `subgraphs` — The node ids §4.1's discovery found carrying a subgraph, in node-id order (the ledger §6 comparator, UTF-16 code units) — what `get_subgraphs()` reports, or, where INTROSPECTION-SPEC §1 rule 3's order withholds that getter, the order's own read of each node's `subgraphs` (`node-subgraphs`; DEC-44 §3.1): the compiled level's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when neither read ran — the getter withheld with no order's read possible, or missing or unreadable. It is **not** the disclosure: ir 1.0/1.1 carries each subgraph as its parent node only, and every parent read as one node is disclosed by a `subgraph-read-as-one-node` record in `ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over the union of this tuple and the builder's direct-mount read — a node whose bound object is a compiled graph. The getter reaches a subgraph a node holds through a sequence, a lambda's `deps` or a closure, and skips any subgraph compiled with `checkpointer=False`; the direct-mount read still sees such a subgraph when it is a node's own bound object. **This tuple is a lower bound, never a census, and so is the union**: a subgraph compiled with `checkpointer=False` and reached only from inside a node body is invisible to both reads, and on the compiled-only path, where no builder exists to read, every `checkpointer=False` child is. Nothing can disclose what no read can see.
+- `subgraphs` — The node ids §4.1's discovery found carrying a subgraph, in node-id order (the ledger §6 comparator, UTF-16 code units) — what `get_subgraphs()` reports, or, where INTROSPECTION-SPEC §1 rule 3's order withholds that getter, the order's own read of each node's `subgraphs` (`node-subgraphs`; DEC-44 §3.1): the compiled level's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when neither read ran — the getter withheld with no order's read possible, or missing or unreadable. It is **not** the disclosure: a parent named here may carry its graph as its `subgraph`, and every parent left as one node is disclosed by a `subgraph-read-as-one-node` record in `ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over the union of this tuple and the builder's direct-mount read — a node whose bound object is a compiled graph. The getter reaches a subgraph a node holds through a sequence, a lambda's `deps` or a closure, and skips any subgraph compiled with `checkpointer=False`; the direct-mount read still sees such a subgraph when it is a node's own bound object. **This tuple is a lower bound, never a census, and so is the union**: a subgraph compiled with `checkpointer=False` and reached only from inside a node body is invisible to both reads, and on the compiled-only path, where no builder exists to read, every `checkpointer=False` child is. Nothing can disclose what no read can see.
 - `folded_defaults` — The graph-level defaults `compile()` folded into node specs.
 - `error_handlers` — `node_error_handler_map` — node id → its error-handler node id.
 - `cross_check` — The §4.2 cross-check record — on a default extraction, one that says the cross-check was not requested (DEC-47) — or `None` on a path that has no builder to check against.
@@ -4856,7 +4856,7 @@ Provenance: what was extracted, by what, against which sidecar (IR-SPEC §4.1).
 - `family` — The rule set that produced the IR (INTROSPECTION §2) — which is also the honest record of how much was knowable, since a builder-level extraction records the compiled-only surfaces absent and a compiled-only one downgrades every §3-derived field by one knowability class (§4.3 rule 4).
 - `extractor_version` — The version of `gebra` that extracted it.
 - `sidecar` — The `gebra.toml` the extraction used, or `None` when none was. Recorded because sidecar-filled annotations sit *inside* the hash scope while the discovery walk is CWD-dependent, so this is what makes a moved digest diagnosable. ANNOTATION §2 requires the **absolute** path; resolving to one is the sidecar loader's step, and this field is the carrier that step writes to — the constraint is not enforced here, where there is nothing yet to resolve it against.
-- `managed_state_keys` — The managed-value state keys the source declared (`RemainingSteps` and its kind), in declaration order, under the names the schema gave them. INTROSPECTION §3 puts them exactly here: "ir 1.0 has no managed marker slot — extraction records presence in provenance as P-02 corroborating evidence only", which §7.3 item 4 restates as "lands only in provenance, not the core IR". A **provenance** field rather than a warning because §8's vocabulary is closed and carries no row for a managed value: borrowing one would put every graph that declares `RemainingSteps` outside the strict-mode bar for using a construct the substrate supports and the IR simply does not mirror.
+- `managed_state_keys` — The managed-value state keys the source declared at its top level (`RemainingSteps` and its kind), in declaration order, under the names the schema gave them; a mounted graph's are not recorded. INTROSPECTION §3 puts them exactly here: "ir 1.0 has no managed marker slot — extraction records presence in provenance as P-02 corroborating evidence only", which §7.3 item 4 restates as "lands only in provenance, not the core IR". A **provenance** field rather than a warning because §8's vocabulary is closed and carries no row for a managed value: borrowing one would put every graph that declares `RemainingSteps` outside the strict-mode bar for using a construct the substrate supports and the IR simply does not mirror.
 - `router_codomains` — The router codomains INTROSPECTION §6 has extraction read and record here rather than merge into `path_map` (`RouterCodomain`), in emission order. Empty on every workflow whose routers declare no codomain distinct from their declared targets, which is most of them.
 - `compiled` — The §4.1 compiled-level facts with no ir 1.0 carrier, and the §4.2 cross-check record — `None` for a builder-level or LCEL extraction, which have no compiled level to read.
 

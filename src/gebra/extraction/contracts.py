@@ -91,10 +91,12 @@ from gebra.annotations.resolve import (
     Surface,
     resolve,
 )
-from gebra.annotations.slots import AnnotationSlot
+from gebra.annotations.runtime import own_namespace
+from gebra.annotations.slots import ANNOTATION_SLOTS, AnnotationSlot
 from gebra.extraction.base import type_identity
 from gebra.extraction.inference import contract_warnings
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
+from gebra.ir.models import Compensation
 
 __all__ = [
     "WRAPPER_MEMBERS",
@@ -305,6 +307,32 @@ def resolve_node(
         read, a schema that cannot be serialized and a resolved contract that violates a §1
         invariant are all findings, because "extraction stays total".
     """
+    return resolve_level_node(
+        node_id,
+        bound,
+        sidecar_entry=sidecar_entry,
+        state_schema=state_schema,
+        cache=cache,
+        carrier=None,
+    )
+
+
+def resolve_level_node(
+    node_id: str,
+    bound: object,
+    *,
+    sidecar_entry: NodeContract | None,
+    state_schema: StateSchema | None,
+    cache: SourceCache | None,
+    carrier: str | None,
+) -> NodeContracts:
+    """:func:`resolve_node` for a node of any level: ``carrier`` is the id of the node whose
+    mounted graph it belongs to, ``None`` at the top level.
+
+    A ``compensation.hook`` declared in a mounted graph's own code names a node of that graph, so
+    it is written under the carrier's path, as every id of the level is; a sidecar's hook is a
+    full path already (INTROSPECTION-SPEC §4.1). Nothing else here depends on the level.
+    """
     declarations = walk(bound)
     warnings: list[ExtractionWarning] = [
         _invalid(node_id, rule, message, detail) for rule, message, detail in declarations.issues
@@ -312,7 +340,9 @@ def resolve_node(
 
     contributions: list[Contribution] = []
     if declarations.contract is not None:
-        contributions.append(Contribution(Surface.DECORATOR, declarations.contract))
+        contributions.append(
+            Contribution(Surface.DECORATOR, _hook_under(declarations.contract, carrier))
+        )
     tool_contract, tool_issue = _tool_contribution(declarations.tool)
     if tool_issue is not None:
         warnings.append(_invalid(node_id, *tool_issue))
@@ -440,6 +470,35 @@ def _elected_carrier(
             )
         )
     return kept
+
+
+def _hook_under(contract: NodeContract, carrier: str | None) -> NodeContract:
+    """``contract`` with its ``compensation.hook`` under ``carrier``'s path (DEC-39 §3.2).
+
+    Before the precedence chain rather than after it, so that a sidecar naming the same hook by
+    its full path agrees with the code's declaration instead of conflicting with it.
+
+    The contract may be of an author's own class, or hold what its model would refuse, so it is
+    read by the calls the chain itself makes and never copied: every other slot is carried over as
+    it was found, for the chain to judge. The hook is read through its model — out of a
+    :class:`Compensation`'s own dictionary — so it comes out an exact ``str``, and no method of a
+    ``str`` subclass runs to write the path, or is refused as it is with no carrier.
+    """
+    if carrier is None:
+        return contract
+    members: dict[str, object] = {
+        slot: value for slot in ANNOTATION_SLOTS if (value := contract.slot_value(slot)) is not None
+    }
+    declared = members.get("compensation")
+    if declared is None:
+        return contract
+    if issubclass(type(declared), Compensation):
+        namespace = own_namespace(declared)
+        declared = {} if namespace is None else {"hook": dict.get(namespace, "hook")}
+    # Read through the model twice: what the first hands back may only claim its class.
+    hook = Compensation(hook=Compensation.model_validate(declared).hook).hook
+    members["compensation"] = Compensation(hook=f"{carrier}/{hook}")
+    return NodeContract().model_copy(update=members)
 
 
 # ── The tool-carried tier (§1, §3) ───────────────────────────────────────────────────────

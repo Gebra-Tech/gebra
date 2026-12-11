@@ -13,8 +13,8 @@ that only want to know which rules apply), refuses at the boundary with
 :class:`~gebra.extraction.envelope.ExtractionEnvelope` — the core IR, its provenance, the
 structured warnings of :mod:`gebra.extraction.warnings`, and the disclosures of
 :mod:`gebra.extraction.disclosures`, a closed vocabulary beside the warnings that names, for
-one thing, each node carried as one node because a read found it mounting or reaching a
-compiled subgraph.
+one thing, each node carried as one node because a compiled subgraph a read found it mounting
+or reaching was not expanded.
 
 **It imports and inspects; it never invokes** (INTROSPECTION §1, decisions D-018/D-023). No
 extraction path calls a node function, a router, a tool or ``Runnable.invoke``; none contacts
@@ -35,10 +35,13 @@ adds the ``runtime`` block (interrupt gates and checkpointer presence), the prov
 and, when the caller asks for it (``cross_check=True``; DEC-47), the §4.2 cross-check, whose
 disagreements are warned and never resolved; a default extraction records the cross-check as not
 requested. A Pregel object with no backreference takes the §4.3 rule-4 downgrade, warned once.
-On every path but the LCEL one, each node a subgraph read finds — a node bound to a compiled
-graph, or one ``get_subgraphs()`` reports, or, where INTROSPECTION-SPEC §1 rule 3's order
-withholds that getter, one the order's own read finds (DEC-44 §3.1) — is disclosed as carried as
-that one node, never warned (DEC-36); the set is a lower bound, never a census.
+
+On every path but the LCEL one and that downgrade, a node bound to a compiled graph whose builder
+can be read carries that graph as its ``subgraph``, read by the §3 rules at its own level
+(:mod:`gebra.extraction.children`; DEC-39). Each other node a subgraph read finds — a mounted
+graph left unexpanded, or one ``get_subgraphs()`` reports, or, where INTROSPECTION-SPEC §1 rule
+3's order withholds that getter, one the order's own read finds (DEC-44 §3.1) — is disclosed as
+carried as that one node, never warned (DEC-36); the set is a lower bound, never a census.
 
 ``runtime.recursion_limit`` — P-02's witness form (b) — is declared, never read off the graph
 (ratified — DEC-36): :mod:`gebra.extraction.runtime` reads the ``gebra.recursion_limit``

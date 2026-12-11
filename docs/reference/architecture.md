@@ -9,8 +9,8 @@ rather than the object it came from.
 This page is the as-built map — what the packages are, which direction they depend in, where
 the frozen surfaces sit, and what a change to one costs. It describes what is merged and
 tested in this repository. The last section is the appendix the extractor's freeze record
-carries: the shapes ir 1.0/1.1 has no slot for, each waiting on a decision record before
-anything may emit it.
+carries: the shapes ir 1.0/1.1 has no slot for, each needing a decision record before anything
+may emit it (row 2 has one).
 
 ## The shape of the system
 
@@ -390,10 +390,11 @@ which ir 1.0/1.1 carries no ledger slot. The table is the one card EX-15 recorde
 `docs/governance/EXTRACTOR-API-FREEZE.md` §2, reproduced here so that integrators can see
 which shapes ir 1.0/1.1 has no slot for without reading the build's own records.
 
-Read the Status column literally. **Every row needs a future decision record**, and none of
-them is scheduled, planned or promised — a row here is a gap that has been named and anchored
-to the specification section that names it, which is the opposite of a roadmap entry. Row 19
-also records the one form a decision record has since admitted (a plain `Enum` routing label
+Read the Status column literally. **Every row needs a future decision record** or, as row 2
+does, names the one it has had; a row not yet brought up to date may have had one too
+(`docs/governance/EXTRACTOR-API-FREEZE.md` §4). None of them is scheduled, planned or promised — a
+row here is a gap that has been named and anchored to the specification section that names it,
+which is the opposite of a roadmap entry. Row 19 also records the one form a decision record has since admitted (a plain `Enum` routing label
 whose stored value is exactly a `str`, DEC-38); every other form in that row still needs one. None
 may be emitted, coerced into an existing slot, or inferred from a heuristic before its
 decision record lands; the extractor's present posture — decline, or provenance-only — is the
@@ -402,7 +403,7 @@ conforming one until then.
 | # | Item | What it would carry | Spec anchor | Status |
 |---|---|---|---|---|
 | 1 | `projection` | Declared parent↔child state projection for a subgraph (P-10) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 "Named deferred 1.x candidates: P-10 / P-11 slots" | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — **needs future DEC** |
-| 2 | Subgraph child-topology expansion | Child nodes, child edges, and the child's own `entry`/`finish`/Σ for a discovered subgraph (ir 1.0/1.1 carries the parent node only) | INTROSPECTION-SPEC §4.1 (Subgraph discovery); DEC-19 (2026-08-03) | Named "the first 1.x feature"; its own design register (boundary-edge encoding, child `entry`/`finish`/Σ carriage, per-level sentinel ban, `ir_version` bump, H3 activation, P-10 consumption) is ratified as **not to be improvised in 1.0** — **needs future DEC** |
+| 2 | Subgraph child-topology expansion | Child nodes, child edges, and the child's own `entry`/`finish`/Σ for a discovered subgraph (ir 1.0/1.1 carries the parent node only) | INTROSPECTION-SPEC §4.1 (Subgraph discovery); DEC-19 (2026-08-03) | Named "the first 1.x feature"; its own design register (boundary-edge encoding, child `entry`/`finish`/Σ carriage, per-level sentinel ban, `ir_version` bump, H3 activation, P-10 consumption) is ratified as **not to be improvised in 1.0** — filed as **needs future DEC**; the record is DEC-39 (2026-11-03), at `ir_version` 1.2 and with no boundary edge. Landed by EX-21 for a compiled `StateGraph` mounted directly as a node; a mount extraction leaves unexpanded (INTROSPECTION-SPEC §4.1's reasons), and a subgraph reached any other way, is still its parent node only |
 | 3 | `join_key` | Declared branch join keys for a merge node (P-11) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — **needs future DEC** |
 | 4 | `codomain` | A router codomain declared independently of `path_map` (P-05(i) coverage) | INTROSPECTION-SPEC §7.3 item 5; §6 codomain-capture rule (DEC-29, 2026-08-10) | Disposition awaits walkthrough #2 (not ratified by walkthrough #1); today the hint lands in provenance only, warning-free — **needs future DEC** |
 | 5 | `kind: join` | The all-of barrier semantics of `waiting_edges` (currently flattened to one `normal` edge per source, with a `barrier-flattened` warning) | INTROSPECTION-SPEC §7.3 item 3 | Candidate name recorded; flattening is the accepted 1.0 posture — **needs future DEC** |

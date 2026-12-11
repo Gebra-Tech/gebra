@@ -195,11 +195,12 @@ property, and every consumer reads `kind` before anything else (§0.3).
 **`coverage` holds one row per discharged obligation** — per *(reachable reader, read key)* pair,
 not per node and not per key. `reserve_flight` reads two keys and so contributes two rows;
 `request` is read by three nodes and so appears three times. Six rows for a four-node graph is
-what a complete map looks like — but **an absent row is not evidence of anything**. Four
+what a complete map looks like — but **an absent row is not evidence of anything**. Five
 different things put a reader outside the map: it declares no reads, it is
 [not reachable from `START`](#the-p-01-boundary), the key it reads is not in the state schema
-at all, which is P-03's question and never raises a P-04 obligation (§4.4), or it is entered
-only through a `send` edge, whose reads are payload reads — and that last one is named on
+at all, which is P-03's question and never raises a P-04 obligation (§4.4), it is a node of a
+mounted graph, whose level this release does not read ([below](#what-a-pass-does-not-claim)), or
+it is entered only through a `send` edge, whose reads are payload reads — and that last one is named on
 `payload_readers` ([below](#a-send-target-reads-its-payload)).
 
 **`node` and `key` are the obligation.** Together they are the question P-04 asked: *when control
@@ -232,9 +233,8 @@ frozen example and the result type cannot drift apart.
 !!! note "`run_property` versus `verify()`"
 
     `run_property` is the single-property dispatch, which is what a page about one validator
-    wants. A whole run goes through `verify()`, which additionally derives the gate, answers for
-    all thirteen catalog properties, and refuses a document whose `ir_version` this build's
-    validators are not defined over — a tool error, exit `2`, no verdict (§0.2).
+    wants. A whole run goes through `verify()`, which additionally derives the gate and answers
+    for all thirteen catalog properties.
     [Verify and interpret](../tutorials/verify-and-interpret.md) works through a full run.
 
 ## A failure names a reader, a key and a path
@@ -1118,6 +1118,9 @@ directions.
 * **A key outside the state schema is P-03's finding.** A node declaring a read of a key that
   `state` does not carry raises no P-04 obligation; the mismatch is a schema-membership question,
   and P-03 is likewise not implemented in this release.
+
+In this release a graph mounted as a node is one node to this check: the level the document may
+carry under that node — its nodes, edges, state and `runtime` — is not read.
 
 So the reading of a P-04 pass is "every declared read of the graph state is covered by a declared
 write on every route that can reach it", with the `send`-edge reads `payload_readers` names left

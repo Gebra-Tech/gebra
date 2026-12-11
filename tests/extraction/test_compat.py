@@ -341,7 +341,7 @@ def test_the_out_of_range_rebuild_keeps_the_disclosures(monkeypatch: pytest.Monk
     through it unchanged — INTROSPECTION-SPEC §8 makes them as undroppable as the warnings."""
     from tests.sample_workflows import sentinel_subgraphs
 
-    parent = sentinel_subgraphs.build_direct_mount_parent()
+    parent = sentinel_subgraphs.build_builderless_mount_parent()
     in_range = extract(parent)
     fake = _versions(langgraph=(2, 0, 0), langchain_core=(1, 5, 3))
     reset_version_check_cache()

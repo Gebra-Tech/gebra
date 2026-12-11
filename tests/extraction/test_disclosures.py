@@ -1,14 +1,16 @@
 """The extraction disclosures: a closed vocabulary beside the warnings, and the subgraph record.
 
 Normative authority: INTROSPECTION-SPEC §8, "Extraction disclosures" (ratified — DEC-36), for
-the record, its vocabulary and its order; §3 row (iv) and §4.1 for the two reads whose union the
-``subgraph-read-as-one-node`` record is emitted over; DEC-19 Ruling 1 as DEC-36 §3.7 amends it;
+the record, its vocabulary and its order; §3 row (iv) and §4.1 for the two reads, and for the part
+of what they see that the ``subgraph-read-as-one-node`` record is emitted over — the mounts left
+unexpanded (DEC-39 §3.4; what is expanded is ``test_child_expansion.py``'s);
 DEC-36 §3.8 for the strict-mode consequence; IR-SPEC §6.2 and the ledger's §6 comparator for
 what "node-id order" means.
 
 Four claims, one section each. The **vocabulary** is the ratified one and is not the warning
 taxonomy. The **record** carries what its row says it carries. The **extraction** discloses each
-node either read finds, on each path, in node-id order — and the set is a lower bound, which the
+node either read finds and the document does not carry the subgraph of, on each path, in node-id
+order — and the set is a lower bound, which the
 fixtures that no read can see pin as plainly as the ones that are seen. And **nothing is
 invoked**: the direct-mount read is the ruled ``isinstance``, whose residual — the ``__class__``
 read through the object's own attribute access, and the ``abc`` hooks the check can reach outside
@@ -82,8 +84,8 @@ RATIFIED_DISCLOSURE_ROWS = {
     "barrier-read-per-edge",
 }
 
-#: The ruled wording's load-bearing clauses (INTROSPECTION-SPEC §8, the ``(<reason>)`` clause
-#: absent in 1.0/1.1 output; DEC-36 §3.6 for the pointer to child expansion).
+#: The ruled wording's load-bearing clauses (INTROSPECTION-SPEC §8; DEC-36 §3.6 for the pointer
+#: to child expansion, which the record of a node only the getter saw still carries).
 CARRIED_AS_ONE_NODE = "mounts or reaches a compiled subgraph that this document carries as one node"
 INTERIOR_CLAUSE = "its interior (child nodes, edges, entry, finish and state) was not read"
 CHILD_EXPANSION_CLAUSE = "child expansion is the named ir 1.x feature of DEC-19's design register"
@@ -180,14 +182,10 @@ def test_every_code_has_a_rule_and_the_subgraph_rule_is_its_rows() -> None:
 
     assert isinstance(rule, DisclosureRule)
     assert rule.node_required
-    assert rule.detail_required == {
-        "seen_by",
-        "interior_not_read",
-        "lower_bound",
-        "child_expansion",
-    }
+    assert rule.detail_required == {"seen_by", "interior_not_read", "lower_bound"}
     assert "DEC-36" in rule.origin
     assert "lower bound" in rule.carries
+    assert "the reason it was left unexpanded" in rule.carries
 
 
 # ── The record: what its row says it carries ─────────────────────────────────────────────
@@ -289,16 +287,31 @@ def test_disclosures_read_by_node_and_by_code_and_reload_equal() -> None:
 
 # ── The reads, per path and per shape ────────────────────────────────────────────────────
 
+#: Per parent: the nodes whose subgraph the document carries, on either path — so neither path
+#: discloses them (DEC-39 §3.4).
+EXPANDED: dict[str, list[str]] = {
+    "direct": ["legs"],
+    "unchecked-direct": ["legs"],
+    "builderless": [],
+    "unchecked-builderless": [],
+    "reached": [],
+    "unchecked-reached": [],
+    "every-mount": ["gamma_direct"],
+    "unicode-names": [],
+}
+
 #: Per parent: the nodes the builder path discloses and the reads that saw each. An uncompiled
 #: builder has one subgraph read, the direct mount (DEC-36 §3.6; PD-064 §10).
 BUILDER_PATH: dict[str, dict[str, tuple[str, ...]]] = {
-    "direct": {"legs": (DIRECT_MOUNT_READ,)},
-    "unchecked-direct": {"legs": (DIRECT_MOUNT_READ,)},
+    "direct": {},
+    "unchecked-direct": {},
+    "builderless": {"legs": (DIRECT_MOUNT_READ,)},
+    "unchecked-builderless": {"legs": (DIRECT_MOUNT_READ,)},
     "reached": {},
     "unchecked-reached": {},
     "every-mount": {
-        "alpha_unchecked_direct": (DIRECT_MOUNT_READ,),
-        "zeta_direct": (DIRECT_MOUNT_READ,),
+        "alpha_unchecked_builderless": (DIRECT_MOUNT_READ,),
+        "zeta_builderless": (DIRECT_MOUNT_READ,),
     },
     "unicode-names": {
         ss.BEYOND_BMP_NAME: (DIRECT_MOUNT_READ,),
@@ -306,19 +319,38 @@ BUILDER_PATH: dict[str, dict[str, tuple[str, ...]]] = {
     },
 }
 
-#: Per parent: the same, compiled — the union of the two reads (DEC-36 §3.6).
+#: Per parent: the same, compiled — the unexpanded part of the two reads' union (DEC-36 §3.6).
 COMPILED_PATH: dict[str, dict[str, tuple[str, ...]]] = {
-    "direct": {"legs": BOTH_READS},
-    "unchecked-direct": {"legs": (DIRECT_MOUNT_READ,)},
+    "direct": {},
+    "unchecked-direct": {},
+    "builderless": {"legs": BOTH_READS},
+    "unchecked-builderless": {"legs": (DIRECT_MOUNT_READ,)},
     "reached": {"legs": (GET_SUBGRAPHS_READ,)},
     "unchecked-reached": {},
     "every-mount": {
-        "alpha_unchecked_direct": (DIRECT_MOUNT_READ,),
+        "alpha_unchecked_builderless": (DIRECT_MOUNT_READ,),
         "mid_reached": (GET_SUBGRAPHS_READ,),
-        "zeta_direct": BOTH_READS,
+        "zeta_builderless": BOTH_READS,
     },
     "unicode-names": {ss.BEYOND_BMP_NAME: BOTH_READS, ss.HIGH_BMP_NAME: BOTH_READS},
 }
+
+#: Per parent: what ``get_subgraphs()`` reports, expanded or not.
+GETTER: dict[str, set[str]] = {
+    "direct": {"legs"},
+    "unchecked-direct": set(),
+    "builderless": {"legs"},
+    "unchecked-builderless": set(),
+    "reached": {"legs"},
+    "unchecked-reached": set(),
+    "every-mount": {"gamma_direct", "mid_reached", "zeta_builderless"},
+    "unicode-names": {ss.BEYOND_BMP_NAME, ss.HIGH_BMP_NAME},
+}
+
+
+def _carried(envelope: ExtractionEnvelope) -> list[str]:
+    """The nodes whose subgraph the document carries."""
+    return [node.id for node in envelope.ir.nodes if node.subgraph is not None]
 
 
 @pytest.mark.parametrize("name", sorted(ss.PARENTS))
@@ -326,6 +358,7 @@ def test_the_builder_path_discloses_what_the_direct_mount_read_sees(name: str) -
     envelope = extract(ss.PARENTS[name]())
 
     assert envelope.extracted_from.family is ObjectFamily.BUILDER
+    assert _carried(envelope) == EXPANDED[name]
     assert _seen(envelope) == BUILDER_PATH[name]
     for disclosure in envelope.disclosures:
         assert disclosure.detail["reads_performed"] == (DIRECT_MOUNT_READ,)
@@ -336,6 +369,7 @@ def test_the_compiled_path_discloses_the_union_of_both_reads(name: str) -> None:
     envelope = extract(ss.PARENTS[name]().compile())
 
     assert envelope.extracted_from.family is ObjectFamily.COMPILED
+    assert _carried(envelope) == EXPANDED[name]
     assert _seen(envelope) == COMPILED_PATH[name]
     for disclosure in envelope.disclosures:
         assert disclosure.detail["reads_performed"] == BOTH_READS
@@ -344,21 +378,27 @@ def test_the_compiled_path_discloses_the_union_of_both_reads(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(ss.PARENTS))
 def test_the_getters_record_stays_the_getters_half(name: str) -> None:
     """``CompiledSurfaces.subgraphs`` keeps what ``get_subgraphs()`` reported, as DEC-19 placed it
-    and DEC-36 keeps it — the getter's half of the union, never the union — in node-id order."""
+    and DEC-36 keeps it — the getter's half of the union, never the union, and whether or not the
+    document carries the subgraph — in node-id order."""
     envelope = extract(ss.PARENTS[name]().compile())
 
-    getter = {node for node, reads in COMPILED_PATH[name].items() if GET_SUBGRAPHS_READ in reads}
+    getter = GETTER[name]
     assert set(_surfaces(envelope).subgraphs) == getter
     assert list(_surfaces(envelope).subgraphs) == sorted(getter, key=node_id_order)
+    seen = {node for node, reads in COMPILED_PATH[name].items() if GET_SUBGRAPHS_READ in reads}
+    assert seen == getter - set(EXPANDED[name])
 
 
 def test_the_union_sees_a_direct_unchecked_mount_the_getter_misses() -> None:
     """A1-D36, measured: the direct-mount read sees a ``checkpointer=False`` child mounted
-    directly, which ``get_subgraphs()`` skips — the reason DEC-36 rules the union."""
-    envelope = extract(ss.build_unchecked_direct_mount_parent().compile())
+    directly, which ``get_subgraphs()`` skips — the reason DEC-36 rules the union, and why such
+    a child is expanded, or disclosed as left unexpanded, all the same."""
+    disclosed = extract(ss.build_unchecked_builderless_mount_parent().compile())
+    expanded = extract(ss.build_unchecked_direct_mount_parent().compile())
 
-    assert _surfaces(envelope).subgraphs == ()
-    assert _seen(envelope) == {"legs": (DIRECT_MOUNT_READ,)}
+    assert _surfaces(disclosed).subgraphs == _surfaces(expanded).subgraphs == ()
+    assert _seen(disclosed) == {"legs": (DIRECT_MOUNT_READ,)}
+    assert _carried(expanded) == ["legs"]
 
 
 def test_a_reached_unchecked_child_is_seen_by_no_read() -> None:
@@ -391,7 +431,7 @@ def test_the_compiled_only_path_discloses_the_getters_set(
 
 
 def test_disclosures_come_in_node_id_order_whatever_the_order_nodes_were_added() -> None:
-    """§8: "one per node, in node-id order" — the fixture adds its mounts z, m, a, b."""
+    """§8: "one per node, in node-id order" — the fixture adds its mounts z, m, a, b, g."""
     for envelope in (
         extract(ss.build_every_mount_parent()),
         extract(ss.build_every_mount_parent().compile()),
@@ -447,7 +487,7 @@ def test_a_getter_that_could_not_be_read_is_not_recorded_as_a_read(
     INTROSPECTION-SPEC §1 rule 3's key, so its getter is called (DEC-44 §3.1). Set on the
     instance instead, the getter is never called (the next test).
     """
-    compiled = ss.build_direct_mount_parent().compile()
+    compiled = ss.build_builderless_mount_parent().compile()
     monkeypatch.setattr(Pregel, "get_subgraphs", getter)
 
     envelope = extract(compiled)
@@ -469,7 +509,7 @@ def test_a_getter_set_on_the_instance_is_withheld_and_the_orders_read_discovers(
     the getter: it is never called. Its type passes (i) and its instance dictionary is an exact
     ``dict``, so §4.1's discovery is the order's own read, named ``node-subgraphs`` — never as
     the getter — beside the direct-mount read; what that read finds needs no ``unseen`` note."""
-    compiled = ss.build_direct_mount_parent().compile()
+    compiled = ss.build_builderless_mount_parent().compile()
     compiled.get_subgraphs = getter  # type: ignore[method-assign]
 
     envelope = extract(compiled)
@@ -490,7 +530,7 @@ def test_a_foreign_root_runs_no_compiled_level_read_and_says_so() -> None:
     class Subclass(CompiledStateGraph[Any, Any, Any, Any]):
         pass
 
-    compiled = ss.build_direct_mount_parent().compile()
+    compiled = ss.build_builderless_mount_parent().compile()
     compiled.__class__ = Subclass
 
     envelope = extract(compiled)
@@ -521,19 +561,34 @@ def test_every_record_says_the_set_is_a_lower_bound_in_the_ruled_words() -> None
     assert records, "the fixtures disclose something, or this test checks nothing"
     for record in records:
         assert record.detail["lower_bound"] == LOWER_BOUND
-        assert record.detail["child_expansion"] == CHILD_EXPANSION
+        # The two forms of the record: a mount this extraction left unexpanded says why; a node
+        # only the getter saw points at the expansion, as every 1.0/1.1 record did.
+        if DIRECT_MOUNT_READ in record.detail["seen_by"]:
+            assert record.detail["reason"] == "no-builder"
+            assert "child_expansion" not in record.detail
+        else:
+            assert record.detail["child_expansion"] == CHILD_EXPANSION
+            assert "reason" not in record.detail
         assert LOWER_BOUND in record.message
         assert "lower bound, not a census" in record.message
         assert "complete" not in record.message
 
 
 def test_the_message_is_the_ruled_wording() -> None:
-    (record,) = extract(ss.build_direct_mount_parent().compile()).disclosures
+    """§8's ruled wording, its ``(<reason>)`` clause in the record of a mount left unexpanded and
+    absent — as in 1.0/1.1 output — from that of a node only the getter saw."""
+    (unexpanded,) = extract(ss.build_builderless_mount_parent().compile()).disclosures
+    (reached,) = extract(ss.build_reached_mount_parent().compile()).disclosures
 
-    assert record.message.startswith(f"node `legs` {CARRIED_AS_ONE_NODE}; {INTERIOR_CLAUSE}")
-    assert CHILD_EXPANSION_CLAUSE in record.message
-    assert record.detail["interior_not_read"] == INTERIOR_NOT_READ
-    assert "reason" not in record.detail  # §8: absent in 1.0/1.1 output
+    assert unexpanded.message.startswith(
+        f"node `legs` {CARRIED_AS_ONE_NODE} (no-builder); it is not expanded under this node — "
+        f"{INTERIOR_CLAUSE}. {LOWER_BOUND}"
+    )
+    assert reached.message.startswith(f"node `legs` {CARRIED_AS_ONE_NODE}; {INTERIOR_CLAUSE}")
+    assert CHILD_EXPANSION_CLAUSE in reached.message
+    assert CHILD_EXPANSION_CLAUSE not in unexpanded.message
+    for record in (unexpanded, reached):
+        assert record.detail["interior_not_read"] == INTERIOR_NOT_READ
 
 
 def test_only_a_path_without_the_getter_says_what_that_path_cannot_see() -> None:
@@ -541,8 +596,8 @@ def test_only_a_path_without_the_getter_says_what_that_path_cannot_see() -> None
     bound object is invisible there whatever its checkpointer — said in that path's messages,
     and only there; ``detail`` keeps the ruled sentence alone, and ``reads_performed`` is the
     structured fact."""
-    (on_builder,) = extract(ss.build_direct_mount_parent()).disclosures
-    (on_compiled,) = extract(ss.build_direct_mount_parent().compile()).disclosures
+    (on_builder,) = extract(ss.build_builderless_mount_parent()).disclosures
+    (on_compiled,) = extract(ss.build_builderless_mount_parent().compile()).disclosures
 
     assert on_builder.detail["lower_bound"] == on_compiled.detail["lower_bound"] == LOWER_BOUND
     assert on_builder.message.endswith(NO_GETTER_ON_A_BUILDER)
@@ -594,10 +649,11 @@ def test_the_three_reads_are_spelled_as_ruled() -> None:
 
 @pytest.mark.parametrize("name", sorted(ss.PARENTS))
 @pytest.mark.drawing_gate_tripwire
-def test_the_document_is_untouched_and_carries_no_warning_for_the_unexpansion(name: str) -> None:
-    """DEC-19 Ruling 1's first half stands: the parent node only — no child id, no ``/`` — and
-    DEC-36 §3.8: the disclosure is not a warning, so the only warning the parents carry is the
-    D-011 default every contract-free node gets, and none marks the IR partial."""
+def test_a_document_carries_no_warning_for_an_unexpansion(name: str) -> None:
+    """A mount left unexpanded is its parent node only — no child id, no ``/`` — and one that is
+    expanded adds none at this level (DEC-39 §3.1). DEC-36 §3.8: the disclosure is not a warning,
+    so the only warning the parents carry is the D-011 default every contract-free node gets, and
+    none marks the IR partial."""
     asked = extract(ss.PARENTS[name]().compile(), cross_check=True)
     surfaces = asked.extracted_from.compiled
     check = None if surfaces is None else surfaces.cross_check
@@ -608,7 +664,8 @@ def test_the_document_is_untouched_and_carries_no_warning_for_the_unexpansion(na
         assert not any("/" in node.id for node in envelope.ir.nodes)
         assert {w.code for w in envelope.warnings} <= {ExtractionWarningCode.CONTRACT_DEFAULTED}
         assert all(w.detail.get("ir_partial") is not True for w in envelope.warnings)
-        assert envelope.ir.ir_version == "1.0"
+        assert _carried(envelope) == EXPANDED[name]
+        assert envelope.ir.ir_version == ("1.2" if EXPANDED[name] else "1.0")
 
 
 def test_the_builder_and_compiled_documents_of_one_parent_agree() -> None:
@@ -713,8 +770,10 @@ def test_the_abc_half_of_the_residual_reaches_author_hooks_outside_the_object() 
 
 
 def test_extracting_an_armed_mount_reads_none_of_its_interior() -> None:
-    """End to end on the builder path: the armed graph is disclosed, nothing it would answer
-    about its interior is read, and none of its entry points runs (``TRIPPED`` stays empty).
+    """End to end on the builder path: the armed graph holds no builder, so it is left
+    unexpanded and disclosed; nothing it would answer about its interior is read — the builder is
+    looked for in its instance dictionary, never asked of it — and none of its entry points runs
+    (``TRIPPED`` stays empty).
 
     The armed object does record reads — the direct-mount read's ``__class__``, and the contract
     and digest walks' reads of every node's bound object (``isinstance`` tests and
@@ -727,6 +786,8 @@ def test_extracting_an_armed_mount_reads_none_of_its_interior() -> None:
     envelope = extract(parent)
 
     assert _seen(envelope) == {"legs": (DIRECT_MOUNT_READ,)}
+    (record,) = envelope.disclosures
+    assert record.detail["reason"] == "no-builder"
     assert set(ss.MOUNT_READS).isdisjoint(ss.INTERIOR_SURFACES), ss.MOUNT_READS
 
 
@@ -1009,7 +1070,8 @@ def test_every_subgraph_shape_extracts_without_invoking_anything() -> None:
     ``Pregel.stream`` all raising. The child asserts the number of records it saw, so a run that
     stopped disclosing would fail rather than pass with nothing to prove; that no sentinel body
     fired, the armed ones recording before they raise; that the armed mount's interior was never
-    read; and that ``langgraph.pregel.remote`` was never imported. Item (k) of DEC-47 §4 adds
+    read; and that ``langgraph.pregel.remote`` was never imported. The mounts with a builder are
+    expanded under that guard, on both paths. Item (k) of DEC-47 §4 adds
     that every builder-primary extraction entered the gate for its drawing exactly once —
     today's default takes that drawing; once it stops, this child fails until it asks for
     the cross-check.

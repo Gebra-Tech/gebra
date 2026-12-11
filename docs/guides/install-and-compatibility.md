@@ -653,7 +653,9 @@ unless a release changes what extraction writes for a shape it holds. DEC-45's i
 DEC-45 a router with an empty `path_map`, or a node whose `destinations=` holds a dict keys view, a
 `deque` or a type extraction does not read, extracts with an edge the earlier releases did not
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
-S move; the CHANGELOG entry names the shapes).
+S move; the CHANGELOG entry names the shapes). A workflow that mounts a compiled graph is another:
+its document now carries that graph's nodes and edges at `ir_version` 1.2, so its digest moves and
+no counter does.
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
 often. It does not say what changed — that is what a diff report is for — and it does not say
@@ -680,10 +682,9 @@ is exactly the gap the drift suite and the tested matrix exist to watch, and it 
 compare extracted documents against committed goldens once per cell.
 
 **`ir_version` is a format migration, and a different thing from your workflow's version.**
-The IR schema has its own version — `1.0` in this release, and `1.1` for a document holding a
-router whose targets are decided at run time, which this build extracts and every downstream
-consumer in it then declines: verify, snapshot, diff, the diagram emitter and the freshness
-check each refuse it by name. A change to that number is a change to the *format*; a V.S.F.E bump is a
+The IR schema has its own version — `1.0`; `1.1` for a document holding a router whose targets
+are decided at run time; and `1.2` for one holding a mounted graph's own nodes and edges. A change
+to that number is a change to the *format*; a V.S.F.E bump is a
 change to a *workflow*. The two are never conflated, and an `ir_version` change moves no
 V.S.F.E counter.
 

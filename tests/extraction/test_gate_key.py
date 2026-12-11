@@ -55,6 +55,7 @@ from gebra.extraction import (
     extract,
 )
 from gebra.extraction import compiled as compiled_path
+from gebra.ir.models import Node
 from tests.drawing_gate import GateLedger
 from tests.sample_workflows import cross_check_shapes as xs
 from tests.sample_workflows import sentinel_gate_key as gk
@@ -63,7 +64,6 @@ from tests.sample_workflows import sentinel_runtime as sr
 #: The order's own read, as the record names it (DEC-44 §3.1) — spelled here, not imported, so
 #: this module runs against the tree as found for the red half.
 NODE_SUBGRAPHS = "node-subgraphs"
-DIRECT_MOUNT = "direct-mount"
 
 #: What every key failure's reason says of a user subclass (DEC-44 §3.1 (i)).
 SUBCLASS = "a subclass rather than `Pregel` or `CompiledStateGraph` itself"
@@ -101,7 +101,8 @@ FORBIDDEN = frozenset(
 )
 
 #: The extractor's own reads DEC-44 §3.5 names — the §2 dispatch's class checks and ``builder``
-#: read, the §4.1 reads of ``checkpointer``, the interrupt lists and ``node_error_handler_map``,
+#: read, the §4.1 reads of ``checkpointer`` (of a mounted child's too — EX-21), the interrupt
+#: lists and ``node_error_handler_map``,
 #: the direct-mount read's class check, and the contract and digest walks' reads of a bound object
 #: and their class checks — each a gebra function a record's nearest gebra frame may name.
 OWN_READS = frozenset(
@@ -112,6 +113,7 @@ OWN_READS = frozenset(
         "gebra.extraction.compiled:_gate_ids",
         "gebra.extraction.compiled:_error_handlers",
         "gebra.extraction.builder:_mounts_compiled_graph",
+        "gebra.extraction.children:_read_checkpointer",
         "gebra.extraction.stock:_resolve",
         "gebra.extraction.contracts:walk",
         "gebra.extraction.contracts:_inward",
@@ -159,6 +161,47 @@ MEASURED_MEMBERS = frozenset(
         "config",
     }
 )
+
+
+def _carried(envelope: ExtractionEnvelope) -> list[str]:
+    """The nodes whose mounted graph the document carries as their ``subgraph``, by full path."""
+
+    def walk(nodes: tuple[Node, ...]) -> Iterator[str]:
+        for node in nodes:
+            if node.subgraph is not None:
+                yield node.id
+                yield from walk(node.subgraph.nodes)
+
+    return list(walk(envelope.ir.nodes))
+
+
+def _discovered(envelope: ExtractionEnvelope) -> tuple[str, ...]:
+    """What §4.1's discovery recorded: the top level's nodes carrying a subgraph."""
+    surfaces = envelope.extracted_from.compiled
+    assert surfaces is not None
+    return surfaces.subgraphs
+
+
+def _read_of_a_default(
+    workflow: Any, monkeypatch: pytest.MonkeyPatch
+) -> tuple[ExtractionEnvelope, str | None]:
+    """A default extraction (:func:`_default_not_requested`) and the read its discovery made.
+
+    Caught where it is made: an expanded mount is disclosed by nothing (DEC-39 §3.4), so no
+    record of the envelope names the read that found it.
+    """
+    made: list[Any] = []
+    discover = compiled_path._discover_subgraphs
+
+    def caught(compiled: object) -> Any:
+        made.append(discover(compiled))
+        return made[-1]
+
+    with monkeypatch.context() as patched:
+        patched.setattr(compiled_path, "_discover_subgraphs", caught)
+        envelope = _default_not_requested(workflow, monkeypatch)
+    (discovery,) = made
+    return envelope, discovery.read
 
 
 def _member_records() -> list[tuple[str, str, str]]:
@@ -282,18 +325,18 @@ def test_a_stock_parent_mounting_the_measured_subclass_by_default_discovers_by_t
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """By default the parent's ``get_subgraphs()`` would test the foreign child for truth, so the
-    order withholds it and the discovery is the order's own read; the mount is disclosed by the
-    direct-mount read and by ``node-subgraphs``."""
+    order withholds it and the discovery is the order's own read. A foreign child is expanded all
+    the same — the expansion calls nothing on it — so no record is made of the mount."""
     measured = gk.build_measured()
 
-    envelope = _default_not_requested(measured.parent, monkeypatch)
+    envelope, read = _read_of_a_default(measured.parent, monkeypatch)
 
     assert _member_records() == []
     assert _foreign_records() == [], gk.RECORDS
     assert _unattributed() == [], gk.RECORDS
-    (record,) = envelope.disclosures
-    assert record.node == "child"
-    assert record.detail["seen_by"] == (DIRECT_MOUNT, NODE_SUBGRAPHS)
+    assert read == NODE_SUBGRAPHS
+    assert (_carried(envelope), _discovered(envelope)) == (["child"], ("child",))
+    assert envelope.disclosures == ()
 
 
 # ── Box 2: unbound reads, and what still draws ──────────────────────────────────────────────
@@ -572,17 +615,19 @@ def test_a_foreign_child_recording_its_truth_hooks_by_default_records_nothing(
 ) -> None:
     """The same by default: at depth one the root's getter would test the child for truth, so it
     is withheld and the order's read discovers the mount; at depth two the root's getter reaches
-    only the stock child, so it is called — and the grandchild is reached by nothing."""
+    only the stock child, so it is called — and the grandchild is reached by no getter."""
     workflow = gk.build_truth_child(depth=depth)
 
-    envelope = _default_not_requested(workflow, monkeypatch)
+    envelope, read = _read_of_a_default(workflow, monkeypatch)
 
     assert [hook for hook, _, _ in gk.RECORDS if hook.startswith("TruthCompiled")] == []
     assert _foreign_records() == [], gk.RECORDS
     assert _unattributed() == [], gk.RECORDS
-    (record,) = envelope.disclosures
-    read = NODE_SUBGRAPHS if depth == 1 else "get-subgraphs"
-    assert record.detail["seen_by"] == (DIRECT_MOUNT, read)
+    assert read == (NODE_SUBGRAPHS if depth == 1 else "get-subgraphs")
+    # Both levels are carried: the expansion tests no mounted object for truth either.
+    assert _carried(envelope) == ["child", "child/grand"][:depth]
+    assert _discovered(envelope) == ("child",)
+    assert envelope.disclosures == ()
 
 
 @pytest.mark.parametrize("builder", [True, False], ids=["with-builder", "builderless"])
@@ -706,10 +751,10 @@ def test_the_orders_read_counts_a_node_whose_subgraphs_is_non_empty_whatever_its
 def test_a_whole_extraction_attributes_every_record_on_the_child_to_the_extractors_own_reads(
     asked: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """In a whole ``gebra.extract()``, default and asked: both nodes disclosed — the mount by the
-    direct-mount read and ``node-subgraphs``, the body-reached parent by ``node-subgraphs`` — and
-    every record on the child attributed to one of the extractor's own reads DEC-44 §3.5 names
-    (the direct-mount read's ``isinstance``, the contract and digest walks), none to a getter, the
+    """In a whole ``gebra.extract()``, default and asked: the mount expanded, the body-reached
+    parent disclosed by ``node-subgraphs`` — and every record on the child attributed to one of
+    the extractor's own reads DEC-44 §3.5 names (the direct-mount read's ``isinstance``, the
+    contract and digest walks, and the §4.1 reads of an expanded child), none to a getter, the
     order's walk, its read or a drawing."""
     workflow = gk.build_discovery_tripwire()
 
@@ -721,9 +766,9 @@ def test_a_whole_extraction_attributes_every_record_on_the_child_to_the_extracto
         envelope = _default_not_requested(workflow, monkeypatch)
 
     assert {record.node: record.detail["seen_by"] for record in envelope.disclosures} == {
-        "mounts": (DIRECT_MOUNT, NODE_SUBGRAPHS),
         "reaches": (NODE_SUBGRAPHS,),
     }
+    assert (_carried(envelope), _discovered(envelope)) == (["mounts"], ("mounts", "reaches"))
     assert gk.RECORDS, "the child's recorders record the extractor's own reads"
     assert _foreign_records() == [], gk.RECORDS
     assert _unattributed() == [], gk.RECORDS
@@ -750,8 +795,9 @@ def test_a_foreign_root_records_nothing_from_a_getter_the_walk_or_its_read(
     asked: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The same foreign class handed in as the root, with its builder: no getter is called on it,
-    no walk below it and no order's read at it — its type fails (i) — so its mount is disclosed
-    by the direct-mount read alone, and the root's records are the dispatch's and §4.1's."""
+    no walk below it and no order's read at it — its type fails (i) — so its mount is seen by the
+    direct-mount read alone, which expands it, and the root's records are the dispatch's and
+    §4.1's."""
     workflow = gk.build_foreign_root()
 
     if asked:
@@ -761,9 +807,8 @@ def test_a_foreign_root_records_nothing_from_a_getter_the_walk_or_its_read(
     else:
         envelope = _default_not_requested(workflow, monkeypatch)
 
-    (record,) = envelope.disclosures
-    assert record.detail["seen_by"] == (DIRECT_MOUNT,)
-    assert record.detail["reads_performed"] == (DIRECT_MOUNT,)
+    assert (_carried(envelope), _discovered(envelope)) == (["child"], ())
+    assert envelope.disclosures == ()
     assert _foreign_records() == [], gk.RECORDS
     assert _unattributed() == [], gk.RECORDS
     assert _getter_records() == [], gk.RECORDS

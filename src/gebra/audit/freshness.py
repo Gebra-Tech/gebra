@@ -46,7 +46,10 @@ stored stamp, or record it after a real change, leading with whichever the direc
 (:attr:`~gebra.audit.models.FreshnessOutcome.working_stamp_is_higher`) — and the pytest gate
 passes the item on it, surfacing the summary as a warning: the definition did not change, so a
 red item would be the failure with no remedy this module forbids (PD-059 D7b as ratified at its
-second pass).
+second pass). A mounted graph's level (``ir_version`` 1.2) is in the digest and in no counter: an
+edit inside one answers restamped beside a 1.0 or 1.1 snapshot and stale, with no counter moved,
+beside a 1.2 one, and the recorder takes neither: the second is the failure with no remedy, until
+the top level changes too.
 
 **It answers about an ir 1.1 document as about any other.** A ``dynamic`` edge (ratified —
 DEC-28, 2026-08-09) declares that its source's target set is not statically known — a

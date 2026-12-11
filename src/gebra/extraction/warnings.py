@@ -71,6 +71,7 @@ __all__ = [
     "ExtractionWarningCode",
     "SlotGrade",
     "WarningRule",
+    "at_level",
     "slot_grade",
     "warning_rule",
 ]
@@ -346,6 +347,28 @@ class ExtractionWarning(ExtractionModel):
         if self.node is None:
             return ()
         return tuple((self.node, slot) for slot in self.slots)
+
+
+def at_level(record: ExtractionWarning, carrier: str | None) -> ExtractionWarning:
+    """``record`` as the record of the level ``carrier`` mounts (INTROSPECTION §8; DEC-48 §3.3).
+
+    For a record whose subject is an expanded child's *level* — its wiring, its gates, a key of
+    its Σ, its ``checkpointer`` — rather than a node of it. Such a record reads like the top
+    level's own, so it names the level: the carrier's full path as ``level`` in its ``detail``,
+    and in words at the end of its message. Everything else about it is what the top level's
+    record has, and with no carrier the record is the top level's and is returned unchanged. A
+    record that names a node of the level by its full path is placed by that path and does not
+    come here.
+    """
+    if carrier is None:
+        return record
+    return ExtractionWarning(
+        code=record.code,
+        message=f"{record.message} (in the graph that node `{carrier}` mounts)",
+        node=record.node,
+        slots=record.slots,
+        detail={**record.detail, "level": carrier},
+    )
 
 
 def _reportable(value: object, *, path: str, depth: int, record: str = "warning") -> Any:

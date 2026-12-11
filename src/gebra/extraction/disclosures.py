@@ -33,9 +33,12 @@ care.
 discipline a warning's ``detail`` is. :data:`DISCLOSURE_RULES` is the §8 table's "what it
 carries" column in the form the model validator checks.
 
-**The subgraph record, and why its set is a lower bound.** In ``ir_version`` 1.0/1.1 output a
-compiled subgraph is carried as its parent node only (DEC-19 Ruling 1), and every parent read as
-one node is disclosed (DEC-36 §3.7). Two reads find such a parent, and the disclosed set is their
+**The subgraph record, and why its set is a lower bound.** A compiled graph mounted directly as a
+node is expanded where it can be (:mod:`gebra.extraction.children`; DEC-39), and a node whose
+subgraph this document does *not* carry is disclosed: a direct mount left unexpanded with the
+reason it was (:class:`UnexpandedReason`), and a subgraph only the compiled level's discovery found
+in the form 1.0/1.1 output gave every such node (DEC-36 §3.7), which carries no reason. Two reads
+find such a node, and the disclosed set is what is left unexpanded of their
 union: the §3 direct-mount read — a node whose bound object is a ``langgraph.pregel.Pregel``
 instance — and §4.1's ``get_subgraphs()``, which also reaches a subgraph a node holds through a
 sequence, a lambda's ``deps`` or a closure, and which skips any subgraph compiled with
@@ -90,7 +93,10 @@ __all__ = [
     "DisclosureRule",
     "ExtractionDisclosure",
     "ExtractionDisclosureCode",
+    "UnexpandedMount",
+    "UnexpandedReason",
     "disclosure_rule",
+    "unexpanded_mount_disclosures",
 ]
 
 
@@ -106,6 +112,27 @@ class ExtractionDisclosureCode(str, Enum):
 
     SUBGRAPH_READ_AS_ONE_NODE = "subgraph-read-as-one-node"
     RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION = "recursion-limit-bound-without-justification"
+
+
+class UnexpandedReason(str, Enum):
+    """Why a mounted graph was left unexpanded — the ``reason`` its record carries (§4.1, §8).
+
+    The four codes the direct-mount read's expansion ends in. §4.1's list is closed at six; the
+    other two are the compiled-level discovery's, and the records it makes carry no reason in
+    this build.
+    """
+
+    NO_BUILDER = "no-builder"
+    """The mounted object's instance dictionary holds no ``StateGraph`` builder to read."""
+
+    RE_ENTERED = "re-entered"
+    """Its builder is already being read, at an enclosing level of this document (§2)."""
+
+    CHECKPOINTER_UNREADABLE = "checkpointer-unreadable"
+    """The read of its ``checkpointer`` found no value (DEC-48 §3.1)."""
+
+    CHILD_REFUSED = "child-refused"
+    """Its own reading refused at the §3 boundary (DEC-39 §3.4)."""
 
 
 @dataclass(frozen=True)
@@ -131,23 +158,21 @@ class DisclosureRule:
     detail_required: frozenset[str] = frozenset()
 
 
-#: The two rows this build emits, with the requirement the ruling states for each in 1.0/1.1
-#: output (DEC-36 §3.6, which INTROSPECTION-SPEC §4.1 keeps standing for that output). For the
-#: subgraph row, ``reason`` — why a mount was left unexpanded — is absent: §8 states it is
-#: absent in 1.0/1.1 output, where every mount is left unexpanded. The binding row is
+#: The two rows this build emits, with the requirement the ruling states for each. The subgraph
+#: row has two forms, and :class:`ExtractionDisclosure` holds a record to one of them: the
+#: ``reason`` a mount was left unexpanded (DEC-39 §3.4), or, for a subgraph only the compiled
+#: level's discovery found, the pointer DEC-36 §3.6 gave 1.0/1.1 output. The binding row is
 #: graph-scoped, so it names no node.
 DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = {
     ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE: DisclosureRule(
         origin="INTROSPECTION §8 (§3 row (iv), §4.1); DEC-19 Ruling 1 as amended by DEC-36",
         carries=(
-            "the node id; which read(s) saw it; that its interior was not read; that the "
-            "disclosed set is a lower bound, never a census; that child expansion is the named "
-            "ir 1.x feature"
+            "the node id; which read(s) saw it; the reason it was left unexpanded, or that child "
+            "expansion is the named ir 1.x feature; that its interior was not read under this "
+            "node; that the disclosed set is a lower bound, never a census"
         ),
         node_required=True,
-        detail_required=frozenset(
-            {"seen_by", "interior_not_read", "lower_bound", "child_expansion"}
-        ),
+        detail_required=frozenset({"seen_by", "interior_not_read", "lower_bound"}),
     ),
     ExtractionDisclosureCode.RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION: DisclosureRule(
         origin="INTROSPECTION §8 (§4.1); ANNOTATION §3; DEC-36 §3.3, §3.6",
@@ -185,9 +210,14 @@ class ExtractionDisclosure(ExtractionModel):
             ``reads_performed`` (the reads this extraction ran, which is what the lower bound
             rests on), ``interior_not_read`` (the child's ``nodes``, ``edges``, ``entry``,
             ``finish`` and ``state``), ``lower_bound`` (the ruled sentence that the set of such
-            nodes is a lower bound, not a census) and ``child_expansion`` (that child expansion
-            is the named ir 1.x feature of DEC-19's design register, not performed in
-            ``ir_version`` 1.0/1.1 output).
+            nodes is a lower bound, not a census) and one of two: ``reason``, one of
+            ``no-builder``, ``re-entered``, ``checkpointer-unreadable`` and ``child-refused`` —
+            with, for ``re-entered``, ``enclosing_carrier`` (the carrier of the level whose
+            builder was re-entered, ``None`` for the top level) and, for ``child-refused``,
+            ``child_reason`` and ``child_message`` (the refusal's own code and message) and
+            ``construct`` (the full path it stands at) — or
+            ``child_expansion`` (that child expansion is the named ir 1.x feature of DEC-19's
+            design register, not performed in ``ir_version`` 1.0/1.1 output).
     """
 
     code: ExtractionDisclosureCode
@@ -220,7 +250,49 @@ class ExtractionDisclosure(ExtractionModel):
                 f"{self.code.value!r} carries {sorted(rule.detail_required)} in its detail "
                 f"({rule.origin}); this record lacks {missing}"
             )
+        if self.code is ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE:
+            _require_one_subgraph_form(self.detail)
         return self
+
+
+#: What a subgraph record carries beside the one ``reason`` (§4.1, §8).
+_REASON_CARRIES: Final[Mapping[str, frozenset[str]]] = {
+    UnexpandedReason.NO_BUILDER.value: frozenset(),
+    UnexpandedReason.RE_ENTERED.value: frozenset({"enclosing_carrier"}),
+    UnexpandedReason.CHECKPOINTER_UNREADABLE.value: frozenset(),
+    UnexpandedReason.CHILD_REFUSED.value: frozenset({"child_reason", "child_message", "construct"}),
+}
+
+
+def _require_one_subgraph_form(detail: Mapping[str, Any]) -> None:
+    """Refuse a subgraph record that is not in exactly one of its row's two forms (§8).
+
+    Raises:
+        ValueError: if it carries both ``reason`` and ``child_expansion``, or neither, or a
+            ``reason`` that is no :class:`UnexpandedReason` code, or lacks what that reason's
+            record carries beside it.
+    """
+    if ("reason" in detail) == ("child_expansion" in detail):
+        raise ValueError(
+            "'subgraph-read-as-one-node' carries in its detail either the 'reason' a mount was "
+            "left unexpanded or, in 1.0/1.1 output's form, 'child_expansion' "
+            "(INTROSPECTION-SPEC §8); this record carries "
+            f"{'both' if 'reason' in detail else 'neither'}"
+        )
+    if "reason" not in detail:
+        return
+    reason = detail["reason"]
+    if not isinstance(reason, str) or reason not in _REASON_CARRIES:
+        raise ValueError(
+            f"{reason!r} is no reason a mount is left unexpanded for in this build; those are "
+            f"{sorted(_REASON_CARRIES)}, four of the six codes of INTROSPECTION-SPEC §4.1"
+        )
+    missing = sorted(_REASON_CARRIES[reason] - set(detail))
+    if missing:
+        raise ValueError(
+            f"a mount left unexpanded as {reason!r} carries {sorted(_REASON_CARRIES[reason])} in "
+            f"its detail (INTROSPECTION-SPEC §8); this record lacks {missing}"
+        )
 
 
 def node_id_order(node: str) -> bytes:
@@ -307,6 +379,122 @@ GETTER_WITHHELD: Final = (
 )
 
 
+#: Appended to the message at an expanded child's level, whose own ``get_subgraphs()`` this build
+#: does not read: the direct-mount read is the only one made there.
+GETTER_NOT_READ_IN_A_CHILD: Final = (
+    "Inside a mounted graph no `get_subgraphs()` is read, so a subgraph there that is not "
+    "itself a node's bound object is invisible here whatever its checkpointer."
+)
+
+
+@dataclass(frozen=True)
+class UnexpandedMount:
+    """One direct mount left unexpanded, and what its record carries beside the reason.
+
+    Attributes:
+        node: The carrier's id — its full path, at whatever level it stands.
+        reason: Why it was left unexpanded.
+        within: The carrier of the level the mount stands at; ``None`` at the top level.
+        enclosing: For ``re-entered``, the carrier of the level whose builder was re-entered;
+            ``None`` when that is the top level.
+        child_reason: For ``child-refused``, the child's refusal code.
+        child_message: For ``child-refused``, the child's refusal in words.
+        construct: For ``child-refused``, the full path the refusal stands at.
+        declared_at: For ``child-refused`` over a routing target, the node that declares it —
+            in words only: the record's ``construct`` is the child's level (DEC-49 §3.6).
+    """
+
+    node: str
+    reason: UnexpandedReason
+    within: str | None = None
+    enclosing: str | None = None
+    child_reason: str | None = None
+    child_message: str | None = None
+    construct: str | None = None
+    declared_at: str | None = None
+
+
+def unexpanded_mount_disclosures(
+    mounts: Iterable[UnexpandedMount],
+    *,
+    discovered: Iterable[str] = (),
+    discovered_by: str | None = None,
+    reads_performed: Collection[str],
+    unseen: str | None = None,
+) -> tuple[ExtractionDisclosure, ...]:
+    """One ``subgraph-read-as-one-node`` record per direct mount left unexpanded, in node-id order.
+
+    §8's ruled wording, its ``(<reason>)`` clause and its clause for each reason. The reads a
+    record names are those made at its own level: the caller's at the top level, and the
+    direct-mount read alone at an expanded child's.
+
+    Args:
+        mounts: The mounts, at every level.
+        discovered: The top-level node ids a compiled-level read reported a subgraph under; a
+            mount among them names that read too.
+        discovered_by: The compiled-level read that found ``discovered``, or ``None``.
+        reads_performed: The reads this extraction ran at the top level.
+        unseen: The sentence naming what a read missing at the top level leaves unseen, as
+            :func:`subgraph_disclosures` takes it.
+
+    Returns:
+        The records, in node-id order; empty when every mount was expanded.
+    """
+    also_seen = frozenset(discovered)
+    records: list[ExtractionDisclosure] = []
+    for mount in sorted(mounts, key=lambda mount: node_id_order(mount.node)):
+        top = mount.within is None
+        seen = {DIRECT_MOUNT_READ, *((discovered_by,) if mount.node in also_seen else ())}
+        performed = reads_performed if top else (DIRECT_MOUNT_READ,)
+        tail = unseen if top else GETTER_NOT_READ_IN_A_CHILD
+        detail: dict[str, Any] = {
+            "seen_by": tuple(read for read in SUBGRAPH_READS if read in seen),
+            "reads_performed": tuple(read for read in SUBGRAPH_READS if read in performed),
+            "reason": mount.reason.value,
+            "interior_not_read": INTERIOR_NOT_READ,
+            "lower_bound": LOWER_BOUND,
+        }
+        if mount.reason is UnexpandedReason.RE_ENTERED:
+            detail["enclosing_carrier"] = mount.enclosing
+        if mount.reason is UnexpandedReason.CHILD_REFUSED:
+            detail["child_reason"] = mount.child_reason
+            detail["child_message"] = mount.child_message
+            detail["construct"] = mount.construct
+        records.append(
+            ExtractionDisclosure(
+                code=ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE,
+                message=(
+                    f"node `{mount.node}` mounts or reaches a compiled subgraph that this "
+                    f"document carries as one node ({mount.reason.value}); it is not expanded "
+                    f"under this node — {_why_unexpanded(mount)} {LOWER_BOUND}"
+                    f"{'' if tail is None else f' {tail}'}"
+                ),
+                node=mount.node,
+                detail=detail,
+            )
+        )
+    return tuple(records)
+
+
+def _why_unexpanded(mount: UnexpandedMount) -> str:
+    """§8's ruled clause for ``mount``'s reason, as the sentence it ends."""
+    if mount.reason is UnexpandedReason.RE_ENTERED:
+        level = (
+            "the top level"
+            if mount.enclosing is None
+            else f"the level of carrier `{mount.enclosing}`"
+        )
+        return f"its interior is an enclosing level of this document ({level}) and is read there."
+    unread = "its interior (child nodes, edges, entry, finish and state) was not read"
+    if mount.reason is not UnexpandedReason.CHILD_REFUSED:
+        return f"{unread}."
+    declared = "" if mount.declared_at is None else f", over what `{mount.declared_at}` declares"
+    return (
+        f"{unread}, because the child's own reading refused at `{mount.construct}` "
+        f"(`{mount.child_reason}`){declared}: {mount.child_message}."
+    )
+
+
 def subgraph_disclosures(
     *,
     direct: Iterable[str] = (),
@@ -323,7 +511,9 @@ def subgraph_disclosures(
     ruled wording with its ``(<reason>)`` clause absent — §8 states that clause is absent in
     1.0/1.1 output, where every mount is left unexpanded — the pointer to child expansion
     DEC-36 §3.6 asks for, and, when the caller names one, the sentence saying what this
-    extraction's reads could not see beyond the ruled remainder.
+    extraction's reads could not see beyond the ruled remainder. This build still discloses a
+    subgraph in this form where only a compiled-level read saw it (DEC-48 §3.6's window);
+    :func:`unexpanded_mount_disclosures` is the form of a mount it left unexpanded itself.
 
     Args:
         direct: The node ids whose bound object the direct-mount read found to be a compiled

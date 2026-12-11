@@ -209,7 +209,7 @@ def extract(
     sidecar: str | os.PathLike[str] | None = None,
     cross_check: bool = False,
 ) -> ExtractionEnvelope:
-    """Extract ``workflow`` into the Gebra IR 1.0 and its provenance envelope.
+    """Extract ``workflow`` into the Gebra IR and its provenance envelope.
 
     The single entry point of INTROSPECTION-SPEC §2: it classifies the object, applies the
     one content check §2 puts at the object boundary, and hands the decision to the rule set

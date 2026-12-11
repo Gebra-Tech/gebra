@@ -76,6 +76,12 @@ CPython 3.13. Byte-identity across cells 1 and 2 (and across CPython 3.10/3.11/3
 verified at each card's acceptance runs (executions recorded in the cards' `artifacts` on
 the governance board).
 
+**One pair retaken since:** `drawable-fidelity.canonical.json` and `.digest`, at EX-21
+(2026-12-11), under WA-05's second justification — DEC-39's ratified IR change, with the bump to
+`ir_version` 1.2. Its fixture mounts a compiled graph, which extraction has expanded since: the
+node `finalize` gained its `subgraph` and the stamp moved with it, and nothing else in the
+document did. `drawable-fidelity.drawable.json` did not move.
+
 ## Composition — what each golden pins
 
 | golden | §3 test | surface pinned |
@@ -83,7 +89,7 @@ the governance board).
 | `nodes-spec` | 1 `test_drift_builder_nodes_spec_shape` | one plain node with `metadata` + a retry policy: the node block (`retry_policy` projection; `pure` default), scalar `entry`/`finish` — and, by closure, that `metadata` and any additive node-spec field never reach the IR |
 | `branches` | 2 `test_drift_builder_branches_shape` | the conditional edge: `condition` string + `path_map`, list `finish` |
 | `waiting-edges` | 3 `test_drift_builder_edges_waiting_edges` | the multi-source join `add_edge([a, b], END)`: both sources land in `finish` (INTROSPECTION-SPEC §3's `.waiting_edges` row; the barrier itself is an envelope warning, outside hash scope), list `entry`/`finish`, empty `edges[]` |
-| `drawable-fidelity` (+ `.drawable.json`) | 4 `test_drift_get_graph_drawable_fidelity` | cycle + conditional + subgraph at builder level (the subgraph as its parent node only, DEC-19, wearing the opaque-floor `effect: ["write"]`), and the xray'd drawing's counts + per-edge conditional flags in path-id spelling |
+| `drawable-fidelity` (+ `.drawable.json`) | 4 `test_drift_get_graph_drawable_fidelity` | cycle + conditional + subgraph at builder level (the subgraph carried at `ir_version` 1.2 as its node's `subgraph`, DEC-39, the node wearing the opaque-floor `effect: ["write"]`), and the xray'd drawing's counts + per-edge conditional flags in path-id spelling |
 | `send-signature` | 5 `test_drift_send_signature` | the `send` edge of a `-> list[Send]`-hinted router with a declared target, plus the reducer-object and optional-flag Σ forms |
 | `retry-policy` | 6 `test_drift_retry_policy_fields` | the DEC-18 first-policy projection of a two-policy sequence (`max_attempts` + named `retry_on`; the flattening is an envelope warning, outside hash scope) |
 | `schema-getters` (+ `.schemas.json`) | 7 `test_drift_schema_getters_jsonschema` | a three-key typed state (str/int/list[str] — three JSON Schema types) as Σ, and the getters' named-key rendering as the document golden; the state class is `typing_extensions.TypedDict` so the same rendering exists on every tested Python |

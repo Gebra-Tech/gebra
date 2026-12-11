@@ -494,8 +494,8 @@ refused at configure time rather than dropped, so a typo cannot quietly widen wh
 
 A compiled graph that still has its builder is extracted from the builder. LangGraph's own
 drawing of the compiled graph can be compared with that reading — the cross-check, which reports
-a topology on which the two disagree as a `builder-compiled-divergence` extraction warning — but
-the drawing is LangGraph's code, not gebra's, and a drawing the provenance gate admits can still
+a topology on which the two disagree as a `builder-compiled-divergence` extraction warning, and
+compares nothing inside a graph mounted as a node — but the drawing is LangGraph's code, not gebra's, and a drawing the provenance gate admits can still
 run code of yours at the positions `tests/never_invokes_audit.md` lists. So the plugin does not
 take it by default: without a flag, the extraction of such a graph records the cross-check as not
 requested and takes no drawing. A compiled graph with no builder is read from LangGraph's drawing
@@ -763,12 +763,19 @@ result says the content moved and which counters move with it, never whether the
 One outcome is neither fresh nor a failure: a definition that is the stored content under
 another `ir_version` stamp reads as `restamped` — only the format stamp moved, no counter does,
 and the recorder refuses to record a stamp-only difference. The marked item **passes** on it,
-because the definition did not change, and the summary is issued as a `GebraFreshnessWarning`
+because no counter moved, and the summary is issued as a `GebraFreshnessWarning`
 attributed to the function: it names both stamps and leads with the remedy the direction
 admits — re-stamp the working definition to the stored stamp when it was over-stamped by hand,
 or record it after a real change when the stored snapshot carries the higher stamp (an
 extraction never over-stamps). A suite that wants the warning to fail the run promotes it the
 way pytest promotes any warning: `-W error::gebra.pytest_plugin.GebraFreshnessWarning`.
+
+A graph mounted as a node is the case to read carefully. Extraction now writes its nodes and
+edges, at `ir_version` 1.2, into the digest this check compares, and no counter reads them. Beside
+a 1.0 or 1.1 snapshot such a workflow is `restamped`, so the item passes with that warning, or
+fails where the suite promotes it, even after an edit inside the mounted graph; re-stamping does
+not apply. Beside a 1.2 snapshot an edit there alone fails the item. `gebra snapshot` records
+neither until the top level changes too.
 
 Put it on its own function. The two markers ask different questions of the same graph, and the
 plugin refuses both on one function rather than letting one of them silently not run.
@@ -776,7 +783,7 @@ plugin refuses both on one function rather than letting one of them silently not
 ## What a green gate means
 
 A green gebra item means the workflow **definition** satisfied the checked property, on the
-evidence that property reads, and nothing more than that. Four things follow, and they are worth
+evidence that property reads, and nothing more than that. Five things follow, and they are worth
 saying to a team before the badge goes on the README rather than after.
 
 **It is not a statement about behaviour at run time.** Nothing was executed; see the ledger at
@@ -797,7 +804,11 @@ and it is not the same answer as "every loop is bounded".
 not-implemented markers, which take no part in the exit code. A green run is green on the
 properties this release checks, and on no others.
 
-The closing `gebra` section prints all of this — the claim class and a witness summary for each
+**A graph mounted as a node was read as one node.** Where extraction wrote the mounted graph's own
+nodes and edges into the document, no property read them, and nothing pytest prints says so. Give
+that graph's builder a marked function of its own.
+
+The closing `gebra` section prints all of this but the last — the claim class and a witness summary for each
 pass, every record of each failure, the not-checked markers, the strict policy in force with
 whatever it promoted, and the run's counts and exit code — with no flag, on every run, so a
 default `pytest` cannot show a row of green ticks and stay silent about the rest.

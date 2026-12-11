@@ -50,6 +50,11 @@ commit carries the WA-05 trailer `Golden-Justification: DEC-38 ir_version=1.0 �
 the locked development line to langgraph 1.2.22, langchain-core 1.8.0 on Python 3.11 and later
 (the lock resolves 1.7.7 below 3.11) and pydantic 2.14.3; its commit carries
 `Golden-Justification: drift-run=43651528532 …`, and every other golden here kept its bytes.
+`builder-subgraph` and `builder-subgraph-nested` were added on 2026-12-11 under EX-21 — two
+new cases, not a change: DEC-39 carries a directly mounted compiled graph as its node's
+`subgraph`, the first `ir_version` 1.2 documents extraction writes, and every golden above kept
+its bytes. They were taken at langgraph 1.2.22, langchain-core 1.8.0, pydantic 2.14.3, and
+their commit carries the WA-05 trailer `Golden-Justification: DEC-39 ir_version=1.2 …`.
 
 ## Composition — what each golden pins
 
@@ -60,6 +65,8 @@ the locked development line to langgraph 1.2.22, langchain-core 1.8.0 on Python 
 | `builder-send` | builder | `send` edges, one per declared target of a `-> list[Send]`-hinted router (§6) |
 | `builder-dynamic` | builder | the `kind: dynamic` edge — an `ir_version` "1.1" document (DEC-28) |
 | `builder-enum-labels` | builder | a `path_map` keyed by plain `Enum` members whose stored values are exactly `str`, spelled as those values (INTROSPECTION-SPEC §6, DEC-38) — the same bytes as the graph keyed by the string-mixin twin or by plain strings |
+| `builder-subgraph` | builder | one subgraph level — an `ir_version` "1.2" document (DEC-39): the child's full-path ids (one `%2F`-escaped), wiring and own Σ; its `runtime` (a gate, `checkpointer.present` false, its builder's `recursion_limit`); a code-declared `compensation.hook` under the carrier; the carrier's edges as they are without it |
+| `builder-subgraph-nested` | builder | two subgraph levels: a grandchild's router to its own `END`, an `All` gate expanded over its own nodes, a saver of its own; the level between them with no `runtime` member (DEC-48 §3.5) |
 | `compiled-runtime` | compiled | §3.7 `runtime`: `interrupts.before`/`after` + `checkpointer.present` |
 | `lcel-composite` | lcel | six §5.2 synthetic kinds (`seq`, `map`, `lambda`+dep, `branch`, `retry`, `bind`) and a `prompt_digest` carrier |
 | `lcel-tool-bound` | lcel | the EX-16 admission: `prompt \| model.bind(tools=…)` with the model's `config_digest` carrying the tool overlay — **substrate-gated**, see below |

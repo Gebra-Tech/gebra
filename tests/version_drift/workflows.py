@@ -248,8 +248,8 @@ def build_drawable() -> StateGraph[EditorialState]:
     """Cycle + conditional + subgraph — the §3 row-4 canonical fixture, at builder level.
 
     The cycle is ``draft_step → review → (revise) → draft_step``; the conditional carries a
-    ``path_map``; ``finalize`` is a compiled child graph, which ir 1.0 carries as its parent
-    node only (DEC-19). ``compile()`` on the child is graph construction (INTROSPECTION-SPEC
+    ``path_map``; ``finalize`` is a compiled child graph, which the document carries as that
+    node's ``subgraph`` (DEC-39). ``compile()`` on the child is graph construction (INTROSPECTION-SPEC
     §4) and happens here, inside the factory — importing the module compiles nothing.
     """
     parent = StateGraph(EditorialState)

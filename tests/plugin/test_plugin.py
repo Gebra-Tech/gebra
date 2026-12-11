@@ -1049,13 +1049,14 @@ def test_graph_fixture(gebra_graph):
 def test_a_disclosure_is_carried_under_its_own_label() -> None:
     """INTROSPECTION-SPEC §8: a disclosure renders "under its own label, never a warning's
     prefix" (DEC-36 §4) — so a CI grep for ``extraction warning`` never counts one, as the
-    strict-mode bar a disclosure is outside of would not. The subgraph-bearing builder's direct
-    mount is the one EX-20 discloses; its three undecorated nodes are the warnings before it."""
+    strict-mode bar a disclosure is outside of would not. The subgraph-bearing builder's mount has
+    no builder to expand, so it is disclosed; its three undecorated nodes are the warnings before
+    it."""
     from tests.sample_workflows import sentinel_graph
-    from tests.sample_workflows.sentinel_subgraphs import build_direct_mount_parent
+    from tests.sample_workflows.sentinel_subgraphs import build_builderless_mount_parent
 
     ledger = len(sentinel_graph.TRIPPED)  # shared: other suites' controls fire sentinels
-    resolution = resolve_ir(build_direct_mount_parent())
+    resolution = resolve_ir(build_builderless_mount_parent())
 
     assert [(note.code, note.disclosure) for note in resolution.notes] == [
         ("contract-defaulted", False),
@@ -1077,13 +1078,13 @@ def test_the_run_report_carries_the_notes_the_plugin_renders() -> None:
     """REPORT-FORMAT-SPEC §1.2: the report a target's run returns carries the same notes, in
     the same order, as ``extraction_notes`` — and no gate member moves for them."""
     from tests.sample_workflows import sentinel_graph
-    from tests.sample_workflows.sentinel_subgraphs import build_direct_mount_parent
+    from tests.sample_workflows.sentinel_subgraphs import build_builderless_mount_parent
 
     ledger = len(sentinel_graph.TRIPPED)  # shared: other suites' controls fire sentinels
     verification = verify_target(
-        build_direct_mount_parent(), name="mounts", source="tests/plugin::direct#mounts"
+        build_builderless_mount_parent(), name="mounts", source="tests/plugin::direct#mounts"
     )
-    without = verify(resolve_ir(build_direct_mount_parent()).ir)  # the same IR, no notes
+    without = verify(resolve_ir(build_builderless_mount_parent()).ir)  # the same IR, no notes
     report = verification.report
 
     assert [(note.code, note.is_disclosure) for note in report.extraction_notes] == [
@@ -1107,11 +1108,11 @@ def test_the_closing_report_names_a_mounted_subgraph_under_the_disclosure_label(
     pytester.makepyfile(
         test_mounts=_PREAMBLE
         + f"""
-from tests.sample_workflows.sentinel_subgraphs import build_direct_mount_parent
+from tests.sample_workflows.sentinel_subgraphs import build_builderless_mount_parent
 
 @pytest.mark.{MARKER}(name="mounts")
 def test_gebra():
-    return build_direct_mount_parent()
+    return build_builderless_mount_parent()
 """
     )
     result = pytester.runpytest("test_mounts.py")

@@ -54,7 +54,7 @@ nothing" would be too strong for a surface that reads objects the caller built:
 **Managed values are not in Σ.** §3: "ir 1.0 has no managed marker slot — extraction records
 presence in provenance as P-02 corroborating evidence only", and §7.3 item 4 repeats it
 ("lands only in provenance, not the core IR"). ``builder.managed`` holds the manager class,
-not the annotation, so there is no type to carry either way. They are recorded on
+not the annotation, so there is no type to carry either way. The top level's are recorded on
 :attr:`~gebra.extraction.envelope.ExtractedFrom.managed_state_keys`; no warning is emitted,
 because §8's vocabulary is closed and has no row for a managed value — a borrowed code would
 put every ``RemainingSteps`` graph outside the strict-mode bar for declaring something the

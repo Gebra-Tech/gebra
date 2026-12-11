@@ -103,11 +103,13 @@ The 1.2 event's digest-invariance sweep is not in this directory: its record,
 review, as IR-07's table constant does. It lists every IR document stamped 1.0 or 1.1 in a YAML
 or JSON file under the five trees that hold IR goldens and fixtures — `tests/ir/golden/` (less
 this directory), `tests/extraction/golden/`, `tests/extraction/pre_dec45/`,
-`tests/version_drift/golden/` and the vendored corpus — 128 documents: golden vector 001 (its
+`tests/version_drift/golden/` and the vendored corpus — 129 documents: golden vector 001 (its
 authored and canonical forms), the three surfaces of each round-trip golden, every
-extraction-conformance and parity golden, the eight documents `pre_dec45/` stores (byte-identical
-to what `0.2.0` writes, PD-086 §2), every version-drift golden and every IR payload of the
-corpus. Each row is the document's stamp, canonical byte length and `graph_version` as
+extraction-conformance and parity golden, the ten documents `pre_dec45/` stores (byte-identical
+to what `0.2.0` writes, PD-086 §2; EX-21's two were taken from it), every version-drift golden
+and every IR payload of the corpus. (The goldens whose source mounts a graph — two conformance
+goldens and the drift golden `drawable-fidelity` — are stamped 1.2 since EX-21, and are not
+among them.) Each row is the document's stamp, canonical byte length and `graph_version` as
 **gebra 0.2.0** computes them (the last release before the 1.2 models; installed from PyPI into a
 scratch environment); golden 05's three surfaces are recorded as refused, the out-of-range
 integer PD-004 pins. `tests/ir/test_digest_invariance.py` checks every row against the 1.2

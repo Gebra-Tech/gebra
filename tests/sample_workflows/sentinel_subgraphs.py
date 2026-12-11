@@ -3,11 +3,15 @@
 The workflows the ``subgraph-read-as-one-node`` disclosure is tested over: one per way a
 compiled subgraph can sit under a node, crossed with the one property of the child that decides
 which read can see it — ``checkpointer=False``, which LangGraph's own discovery skips. Which read
-sees which shape (DEC-36 §3.6, measured on these fixtures by ``tests/extraction/test_disclosures.py``):
+sees which shape, and what the document then says of it (DEC-36 §3.6 and DEC-39 §3.4, measured on
+these fixtures by ``tests/extraction/test_disclosures.py``):
 
 * a **direct mount** (the node's bound object is the compiled child): the builder's direct-mount
-  read and ``get_subgraphs()`` both;
-* a direct mount compiled with ``checkpointer=False``: the direct-mount read only;
+  read and ``get_subgraphs()`` both — and, the child being a compiled ``StateGraph``, the document
+  carries it as the node's ``subgraph`` and discloses nothing;
+* a **builderless** direct mount (the bound object is a hand-built ``Pregel``): both reads, and,
+  with no builder to read, it is left unexpanded and disclosed;
+* a direct mount of either kind compiled with ``checkpointer=False``: the direct-mount read only;
 * a **reached** child (the node's body holds it in a closure): ``get_subgraphs()`` only, so an
   uncompiled builder — which has no getter — sees nothing;
 * a reached child compiled with ``checkpointer=False``: **no read at all** — the remainder the
@@ -61,7 +65,8 @@ MOUNT_READS: list[str] = []
 #: ran it: its topology and compile-time members, its drawing and discovery getters, and its
 #: execution entry points. The direct-mount read reads none of them — its ``isinstance`` reads
 #: ``__class__`` and nothing else of the object — and neither does anything else on the builder
-#: path.
+#: path, of a mount that holds no builder: one that holds one is expanded, and what that reads of
+#: it is pinned in ``tests/extraction/test_child_tripwires.py``.
 INTERIOR_SURFACES: frozenset[str] = frozenset(
     {
         "builder",
@@ -140,6 +145,18 @@ def reaching(label: str, child: CompiledStateGraph[LegState]) -> Callable[..., A
     return body
 
 
+def builderless_leg(*, checkpointer: bool | None = None) -> Pregel[Any, Any, Any, Any]:
+    """A hand-built ``Pregel``, one armed step — a compiled graph with no builder to expand."""
+    step = NodeBuilder().subscribe_only("question").do(raiser("step")).write_to("answer")
+    return Pregel(
+        nodes={"step": step},
+        channels={"question": LastValue(str), "answer": LastValue(str)},
+        input_channels="question",
+        output_channels="answer",
+        checkpointer=checkpointer,
+    )
+
+
 def _parent(*mounts: tuple[str, Any]) -> StateGraph[SentinelState]:
     """A parent START → plan_step → each mount, in the order given → summarize_step → END."""
     parent: StateGraph[SentinelState] = StateGraph(SentinelState)
@@ -156,17 +173,29 @@ def _parent(*mounts: tuple[str, Any]) -> StateGraph[SentinelState]:
     return parent
 
 
-# ── The four mount shapes, each an uncompiled parent ─────────────────────────────────────
+# ── The six mount shapes, each an uncompiled parent ──────────────────────────────────────
 
 
 def build_direct_mount_parent() -> StateGraph[SentinelState]:
-    """``legs`` is bound to the compiled child itself — seen by both reads."""
+    """``legs`` is bound to the compiled child itself — seen by both reads, and expanded."""
     return _parent(("legs", compiled_leg_child()))
 
 
 def build_unchecked_direct_mount_parent() -> StateGraph[SentinelState]:
-    """``legs`` is bound to a child compiled with ``checkpointer=False`` — direct-mount read only."""
+    """``legs`` is bound to a child compiled with ``checkpointer=False`` — the direct-mount read
+    only, and expanded."""
     return _parent(("legs", compiled_leg_child(checkpointer=False)))
+
+
+def build_builderless_mount_parent() -> StateGraph[SentinelState]:
+    """``legs`` is bound to a hand-built ``Pregel`` — seen by both reads, and left unexpanded."""
+    return _parent(("legs", builderless_leg()))
+
+
+def build_unchecked_builderless_mount_parent() -> StateGraph[SentinelState]:
+    """``legs`` is bound to a hand-built ``Pregel`` with ``checkpointer=False`` — the
+    direct-mount read only, and left unexpanded."""
+    return _parent(("legs", builderless_leg(checkpointer=False)))
 
 
 def build_reached_mount_parent() -> StateGraph[SentinelState]:
@@ -180,15 +209,16 @@ def build_unchecked_reached_mount_parent() -> StateGraph[SentinelState]:
 
 
 def build_every_mount_parent() -> StateGraph[SentinelState]:
-    """All four shapes in one graph, added out of node-id order, for the §8 ordering rule."""
+    """The shapes in one graph, added out of node-id order, for the §8 ordering rule."""
     return _parent(
-        ("zeta_direct", compiled_leg_child()),
+        ("zeta_builderless", builderless_leg()),
         ("mid_reached", reaching("mid_reached", compiled_leg_child())),
-        ("alpha_unchecked_direct", compiled_leg_child(checkpointer=False)),
+        ("alpha_unchecked_builderless", builderless_leg(checkpointer=False)),
         (
             "beta_unchecked_reached",
             reaching("beta_unchecked_reached", compiled_leg_child(checkpointer=False)),
         ),
+        ("gamma_direct", compiled_leg_child()),
     )
 
 
@@ -200,10 +230,10 @@ BEYOND_BMP_NAME = "\U0001f600"
 
 
 def build_unicode_mounts_parent() -> StateGraph[SentinelState]:
-    """Two direct mounts named so that only the ledger §6 comparator orders them right."""
+    """Two unexpanded mounts named so that only the ledger §6 comparator orders them right."""
     return _parent(
-        (HIGH_BMP_NAME, compiled_leg_child()),
-        (BEYOND_BMP_NAME, compiled_leg_child()),
+        (HIGH_BMP_NAME, builderless_leg()),
+        (BEYOND_BMP_NAME, builderless_leg()),
     )
 
 
@@ -303,6 +333,8 @@ class ClassLiar:
 PARENTS: dict[str, Callable[[], StateGraph[SentinelState]]] = {
     "direct": build_direct_mount_parent,
     "unchecked-direct": build_unchecked_direct_mount_parent,
+    "builderless": build_builderless_mount_parent,
+    "unchecked-builderless": build_unchecked_builderless_mount_parent,
     "reached": build_reached_mount_parent,
     "unchecked-reached": build_unchecked_reached_mount_parent,
     "every-mount": build_every_mount_parent,
@@ -332,14 +364,17 @@ __all__ = [
     "ClassLiar",
     "LegState",
     "build_armed_mount_parent",
+    "build_builderless_mount_parent",
     "build_direct_mount_parent",
     "build_every_mount_parent",
     "build_leg_child",
     "build_mounted_pregel",
     "build_reached_mount_parent",
+    "build_unchecked_builderless_mount_parent",
     "build_unchecked_direct_mount_parent",
     "build_unchecked_reached_mount_parent",
     "build_unicode_mounts_parent",
+    "builderless_leg",
     "compiled_leg_child",
     "reaching",
 ]

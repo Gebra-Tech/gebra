@@ -1,5 +1,6 @@
 gebra <gebra-version> — 
-tests.sample_workflows.sentinel_subgraphs:build_direct_mount_parent (extracted)
+tests.sample_workflows.sentinel_subgraphs:build_builderless_mount_parent 
+(extracted)
   identity                ir_version 1.0 | graph_version 
 sha256:4fc2d1f0b690c4a9... | extractor <gebra-version> | strict off
 
@@ -32,15 +33,15 @@ applied={"pure": true} | why=["string-annotation", "string-annotation",
 "sidecar"]
   extraction disclosure [subgraph-read-as-one-node]  [node legs]
     message                 node `legs` mounts or reaches a compiled subgraph 
-that this document carries as one node; its interior (child nodes, edges, entry,
-finish and state) was not read — child expansion is the named ir 1.x feature of 
-DEC-19's design register, not performed in ir_version 1.0/1.1 output. The set of
-mounts this document knows of is a lower bound, not a census: a subgraph 
-compiled with `checkpointer=False` and reached only from inside a node body is 
-invisible, and on the compiled-only path (INTROSPECTION-SPEC §4.3 rule 4), where
-no builder-level direct-mount read exists, every `checkpointer=False` child is. 
-On an uncompiled builder no `get_subgraphs()` read exists, so a subgraph that is
-not itself a node's bound object is invisible here whatever its checkpointer.
+that this document carries as one node (no-builder); it is not expanded under 
+this node — its interior (child nodes, edges, entry, finish and state) was not 
+read. The set of mounts this document knows of is a lower bound, not a census: a
+subgraph compiled with `checkpointer=False` and reached only from inside a node 
+body is invisible, and on the compiled-only path (INTROSPECTION-SPEC §4.3 rule 
+4), where no builder-level direct-mount read exists, every `checkpointer=False` 
+child is. On an uncompiled builder no `get_subgraphs()` read exists, so a 
+subgraph that is not itself a node's bound object is invisible here whatever its
+checkpointer.
 
 P-01 graph-well-formed — pass  [DEFENSIBLE]
   witness                 3 nodes reachable from START | 1 terminal node | no 

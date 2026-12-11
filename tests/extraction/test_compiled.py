@@ -57,6 +57,7 @@ from tests import substrate
 from tests.sample_workflows import sentinel_compiled as sc
 from tests.sample_workflows import sentinel_graph as sg
 from tests.sample_workflows import sentinel_routing as sr
+from tests.sample_workflows import sentinel_subgraphs as ss
 
 #: The names a level holds, as the declaration and writer tests read them: the channels the
 #: shapes below write and the node a ``Send`` names (DEC-44 §3.2's held-name test).
@@ -289,30 +290,35 @@ def test_a_graph_with_no_defaults_records_no_folding() -> None:
     assert _surfaces(extract(sc.build_ungated_graph())).folded_defaults == ()
 
 
-def test_a_discovered_subgraph_is_its_parent_node_and_the_document_is_complete() -> None:
-    """§4.1, ratified as DEC-19 and amended by DEC-36: the parent node only, disclosed.
+def test_a_discovered_subgraph_is_carried_by_its_node_or_disclosed() -> None:
+    """§4.1 (DEC-39): a mounted graph is its node's ``subgraph``, or that node alone, disclosed.
 
-    In 1.0/1.1 output a discovered subgraph is its parent node only — child nodes, child edges
-    and the child's own ``entry``/``finish``/Σ are not emitted — the discovered-parent set stays
-    in the provenance envelope, and the node is disclosed (``subgraph-read-as-one-node``) rather
-    than warned: such a document is complete, carries no §8 *warning* for the unexpansion, and
-    reaches the §8 strict-mode bar.
+    Either way the node is one vertex of its own level and no child id stands beside it, the
+    discovered-parent set stays in the provenance envelope, and neither document is warned: an
+    expanded mount is carried whole, and one left unexpanded is disclosed
+    (``subgraph-read-as-one-node``) rather than warned, so such a document is complete, carries
+    no §8 *warning* for the unexpansion, and reaches the §8 strict-mode bar.
 
     So the warning assertion is still the load-bearing one: a subgraph-bearing workflow emits
     **no** ``unsupported-construct``, because an IR that is complete must not say it is partial.
-    What DEC-36 added is the record beside it, which says the node's interior was not read.
     """
-    envelope = extract(sc.build_subgraph_parent())
+    expanded = extract(sc.build_subgraph_parent())
+    unexpanded = extract(ss.build_builderless_mount_parent().compile())
 
-    assert _surfaces(envelope).subgraphs == ("legs",)
-    assert [node.id for node in envelope.ir.nodes] == [
-        "legs",
-        "plan_step",
-        "summarize_step",
-    ]
-    assert not any("/" in node.id for node in envelope.ir.nodes)
-    assert _warnings_of(envelope, ExtractionWarningCode.UNSUPPORTED_CONSTRUCT) == ()
-    assert [(d.code, d.node) for d in envelope.disclosures] == [
+    for envelope in (expanded, unexpanded):
+        assert _surfaces(envelope).subgraphs == ("legs",)
+        assert [node.id for node in envelope.ir.nodes] == [
+            "legs",
+            "plan_step",
+            "summarize_step",
+        ]
+        assert _warnings_of(envelope, ExtractionWarningCode.UNSUPPORTED_CONSTRUCT) == ()
+    carried = expanded.ir.nodes[0].subgraph
+    assert carried is not None
+    assert [node.id for node in carried.nodes] == ["legs/book_leg", "legs/confirm_leg"]
+    assert expanded.disclosures == ()
+    assert unexpanded.ir.nodes[0].subgraph is None
+    assert [(d.code, d.node) for d in unexpanded.disclosures] == [
         (ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE, "legs")
     ]
 
@@ -324,18 +330,19 @@ def test_a_subgraph_bearing_workflow_reaches_the_strict_mode_bar() -> None:
     §8 makes "a warning-free extraction" part of the strict-mode bar. Under the ruling an
     unexpanded subgraph is not a defect, so a workflow that contains one must be able to be
     warning-free — otherwise every such workflow would sit permanently outside strict mode for
-    using a construct the substrate supports and ir 1.0 deliberately summarises.
+    using a construct the substrate supports and the document deliberately summarises.
 
     The one thing this graph *does* warn about is unrelated and expected: its nodes carry no
     declared contract, so the D-011 defaults apply and say so. That is the §4 annotation floor,
-    not a statement about the subgraph.
+    not a statement about the subgraph — here a hand-built ``Pregel``, which extraction leaves
+    unexpanded.
 
-    DEC-36 keeps the bar reachable by construction: the subgraph is now disclosed, and a
+    DEC-36 keeps the bar reachable by construction: the subgraph is disclosed, and a
     disclosure is not a warning — its code is in no warning vocabulary, it rides its own member,
     and it moves no exit code and no strict flag promotes it. The price PD-064 §7 states rather
     than hides: a strict run does not fail because this subgraph's interior was not checked.
     """
-    envelope = extract(sc.build_subgraph_parent(), cross_check=True)
+    envelope = extract(ss.build_builderless_mount_parent().compile(), cross_check=True)
 
     assert _cross_check(envelope).performed is True
     codes = {warning.code for warning in envelope.warnings}
@@ -1105,7 +1112,7 @@ def test_a_subgraph_getter_set_on_the_instance_is_never_called() -> None:
 
     Before EX-31 the gate's scan called this getter, and declined because it raised.
     """
-    compiled = sc.build_subgraph_parent()
+    compiled = ss.build_builderless_mount_parent().compile()
     ran: list[str] = []
 
     def _boom(*args: Any, **kwargs: Any) -> Any:

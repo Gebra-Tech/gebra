@@ -26,10 +26,11 @@ belong to other cards are named where they would go rather than left to be notic
   §3 precedence chain (decorator > tool-carried > sidecar > inference) over what it finds — so
   a node's ``annotations`` carries the resolved contract together with the ``retry_policy`` §3
   projects from the builder, and a node with neither carries none at all. **Digest
-  computation** (iii), through :mod:`gebra.extraction.digests`. And **subgraph disclosure**
-  (iv): a node whose bound object is itself a compiled graph is a directly mounted subgraph,
-  carried as that one node and disclosed (ratified — DEC-36; :func:`_read_mounted_subgraphs`).
-  Fragment discovery (i) is not wired at this level.
+  computation** (iii), through :mod:`gebra.extraction.digests`. And **subgraph expansion and
+  disclosure** (iv), through :mod:`gebra.extraction.children`: a node whose bound object is itself
+  a compiled graph is a directly mounted subgraph, carried with that graph as its ``subgraph`` —
+  read by these same rules — or, where it is left unexpanded, as that one node, disclosed with the
+  reason (ratified — DEC-39). Fragment discovery (i) is not wired at this level.
 * ``.channels``/state schema — read here, by :mod:`gebra.extraction.state`, which owns the
   §3 ``state`` row end to end (the type/reducer/optional projection, the §6.3 collapse, and
   the managed-value split that keeps those keys in provenance rather than in Σ).
@@ -64,6 +65,9 @@ shapes are still refused, because for each every other option is ruled out in te
   carry a declared target set only as read, so a holder this path does not read is refused by
   its type alone, empty or not — never emitted as ``kind: dynamic``, which would state that
   targets the author declared are not statically known.
+
+Inside an expanded child each of these is the child's refusal and not the parent's: the child is
+left unexpanded and disclosed (:mod:`gebra.extraction.children`).
 
 Everything else extracts. In particular ``StateNodeSpec.ends`` — which the substrate fills
 from ``destinations=`` **and from a ``Command[Literal[...]]`` return annotation** — is
@@ -102,7 +106,7 @@ labels are not its targets.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, NoReturn, TypeGuard, cast
 
@@ -114,12 +118,13 @@ from gebra.annotations.contract import NodeContract
 from gebra.annotations.inference import SourceCache
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.base import ObjectFamily, type_identity
-from gebra.extraction.contracts import resolve_node, state_schema_of
+from gebra.extraction.contracts import resolve_level_node, state_schema_of
 from gebra.extraction.digests import NodeDigests, digests_for
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     NO_GETTER_ON_A_BUILDER,
-    subgraph_disclosures,
+    UnexpandedMount,
+    unexpanded_mount_disclosures,
 )
 from gebra.extraction.envelope import ExtractedFrom, ExtractionEnvelope, RouterCodomain
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
@@ -127,8 +132,8 @@ from gebra.extraction.routing import RouterHint, declared_return_hint, spell_rou
 from gebra.extraction.runtime import DeclaredLimit, read_builder_declaration
 from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
 from gebra.extraction.state import read_state
-from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
-from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, node_id_from_names
+from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode, at_level
+from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, escape_segment, join_node_id
 from gebra.ir.models import (
     Annotations,
     ConditionalEdge,
@@ -140,6 +145,7 @@ from gebra.ir.models import (
     Runtime,
     SendEdge,
     StateField,
+    Subgraph,
     WorkflowIR,
     lowest_ir_version,
 )
@@ -173,8 +179,9 @@ def extract_builder(
     """Extract an uncompiled ``StateGraph`` into the core IR and its provenance envelope.
 
     The §3 rule set, and only it: topology, entry/finish wiring, and the per-node surfaces
-    the builder itself declares. Compiled-only surfaces are recorded absent (§2 dispatch
-    table, "§3 only"), never guessed.
+    the builder itself declares. The builder's own compiled-only surfaces are recorded absent
+    (§2 dispatch table, "§3 only"), never guessed; a graph it mounts is a compiled object, whose
+    own are read with it (:mod:`gebra.extraction.children`).
 
     Args:
         dispatch: The §2 classification decision. Its ``builder`` is the ``StateGraph`` §3
@@ -195,11 +202,13 @@ def extract_builder(
         the §3 reading's, then the graph-level declaration's (an ill-formed
         ``__gebra_runtime__``, a sidecar ``[runtime]`` object that differs from it), then the
         unmatched-key findings — which come last because they are the one sidecar fact that
-        cannot be known before the node set exists. The disclosures are one
-        ``subgraph-read-as-one-node`` record per directly mounted subgraph, in node-id order
-        (INTROSPECTION-SPEC §8; DEC-36) — this path's only subgraph read, since an uncompiled
-        builder has no ``get_subgraphs()`` to ask. ``runtime`` carries ``recursion_limit``
-        alone when a declaration resolves, and is absent otherwise.
+        cannot be known before the node set exists, every level's nodes included. Within the §3
+        reading, an expanded child's own warnings follow its parent's. The disclosures are one
+        ``subgraph-read-as-one-node`` record per directly mounted subgraph left unexpanded, at
+        any level, in node-id order (INTROSPECTION-SPEC §8; DEC-39) — the direct-mount read is
+        this path's only subgraph read, since an uncompiled builder has no ``get_subgraphs()``
+        to ask. ``runtime`` carries ``recursion_limit`` alone when a declaration resolves, and is
+        absent otherwise.
 
     Raises:
         ExtractionError: at the object boundary — a node name or a routing target with no
@@ -213,7 +222,7 @@ def extract_builder(
 
 @dataclass(frozen=True)
 class BuilderExtraction:
-    """The §3 extraction and the one fact the compiled path layers on that it cannot re-derive.
+    """The §3 extraction and the facts the compiled path layers on that it cannot re-derive.
 
     Attributes:
         envelope: What :func:`extract_builder` returns.
@@ -222,10 +231,13 @@ class BuilderExtraction:
             contradicts the declaration names it (ANNOTATION-API-SPEC §3) — and reading the
             builder's dictionary a second time to learn it would also report its findings
             twice.
+        unexpanded: The direct mounts left unexpanded, at every level. The compiled path
+            discloses them itself, since its own read may have seen the same nodes.
     """
 
     envelope: ExtractionEnvelope
     declared: DeclaredLimit | None
+    unexpanded: tuple[UnexpandedMount, ...] = ()
 
 
 def read_builder(
@@ -246,7 +258,9 @@ def read_builder(
             family=ObjectFamily.BUILDER,
         )
     annotations = SidecarReading() if sidecar is None else sidecar
-    reading = _read(builder, workflow=dispatch.workflow, sidecar=annotations)
+    reading = _Reading()
+    _read(builder, reading, workflow=dispatch.workflow, sidecar=annotations)
+    expand_mounts(reading, sidecar=annotations, path=((builder, None),))
     declaration = read_builder_declaration(builder, annotations)
     ir = reading.ir(
         None
@@ -266,15 +280,27 @@ def read_builder(
             *sidecar_warnings(annotations),
             *reading.warnings,
             *declaration.warnings,
-            *unknown_node_warnings(annotations, (node.id for node in ir.nodes)),
+            *unknown_node_warnings(annotations, _every_id(ir.nodes)),
         ),
-        disclosures=subgraph_disclosures(
-            direct=reading.mounted_subgraphs,
+        disclosures=unexpanded_mount_disclosures(
+            reading.unexpanded,
             reads_performed=(DIRECT_MOUNT_READ,),
             unseen=NO_GETTER_ON_A_BUILDER,
         ),
     )
-    return BuilderExtraction(envelope=envelope, declared=declaration.declared)
+    return BuilderExtraction(
+        envelope=envelope,
+        declared=declaration.declared,
+        unexpanded=tuple(reading.unexpanded),
+    )
+
+
+def _every_id(nodes: Sequence[Node]) -> Iterator[str]:
+    """Every node id of a document, its subgraph levels' included — what a sidecar can key."""
+    for node in nodes:
+        yield node.id
+        if node.subgraph is not None:
+            yield from _every_id(node.subgraph.nodes)
 
 
 class _NodeRead(NamedTuple):
@@ -290,7 +316,7 @@ class _NodeRead(NamedTuple):
 
 @dataclass
 class _Reading:
-    """What one pass over a builder has read so far.
+    """What one pass over a builder has read so far — one level of a document.
 
     A mutable collector rather than threaded return values, because four §3 rows contribute
     to overlapping outputs: ``.edges`` and ``.waiting_edges`` both produce ``normal`` edges
@@ -341,8 +367,20 @@ class _Reading:
     managed_state_keys: tuple[str, ...] = ()
     """The managed-value keys, for provenance — never members of Σ (§3, §7.3 item 4)."""
 
-    mounted_subgraphs: list[str] = field(default_factory=list)
-    """The node ids whose bound object is itself a compiled graph — §3 row (iv), disclosed."""
+    carrier: str | None = None
+    """The id of the node whose mounted graph this level is; ``None`` at the top level."""
+
+    prefix: tuple[str, ...] = ()
+    """The carrier's segments, which every id of this level begins with (IR-SPEC §3.8, §5.1)."""
+
+    subgraphs: dict[str, Subgraph] = field(default_factory=dict)
+    """The expanded children of this level, by carrier id — §3 row (iv)."""
+
+    unexpanded: list[UnexpandedMount] = field(default_factory=list)
+    """The direct mounts left unexpanded, here and beneath — §3 row (iv), disclosed."""
+
+    at: str | None = None
+    """The node whose routing is being read, so a refusal raised meanwhile can be placed."""
 
     warnings: list[ExtractionWarning] = field(default_factory=list)
     end_labelled: bool = False
@@ -359,21 +397,32 @@ class _Reading:
         location: Mapping[str, Any],
         ir_partial: bool,
         node: str | None = None,
+        of_the_level: bool = False,
     ) -> None:
-        """Record one ``unsupported-construct``, carrying its §8 row's four facts."""
-        self.warnings.append(
-            ExtractionWarning(
-                code=ExtractionWarningCode.UNSUPPORTED_CONSTRUCT,
-                message=f"{construct}: {why}",
-                node=node,
-                detail={
-                    "construct": construct,
-                    "location": dict(location),
-                    "why": why,
-                    "ir_partial": ir_partial,
-                },
-            )
+        """Record one ``unsupported-construct``, carrying its §8 row's four facts.
+
+        ``of_the_level`` says the record's subject is this level itself — its wiring, its
+        conditional entry — rather than a node of it, which is what a child's record then has to
+        name (§8, "A record about a child level"; DEC-48 §3.3). A record that names a node, in
+        ``node`` or in its ``location``, is placed by that node's full path already.
+        """
+        record = ExtractionWarning(
+            code=ExtractionWarningCode.UNSUPPORTED_CONSTRUCT,
+            message=f"{construct}: {why}",
+            node=node,
+            detail={
+                "construct": construct,
+                "location": dict(location),
+                "why": why,
+                "ir_partial": ir_partial,
+            },
         )
+        self.warnings.append(at_level(record, self.carrier) if of_the_level else record)
+
+    def shown(self, name: str, node_id: str) -> str:
+        """How this level's messages name a node: as its source does at the top level, and by its
+        full path inside a child, where the same name may stand at every level."""
+        return name if self.carrier is None else node_id
 
     def ir(self, runtime: Runtime | None = None) -> WorkflowIR:
         """Assemble the core IR from what was read (IR-SPEC §2.1).
@@ -382,7 +431,40 @@ class _Reading:
         carries ``recursion_limit`` alone, when a declaration resolves (§3, DEC-36), and is
         ``None`` — the slot absent — otherwise.
         """
-        nodes = tuple(
+        edges = self._edges()
+        return WorkflowIR(
+            # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28; DEC-39 §3.3): the lowest
+            # minor sufficient for what this document actually contains, which is "1.2" iff one
+            # of its nodes carries an expanded child, else "1.1" iff some
+            # `dynamic` edge was emitted — a router that declares no targets, or a node whose
+            # routing declaration this path does not read (DEC-45) — and "1.0" otherwise.
+            # Deriving it from the children and the edges that are written rather
+            # than from a flag on this collector means the stamp cannot disagree with the
+            # document — there is no second place to keep in step.
+            ir_version="1.2" if self.subgraphs else lowest_ir_version(edges),
+            entry=_collapse(self.entry),
+            finish=_collapse(self.finish),
+            state=self.state,
+            nodes=self._nodes(),
+            edges=edges,
+            runtime=runtime,
+        )
+
+    def subgraph(self, runtime: Runtime | None) -> Subgraph:
+        """This level as its carrier's ``subgraph`` (IR-SPEC §3.8): the same six members, under
+        the same rules, its ``runtime`` the caller's to read. An empty Σ is no ``state`` member
+        (DEC-43 §3.3), as at the top level."""
+        return Subgraph(
+            entry=_collapse(self.entry),
+            finish=_collapse(self.finish),
+            state=self.state,
+            nodes=self._nodes(),
+            edges=self._edges(),
+            runtime=runtime,
+        )
+
+    def _nodes(self) -> tuple[Node, ...]:
+        return tuple(
             Node(
                 id=node_id,
                 annotations=_annotations(
@@ -390,30 +472,17 @@ class _Reading:
                     self.contracts.get(node_id),
                     self.digests.get(node_id),
                 ),
+                subgraph=self.subgraphs.get(node_id),
             )
             for node_id in sorted(node.node_id for node in self.nodes)
         )
+
+    def _edges(self) -> tuple[Edge, ...]:
         normal = tuple(
             NormalEdge(kind="normal", **{"from": source}, to=target)
             for source, target in sorted(self.normal_edges)
         )
-        edges: tuple[Edge, ...] = (*normal, *self.conditional_edges)
-        return WorkflowIR(
-            # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28): the lowest minor
-            # sufficient for what this document actually contains, which is "1.1" iff some
-            # `dynamic` edge was emitted — a router that declares no targets, or a node whose
-            # routing declaration this path does not read (DEC-45) — and "1.0" otherwise.
-            # Deriving it from the edges rather
-            # than from a flag on this collector means the stamp cannot disagree with the
-            # document — there is no second place to keep in step.
-            ir_version=lowest_ir_version(edges),
-            entry=_collapse(self.entry),
-            finish=_collapse(self.finish),
-            state=self.state,
-            nodes=nodes,
-            edges=edges,
-            runtime=runtime,
-        )
+        return (*normal, *self.conditional_edges)
 
 
 def _collapse(wired: set[str]) -> str | tuple[str, ...]:
@@ -468,9 +537,20 @@ def _annotations(
     return Annotations.model_validate(members)
 
 
-def _read(builder: StateGraph[Any], *, workflow: object, sidecar: SidecarReading) -> _Reading:
-    """One pass over the builder — §3's table, row by row, in dependency order."""
-    reading = _Reading()
+def _read(
+    builder: StateGraph[Any],
+    reading: _Reading,
+    *,
+    workflow: object,
+    sidecar: SidecarReading,
+) -> None:
+    """One pass over the builder — §3's table, row by row, in dependency order.
+
+    ``reading`` says which level of the document the pass is for: an empty one for the top
+    level, one holding its carrier for an expanded child's. That level's own mounts are its
+    caller's to expand next (:func:`~gebra.extraction.children.expand_mounts`), so a refusal
+    raised here is this level's and no other's.
+    """
     _read_nodes(builder, reading, workflow=workflow)
     _read_node_specs(builder, reading, workflow=workflow)
     _read_edges(builder, reading, workflow=workflow)
@@ -479,9 +559,7 @@ def _read(builder: StateGraph[Any], *, workflow: object, sidecar: SidecarReading
     _read_state(builder, reading)
     _read_contracts(builder, reading, sidecar=sidecar)
     _read_digests(builder, reading)
-    _read_mounted_subgraphs(builder, reading)
     _warn_missing_wiring(reading)
-    return reading
 
 
 def _read_contracts(
@@ -493,9 +571,9 @@ def _read_contracts(
     "**contract attachment** — the innermost user callable is located by following
     ``functools.wraps``/``__wrapped__`` chains per ANNOTATION-API-SPEC §6, then
     ``__gebra_contract__`` and the DEC-08 shallow-inference patterns are read from it". Purpose
-    (iii), digest computation, is :func:`_read_digests`; purpose (iv), subgraph disclosure, is
-    :func:`_read_mounted_subgraphs`; purpose (i), fragment discovery, is not wired at this level
-    (see :func:`_read_digests`).
+    (iii), digest computation, is :func:`_read_digests`; purpose (iv), subgraph expansion, is
+    :func:`~gebra.extraction.children.expand_mounts`; purpose (i), fragment discovery, is not
+    wired at this level (see :func:`_read_digests`).
 
     :mod:`gebra.extraction.contracts` is the whole rule set; this is the seam that gives it
     the three things only a builder pass knows: the node id each contract is filed under, the
@@ -515,12 +593,13 @@ def _read_contracts(
     cache = SourceCache()
     for node in sorted(reading.nodes, key=_by_name):
         node_id = node.node_id
-        resolved = resolve_node(
+        resolved = resolve_level_node(
             node_id,
             getattr(node.spec, "runnable", None),
             sidecar_entry=sidecar.entries.get(node_id),
             state_schema=schema,
             cache=cache,
+            carrier=reading.carrier,
         )
         reading.contracts[node_id] = resolved.contract
         reading.warnings.extend(resolved.warnings)
@@ -553,45 +632,24 @@ def _read_digests(builder: StateGraph[Any], reading: _Reading) -> None:
             reading.digests[node_id] = digests
 
 
-def _read_mounted_subgraphs(builder: StateGraph[Any], reading: _Reading) -> None:
-    """``StateNodeSpec.runnable`` → the directly mounted subgraphs (§3 row 2, purpose iv).
-
-    §3's fourth purpose for this member, as DEC-36 §3.6 rules it for ``ir_version`` 1.0/1.1
-    output: "a bound object that is itself a ``langgraph.pregel.Pregel`` instance … is a
-    directly mounted subgraph and is disclosed". ir 1.0/1.1 carries it as this one node — no
-    child nodes, edges, ``entry``/``finish`` or Σ, and no derived boundary edge, which would land
-    inside ``graph_version`` (DEC-19 Ruling 1) — so this read changes no byte of the document:
-    it records the node id, and :func:`extract_builder` turns the list into
-    ``subgraph-read-as-one-node`` disclosures on the envelope, outside hash scope.
-
-    The concrete class, not ``PregelProtocol``, is DEC-36's ruling for this output (owner's
-    ruling at PD-064 §11 item 6): it is the stock class the §4.3 drawing gate admits and the one
-    the substrate's own ``checkpointer=False`` exclusion is keyed on. A non-``Pregel`` protocol
-    implementation mounted directly (``RemoteGraph``) is left to the compiled path's discovery,
-    which since DEC-44 §3.1 is the order's own read wherever a node's ``subgraphs`` holds one: the
-    ``RemoteGraph`` fails INTROSPECTION-SPEC §1 rule 3's key, so the order withholds the getter
-    of the level holding it.
-
-    This read sees what ``get_subgraphs()`` cannot — a subgraph compiled with
-    ``checkpointer=False`` mounted directly — and cannot see what the getter can: a subgraph a
-    node holds through a sequence, a lambda's ``deps`` or a closure. On an uncompiled builder it
-    is the only subgraph read there is, so every such subgraph goes unseen here, and the
-    disclosure says so.
-    """
-    for node in reading.nodes:
-        if _mounts_compiled_graph(getattr(node.spec, "runnable", None)):
-            reading.mounted_subgraphs.append(node.node_id)
-
-
 def _mounts_compiled_graph(bound: object) -> bool:
     """Whether ``bound`` is a ``langgraph.pregel.Pregel`` instance — the ruled ``isinstance``.
+
+    The direct-mount read (§3 row 2, purpose iv). It sees what ``get_subgraphs()`` cannot — a
+    subgraph compiled with ``checkpointer=False`` mounted directly — and cannot see what the
+    getter can: a subgraph a node holds through a sequence, a lambda's ``deps`` or a closure. On
+    an uncompiled builder it is the only subgraph read there is, so every such subgraph goes
+    unseen there, and each disclosure says so.
 
     The read DEC-36 §3.6 rules and A1-D36 measured, ``isinstance(runnable,
     langgraph.pregel.Pregel)``: a class check §1 rule 3 licenses, against the concrete class
     the §4.3 drawing gate admits and the substrate's own ``checkpointer=False`` exclusion is
     keyed on, so it classifies what compile-time discovery treats as a stock subgraph —
     a virtual subclass registered with ``Pregel.register``, or an object whose ``__class__``
-    answers ``Pregel``, included. Every stock compiled graph is one.
+    answers ``Pregel``, included. Every stock compiled graph is one. A non-``Pregel``
+    implementation of the Pregel protocol (``RemoteGraph``) is not, and is left to the compiled
+    path's discovery. What this read admits is expanded, or disclosed as left unexpanded, by
+    :func:`~gebra.extraction.children.expand_mounts`.
 
     Of the object itself it reads one attribute, ``__class__``, and calls nothing beyond that
     attribute access. **Its residual, measured** (``tests/extraction/test_disclosures.py`` pins
@@ -627,7 +685,7 @@ def _read_state(builder: StateGraph[Any], reading: _Reading) -> None:
     state = read_state(builder)
     reading.state = state.state
     reading.managed_state_keys = state.managed
-    reading.warnings.extend(state.warnings)
+    reading.warnings.extend(at_level(record, reading.carrier) for record in state.warnings)
 
 
 def _read_nodes(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
@@ -639,11 +697,23 @@ def _read_nodes(builder: StateGraph[Any], reading: _Reading, *, workflow: object
 
     Each name is taken as its built-in ``str`` reading (:func:`_source_text`) as it is read,
     and its spec with it, so the later rows neither sort, compare nor look up the name object.
+
+    §2's one content refusal is made here for an expanded child: a child with no node has
+    nothing to extract. The handed object's own empty node set is refused before any reading
+    begins (:mod:`gebra.extraction.dispatch`).
     """
     for name, spec in builder.nodes.items():
         text = _source_text(name)
-        node_id = _node_id(text, workflow=workflow, role="node name")
+        node_id = _node_id(text, prefix=reading.prefix, workflow=workflow, role="node name")
         reading.nodes.append(_NodeRead(text, node_id, spec))
+    if reading.carrier is not None and not reading.nodes:
+        raise ExtractionError.for_object(
+            workflow,
+            "the mounted graph's builder has no nodes, so there is nothing to extract: the IR "
+            "requires at least one node (IR-SPEC §2.1, INTROSPECTION-SPEC §2)",
+            reason=ExtractionErrorReason.EMPTY_NODE_SET,
+            family=ObjectFamily.COMPILED,
+        )
 
 
 def _read_node_specs(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
@@ -654,7 +724,9 @@ def _read_node_specs(builder: StateGraph[Any], reading: _Reading, *, workflow: o
     read at all, which is the same observable behaviour and one fewer attribute touched.
     """
     for name, node_id, spec in reading.nodes:
+        reading.at = node_id
         _read_declared_destinations(spec, name, node_id, reading, workflow=workflow)
+        reading.at = None
         policy = _project_retry_policy(spec.retry_policy, node_id, reading)
         if policy is not None:
             reading.retry_policies[node_id] = policy
@@ -730,13 +802,14 @@ def _read_declared_destinations(
     router's (the module docstring says why), so :func:`_emit_routing` is told so.
     """
     ends = getattr(spec, "ends", None)
-    declared = _declared_destinations(ends, name=name, workflow=workflow)
+    shown = reading.shown(name, node_id)
+    declared = _declared_destinations(ends, name=shown, workflow=workflow)
     if declared is None:
         _emit_unread_node_declaration(ends, node_id, reading)
         return
     if not declared:
         return
-    where = f"node {_source_text(name)!r}'s routing declaration"
+    where = f"node {_source_text(shown)!r}'s routing declaration"
     hint = _router_hint(spec, reading, where=where, node=node_id)
     path_map: dict[str, str] = {}
     seen_labels: set[str] = set()
@@ -1066,16 +1139,21 @@ def _read_edges(builder: StateGraph[Any], reading: _Reading, *, workflow: object
                 "through `entry`/`finish` node ids, and neither sentinel is a node id",
                 location={"edge": {"from": START, "to": END}},
                 ir_partial=True,
+                of_the_level=True,
             )
         elif source == START:
-            reading.entry.add(_node_id(target, workflow=workflow, role="entry wiring"))
+            reading.entry.add(
+                _node_id(target, prefix=reading.prefix, workflow=workflow, role="entry wiring")
+            )
         elif target == END:
-            reading.finish.add(_node_id(source, workflow=workflow, role="finish wiring"))
+            reading.finish.add(
+                _node_id(source, prefix=reading.prefix, workflow=workflow, role="finish wiring")
+            )
         else:
             reading.normal_edges.add(
                 (
-                    _node_id(source, workflow=workflow, role="edge source"),
-                    _node_id(target, workflow=workflow, role="edge target"),
+                    _node_id(source, prefix=reading.prefix, workflow=workflow, role="edge source"),
+                    _node_id(target, prefix=reading.prefix, workflow=workflow, role="edge target"),
                 )
             )
 
@@ -1089,38 +1167,52 @@ def _read_waiting_edges(builder: StateGraph[Any], reading: _Reading, *, workflow
 
     A group whose target is END contributes each source to ``finish`` instead, for the same
     reason the plain ``(x, END)`` pair does: END is a sentinel, not an edge target.
+
+    The record names the group as the builder does at the top level, and by full paths inside an
+    expanded child, which is what places it there (DEC-49 §3.6). A group no path places — no
+    source, and END or a name with no id for a target — names the child's level instead.
     """
     groups = sorted(
         (tuple(_source_text(source) for source in sources), _source_text(target))
         for sources, target in builder.waiting_edges
     )
     for sources, target in groups:
+        shown_sources: list[str] = []
         for source in sources:
-            source_id = _node_id(source, workflow=workflow, role="waiting-edge source")
+            source_id = _node_id(
+                source, prefix=reading.prefix, workflow=workflow, role="waiting-edge source"
+            )
+            shown_sources.append(reading.shown(source, source_id))
             if target == END:
                 reading.finish.add(source_id)
             else:
-                reading.normal_edges.add(
-                    (source_id, _node_id(target, workflow=workflow, role="waiting-edge target"))
+                target_id = _node_id(
+                    target, prefix=reading.prefix, workflow=workflow, role="waiting-edge target"
                 )
-        reading.warnings.append(
-            ExtractionWarning(
-                code=ExtractionWarningCode.BARRIER_FLATTENED,
-                message=(
-                    f"the all-of barrier on {list(sources)} → {target!r} was expanded to "
-                    f"{len(sources)} plain edges"
+                reading.normal_edges.add((source_id, target_id))
+        shown_target, placed = target, bool(sources)
+        if reading.carrier is not None and issubclass(type(target), str) and target != END:
+            # A group with no source refuses nothing, so its target may have no path to show.
+            path = _path_or_none(target, reading.prefix)
+            if path is not None:
+                shown_target, placed = path, True
+        record = ExtractionWarning(
+            code=ExtractionWarningCode.BARRIER_FLATTENED,
+            message=(
+                f"the all-of barrier on {shown_sources} → {shown_target!r} was expanded to "
+                f"{len(sources)} plain edges"
+            ),
+            detail={
+                "sources": tuple(shown_sources),
+                "target": shown_target,
+                "edges_expanded": len(sources),
+                "conservatism": (
+                    "P-04 path quantification and P-09 concurrency detection over the "
+                    "flattened form may over-report, never under-report"
                 ),
-                detail={
-                    "sources": tuple(sources),
-                    "target": target,
-                    "edges_expanded": len(sources),
-                    "conservatism": (
-                        "P-04 path quantification and P-09 concurrency detection over the "
-                        "flattened form may over-report, never under-report"
-                    ),
-                },
-            )
+            },
         )
+        reading.warnings.append(record if placed else at_level(record, reading.carrier))
 
 
 def _read_branches(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
@@ -1150,6 +1242,7 @@ def _read_branches(builder: StateGraph[Any], reading: _Reading, *, workflow: obj
                 _read_conditional_entry(spec, name, reading, workflow=workflow)
             else:
                 _read_router(spec, source, name, reading, workflow=workflow)
+                reading.at = None
 
 
 def _read_conditional_entry(
@@ -1188,6 +1281,7 @@ def _read_conditional_entry(
             "runtime and no entry wiring is statically knowable",
             location={"branch": name, "source": START},
             ir_partial=True,
+            of_the_level=True,
         )
         return
     where = f"entry router {_source_text(name)!r}"
@@ -1204,6 +1298,7 @@ def _read_conditional_entry(
             "`path_map` beside a `Literal` return hint",
             location={"branch": name, "source": START},
             ir_partial=True,
+            of_the_level=True,
         )
         return
     for declared_label, declared_target in declared:
@@ -1219,9 +1314,14 @@ def _read_conditional_entry(
                 f"{target!r}; `entry` names node ids, and no sentinel is one",
                 location={"branch": name, "source": START, "label": label},
                 ir_partial=True,
+                of_the_level=True,
             )
             continue
-        reading.entry.add(_node_id(target, workflow=workflow, role="conditional entry target"))
+        reading.entry.add(
+            _node_id(
+                target, prefix=reading.prefix, workflow=workflow, role="conditional entry target"
+            )
+        )
 
 
 def _read_router(
@@ -1262,8 +1362,10 @@ def _read_router(
     unread one has no carrier. The hint and the message prefix are read before ``ends``, for
     every router, so neither form adds a read of the routing callable or of a name.
     """
-    source_id = _node_id(source, workflow=workflow, role="router source")
-    where = f"router {_source_text(name)!r} on node {_source_text(source)!r}"
+    source_id = _node_id(source, prefix=reading.prefix, workflow=workflow, role="router source")
+    reading.at = source_id
+    shown = reading.shown(_source_text(source), source_id)
+    where = f"router {_source_text(name)!r} on node {shown!r}"
     hint = _router_hint(spec, reading, where=where, node=source_id)
     ends = spec.ends
     if ends is None:
@@ -1466,7 +1568,10 @@ def _emit_routing(
         if codomain:
             _record_codomain(reading, source_id, path_map, hint, condition=condition)
         return
-    relabelled = sorted(label for label, target in path_map.items() if label != target)
+    # A target is an id, which begins with its level's path; a label is the source's own word.
+    relabelled = sorted(
+        label for label, target in path_map.items() if "/".join((*reading.prefix, label)) != target
+    )
     if relabelled:
         reading.warn_unsupported(
             "send-template-labels-dropped",
@@ -1538,6 +1643,7 @@ def _warn_missing_wiring(reading: _Reading) -> None:
             "point is statically knowable",
             location={"sentinel": START},
             ir_partial=True,
+            of_the_level=True,
         )
     if not reading.finish and not reading.end_labelled:
         reading.warn_unsupported(
@@ -1546,6 +1652,7 @@ def _warn_missing_wiring(reading: _Reading) -> None:
             "is statically knowable",
             location={"sentinel": END},
             ir_partial=True,
+            of_the_level=True,
         )
 
 
@@ -1608,7 +1715,15 @@ def _path_map_target(
             ir_partial=True,
         )
         return None
-    return _node_id(target, workflow=workflow, role="path_map target")
+    return _node_id(target, prefix=reading.prefix, workflow=workflow, role="path_map target")
+
+
+def _path_or_none(name: str, prefix: tuple[str, ...]) -> str | None:
+    """:func:`_node_id`, with ``None`` for a name with no representable id rather than a refusal."""
+    try:
+        return join_node_id((*prefix, escape_segment(name)))
+    except NodeIdError:
+        return None
 
 
 def _is_exception_type(value: object) -> TypeGuard[type[BaseException]]:
@@ -1743,11 +1858,13 @@ def _refuse_label_collision(
     seen_labels.add(label)
 
 
-def _node_id(name: str, *, workflow: object, role: str) -> str:
+def _node_id(name: str, *, workflow: object, role: str, prefix: tuple[str, ...] = ()) -> str:
     """A source name as an IR node id — NFC-normalized, then percent-escaped (ledger §5).
 
     The one place a name becomes an id, so node ids and the references that point at them are
-    escaped by the same rule and compare by byte equality (§5.1).
+    escaped by the same rule and compare by byte equality (§5.1). ``prefix`` is the segments of
+    the carrier whose mounted graph declares the name — a child's id is its full path, wherever
+    it is written (IR-SPEC §3.8) — and is empty at the top level.
 
     A reference to a name that no node declares is *not* refused here: it is escaped and
     emitted, because "whether a reference resolves" is P-01's verdict (its
@@ -1756,7 +1873,7 @@ def _node_id(name: str, *, workflow: object, role: str) -> str:
     node id under any grammar, so no future build will carry it either.
     """
     try:
-        return node_id_from_names([name])
+        return join_node_id((*prefix, escape_segment(name)))
     except NodeIdError as error:
         raise ExtractionError.for_object(
             workflow,
@@ -1791,3 +1908,10 @@ def _by_name(node: _NodeRead) -> str:
 def _by_first(pair: tuple[str, Any]) -> str:
     """A ``(name, value)`` pair's sort key — the name alone, so the value is never compared."""
     return pair[0]
+
+
+# Imported last: the expansion reads each child by this module's `_read`, and a child's
+# compile-time surfaces through `gebra.extraction.compiled`, which imports this module. Not
+# imported where it is called, where it could find a copy of itself that this module's
+# extraction was not loaded with.
+from gebra.extraction.children import expand_mounts

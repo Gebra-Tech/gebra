@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canonical bytes and `graph_version` on §6.3's corollary for the members and, for the tokens, on
   no earlier document being able to carry one; it is measured here over the vendored corpus and
   every committed golden, each pinned unchanged. What this release does with the members is carry
-  them: `gebra.extract()` writes none of them, so what it produces is still `"1.0"` or `"1.1"`,
-  and no validator reads them.
+  them: `gebra.extract()` writes one, `subgraph` (card EX-21, under Changed), and no validator
+  reads any.
 - **`gebra.ir.down_project`**, the format-migration down-projection IR-SPEC §8 defines: the
   document with every extraction-populated construct above a given minor removed — `subgraph`,
   `barriers`, `codomain`, `managed` entries (the key with them) and the nodes beneath an
@@ -49,9 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1.0 and 1.1 document in a YAML or JSON file under the trees that hold IR goldens and
   fixtures, outside the vector directory — golden vector 001, the round-trip,
   extraction-conformance, parity and drift goldens, the stored pre-DEC-45 documents and every
-  corpus IR block, 128 documents — against the stamp, canonical byte length and
+  corpus IR block, 129 documents — against the stamp, canonical byte length and
   `graph_version` the released `gebra 0.2.0` computes for each, recorded in
-  `tests/ir/invariance-1.0-1.1.tsv`: under the 1.2 models each of the 125 with a
+  `tests/ir/invariance-1.0-1.1.tsv`: under the 1.2 models each of the 126 with a
   canonical form keeps its canonical bytes and digest, and round-trip golden 05's three surfaces
   keep the refusal PD-004 pins. No existing golden file changed; the absolute digest table of
   the IR tests grew by the twenty new authored documents, its 87 earlier rows unchanged.
@@ -121,7 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only, builders LangGraph's `compile()` turns down, builders the builder reading refuses at the
   boundary before the cross-check (each extracted to check that refusal and its reason), compiled
   graphs with no builder, LangChain runnables, and, on langgraph 1.0 and 1.1, two factories that
-  need a 1.2 API: 105 factories on langgraph 1.2.22, 103 on 1.0.10 and 1.1.10. Every extraction
+  need a 1.2 API: 109 factories on langgraph 1.2.22, 107 on 1.0.10 and 1.1.10. Every extraction
   runs inside the compiled path's guarded child, and the test pins per factory the record's
   outcome — performed, or declined with the opening words of its reason —, the delta keys of a
   divergence where one is warned, and what the extraction adds to each of the samples' 26
@@ -152,6 +152,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A compiled graph mounted as a node is extracted, and re-extracting an unchanged source that
+  mounts one moves its digest** (card EX-21; ratified DEC-39, DEC-48, DEC-49). A compiled
+  `StateGraph` that is a node's own bound object is written under that node as its `subgraph`:
+  its nodes under `parent/child` ids, its edges, its own `entry`, `finish` and state schema, and
+  a `runtime` where it has interrupt gates, a `checkpointer` of `True`, `False` or a saver, or a
+  `gebra.recursion_limit` declared on its builder. A graph it mounts is written under it the same
+  way, to any depth. The source may be a builder, or a compiled graph that still has its builder.
+  Nothing is added where the two levels meet: the mounting node keeps the contract and the edges
+  it had, and no edge joins them. A document that carries such a level is stamped `"1.2"`, which
+  the released `0.2.0` refuses to load; every other document is byte for byte what it was. Reading
+  a mounted graph runs no node, router or tool of it and takes no drawing
+  (`tests/never_invokes_audit.md`, EX-21's entry); a cross-check the caller asks for may still
+  draw it with the rest, behind the drawing gate, as before.
+  - *What stays one node.* A mounted graph that holds no `StateGraph` builder, one already being
+    read at an enclosing level, one whose `checkpointer` gives no value to read, and one extraction
+    refuses. Each is disclosed as `subgraph-read-as-one-node`, its `detail` carrying the `reason` —
+    `no-builder`, `re-entered`, `checkpointer-unreadable` or `child-refused`, the last with the
+    refusal's own code, message and place — where it carried `child_expansion`. A graph only
+    LangGraph's own discovery finds, one a node reaches through a sequence or a closure, say, is
+    disclosed as before at the top level; inside a mounted graph that discovery is not asked, so
+    a graph only it would find there is neither written nor disclosed.
+  - *No property checks a mounted graph's level, and no report says so.* The five validators read a
+    document's top level, where the mounted graph is one node, and an expanded one is no longer
+    disclosed, so a pass says nothing about what is inside it, and a report line such as "no node
+    declares a trigger effect tag" is said of the top level alone. Hand that graph's builder to
+    `gebra verify` to check it. `gebra display` draws it as one node.
+  - *Stored snapshots.* What this adds to the re-extraction of an unchanged source is a format
+    migration (IR-SPEC §8). Where it is all that differs from a stored 1.0 or 1.1 snapshot — a
+    source can also hold, at its top level, a routing declaration of card EX-37's, whose edge is a
+    workflow change — `gebra snapshot` records nothing and exits 2, `gebra diff` exits 0 and
+    reports that only the `ir_version` stamp moved, and a `gebra_freshness` test passes with a
+    warning that says the same. A mounted graph's level is in the digest and in no counter. So an
+    edit made inside one gets those same answers, in words that are then wrong ("no content
+    differs"), and the warning's remedy, re-stamping the definition, cannot be followed. Between two
+    1.2 documents such an edit makes `gebra snapshot` and `gebra diff` exit 2, each calling it a
+    defect of the diff engine, and the freshness test fail; a snapshot can be taken once the top
+    level changes too, and its label and the diff then carry that change alone.
+  - *Warnings and contracts.* A mounted graph's own extraction warnings join its parent's — a
+    `contract-defaulted` for each of its nodes that declares no contract among them, so a source
+    that had no warning can have some now. A warning about one of its nodes names it by its full
+    path, and one about the level carries the mounting node's id as `level` in its `detail`. A
+    sidecar entry keyed by such a path (`[nodes."search/rank"]`) applies to that node, where it was
+    reported `annotation-unknown-node`, and a compensation hook declared in the mounted graph's code
+    is written under the mounting node's path. A mounted graph's `checkpointer` that is none of
+    `None`, `True`, `False` and a saver is warned as `unsupported-construct`
+    (`checkpointer-outside-domain`) and written as no member. A mounted graph's `with_config`
+    binding is neither recorded, disclosed nor warned, neither its error-handler map nor its
+    folded node defaults are read, and a managed value it declares (`RemainingSteps`, say) is in
+    neither its state schema nor `managed_state_keys`.
+  - *Parents that raise now.* Outside the refusals above, what reading a mounted graph raises is
+    raised for the graph that mounts it, which extracted before. Such a mounted graph has a
+    `checkpointer` read that raises anything but `AttributeError`; an interrupt-list read, or a read
+    of its builder, that raises (a property of a subclass of LangGraph's compiled graph or of
+    `StateGraph`, say); a node name, edge end, branch name or state key that is no `str`; two node
+    names that are one name after Unicode normalization; or a retry policy, or a contract set by
+    hand past its own model, that the IR cannot hold. `gebra verify` exits 2 on such a parent.
+
+  `tests/extraction/golden/conformance/` gains `builder-subgraph` and `builder-subgraph-nested`. One
+  drift golden moves, `drawable-fidelity`, whose fixture mounts a compiled graph; the drawing
+  committed beside it does not.
 - **LangGraph 1.3 is a tested pairing: the matrix gains a fourth cell, on Python 3.11–3.13**
   (card GOV-19; VERSION-COMPAT §4's ceiling extension). langgraph 1.3.0 with langchain-core
   1.9.2 — the specification's resolution rule run on 2026-12-09, with langgraph-checkpoint

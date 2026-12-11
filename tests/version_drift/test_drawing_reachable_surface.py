@@ -72,7 +72,10 @@ TEST: Final = "test_drift_drawing_reachable_surface"
 #: the gate on admitted and foreign objects alike; DEC-44 §3.5 names the dispatch's, §4.1's and the
 #: contract walk's among them — each by the ``gebra`` function that makes it: the §2 dispatch's
 #: class checks and its ``builder`` read; the §4.1 reads of ``checkpointer``, the interrupt lists
-#: and ``node_error_handler_map``; the direct-mount read's class check; and the §3 contract walk's
+#: and ``node_error_handler_map``. Of an expanded child the first two are read too (EX-21), its
+#: ``checkpointer`` by ``_read_checkpointer``; what else of a child a function listed here reads,
+#: ``tests/extraction/test_child_tripwires.py`` pins. Beside them:
+#: the direct-mount read's class check; and the §3 contract walk's
 #: and the digest walk's reads of a bound object (``__dict__``, ``__wrapped__``, ``func``,
 #: ``afunc``, ``bound``, ``coroutine``) and their class checks. A record is allowed only when the
 #: nearest ``gebra`` or ``langgraph`` frame above the recorder is one of these: a ``langgraph``
@@ -85,6 +88,7 @@ ALLOWED: Final = frozenset(
         "gebra.extraction.compiled:_gate_ids",
         "gebra.extraction.compiled:_error_handlers",
         "gebra.extraction.builder:_mounts_compiled_graph",
+        "gebra.extraction.children:_read_checkpointer",
         "gebra.extraction.contracts:walk",
         "gebra.extraction.contracts:_inward",
         "gebra.extraction.contracts:_followable",

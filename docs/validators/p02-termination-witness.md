@@ -992,6 +992,9 @@ each is something a passing witness records rather than checks:
 * **Step-budget adequacy.** Form (b)'s justification is human prose. It is recorded, never
   evaluated.
 
+In this release a graph mounted as a node is one node to this check: the level the document may
+carry under that node — its nodes, edges, state and `runtime` — is not read.
+
 So the reading of a P-02 pass is "every simple cycle carries a declared bound", and the reading
 of a failure is "this cycle carries none" — a statement about the definition in front of you,
 not a prediction about a run. A graph that fails P-02 may well stop every time in practice; what

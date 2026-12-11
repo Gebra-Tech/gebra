@@ -10,8 +10,8 @@ mapping both share:
   document; the committed golden pins it.
 * **The builder-fidelity fold**: the drawing "equals the builder-derived IR after stripping
   the per-level ``__start__``/``__end__`` pseudo-nodes at every xray'd nesting level".
-  Under ``xray`` the drawing expands *inside* the subgraphs the builder-derived IR carries
-  as single parent nodes (DEC-19), so the two readings meet at builder granularity:
+  Under ``xray`` the drawing expands *inside* the subgraphs that are one node at the
+  builder-derived IR's top level (DEC-39), so the two readings meet at builder granularity:
   :func:`folded_topology` folds every drawn id to its top-level segment, routes
   START/END incidences to ``entry``/``finish``, and drops a subgraph-internal edge (both
   endpoints expanded and folding to one node) as an artifact of the expansion with no

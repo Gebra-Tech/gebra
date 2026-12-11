@@ -264,7 +264,7 @@ that verb cannot return that code.
 |---|---|---|---|
 | `verify` | the gate passed — no FATAL or ERROR finding, and no strict promotion | the gate failed — a FATAL or ERROR finding, or a WARNING promoted by a strict policy | no verdict was reached: the subject would not resolve, extraction was refused, the document did not validate, or a validator was missing |
 | `snapshot` | the store call completed — a snapshot was recorded, or nothing moved and nothing was recorded | recording was refused because the run that decides eligibility carried a FATAL finding | the subject would not resolve, the eligibility run reached no verdict, or the store refused the write |
-| `diff` | the comparison completed, whether or not anything moved — a pair differing in its `ir_version` stamp alone is exit `0` too, with or without `--exit-code` | **only with `--exit-code`**: the comparison completed and the two sides differ in content | either side would not resolve, a stored snapshot failed its digest check, or the engine found neither a delta nor a stamp move for two differing digests — a build defect, reported on stderr and never as a clean run |
+| `diff` | the comparison completed, whether or not anything moved — a pair differing in its `ir_version` stamp alone is exit `0` too, with or without `--exit-code` | **only with `--exit-code`**: the comparison completed and the two sides differ in content the diff reads | either side would not resolve, a stored snapshot failed its digest check, or the engine found neither a delta nor a stamp move for two differing digests — a build defect, reported on stderr and never as a clean run |
 | `display` | the diagram was emitted | *never* — `display` reaches no verdict and reports no difference | the subject would not resolve, or an overlay report was refused |
 | `history` | the history was listed, including an empty history from a store that does not exist | *never* — a listing is not a verdict | the store index was unreadable, or a window argument named a version the history does not hold |
 
@@ -356,9 +356,10 @@ different reasons.
 - **A build defect a verb detects is exit `2` too**, with the fact on stderr and the same
   invitation, minus the traceback. The one named case: `gebra diff` over two documents whose
   digests differ while the engine reports neither a delta nor an `ir_version` stamp move — a
-  coverage defect in the diff engine, which no document this release produces can reach, and
-  which is guarded rather than assumed away. `--exit-code` does not turn it into a `1`: no
-  comparison was reached.
+  coverage defect in the diff engine, guarded rather than assumed away. Two documents that differ
+  only inside a graph mounted as a node reach it, because in this release the diff does not read
+  that level; that pair needs no bug report, and `gebra snapshot` refuses it with exit `2` too.
+  `--exit-code` does not turn it into a `1`: no comparison was reached.
 - **An `--output` file that cannot be written is exit `2`**, naming the path. The run may have
   reached a verdict, but the artifact was not delivered where you asked; it is not rerouted to
   stdout, which the invocation asked to keep clean.
@@ -539,9 +540,9 @@ When the subject is extracted from a live workflow, extraction says what it coul
 what it filled in on your behalf, and the run carries that beside the verdict. The **warnings**
 are INTROSPECTION-SPEC §8's closed taxonomy — a contract slot inferred or defaulted, a construct
 extraction cannot map — and the **disclosures** are facts about what the document does not
-contain: a node that mounts a compiled subgraph is read as one node and its interior is not read
-(`subgraph-read-as-one-node`), and a limit bound with `with_config` and declared nowhere is not a
-witness (`recursion-limit-bound-without-justification`). Every note arrives on stderr, in the
+contain: a node whose mounted or reached subgraph extraction did not expand is read as one node
+and its interior is not read (`subgraph-read-as-one-node`), and a limit bound with `with_config`
+and declared nowhere is not a witness (`recursion-limit-bound-without-justification`). Every note arrives on stderr, in the
 order extraction emitted it, the warnings under `extraction warning` and then the disclosures
 under `extraction disclosure` — so a log searched for warnings never counts a disclosure. The run
 report carries the same records as `extraction_notes`: the human surface shows them in a block of
@@ -612,7 +613,7 @@ A compiled graph that still has its builder is read from the builder. LangGraph 
 the compiled graph, and comparing that drawing with the builder's reading — the
 **cross-check** — reports a topology on which the two disagree as a
 `builder-compiled-divergence` extraction warning; a builder edited after `compile()` is one way
-they come to disagree. The drawing is LangGraph's code, not gebra's: a provenance gate decides
+they come to disagree. Inside a graph mounted as a node nothing is compared. The drawing is LangGraph's code, not gebra's: a provenance gate decides
 first whether to take it, and declines a graph that holds objects it does not admit, and a
 drawing the gate admits can still run code of yours at the positions
 `tests/never_invokes_audit.md` lists. So no verb takes it by default: without `--cross-check`
@@ -866,7 +867,9 @@ its line says `(targets not statically known)` in that position rather than leav
 (a changed `dynamic` line carries the guard alone). One pair renders no section at all and is
 still not "nothing moved": two documents that differ in their `ir_version` stamp and in nothing
 else print one line saying so — the stamp is inside the digest and outside every counter — and
-exit `0` even under `--exit-code`, because no content differs.
+exit `0` even under `--exit-code`, because, the stamp aside, nothing the diff reads differs. It
+does not read the nodes and edges of a graph mounted as a node, so a 1.0 or 1.1 document beside the 1.2 extraction
+of the same workflow prints that line even after an edit inside the mounted graph.
 
 **No diff is labelled safe or breaking, on any surface, at any severity.** Classifying an
 evolution step is property P-12 `evolution-safety`, which has no validator in this release; the

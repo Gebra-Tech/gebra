@@ -221,8 +221,8 @@ class CompiledSurfaces(ExtractionModel):
     """The §4.1 compiled-level facts that ir 1.0 has no slot for, plus the cross-check record.
 
     §4.1 names two facts outright as provenance-only — ``node_error_handler_map`` and
-    folded-defaults resolution — and records the parents subgraph discovery found, whose
-    children ir 1.0/1.1 does not emit (see :mod:`gebra.extraction.compiled` for why). A
+    folded-defaults resolution — and records the parents subgraph discovery found, whether or
+    not the document carries their children (see :mod:`gebra.extraction.compiled`). A
     ``with_config`` recursion-limit binding is provenance too (DEC-36 §3.3): it never fills
     ``runtime.recursion_limit``, so it is recorded here, with what it did beside the
     declarations.
@@ -237,8 +237,8 @@ class CompiledSurfaces(ExtractionModel):
             read of each node's ``subgraphs`` (``node-subgraphs``; DEC-44 §3.1): the compiled
             level's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when
             neither read ran — the getter withheld with no order's read possible, or missing or
-            unreadable. It is **not** the disclosure: ir 1.0/1.1
-            carries each subgraph as its parent node only, and every parent read as one node
+            unreadable. It is **not** the disclosure: a parent named here may carry its
+            graph as its ``subgraph``, and every parent left as one node
             is disclosed by a ``subgraph-read-as-one-node`` record in
             :attr:`ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over
             the union of this tuple and the builder's direct-mount read — a node whose bound
@@ -290,13 +290,13 @@ class ExtractedFrom(ExtractionModel):
             ANNOTATION §2 requires the **absolute** path; resolving to one is the sidecar
             loader's step, and this field is the carrier that step writes to — the constraint
             is not enforced here, where there is nothing yet to resolve it against.
-        managed_state_keys: The managed-value state keys the source declared
+        managed_state_keys: The managed-value state keys the source declared at its top level
             (``RemainingSteps`` and its kind), in declaration order, under the names the
-            schema gave them. INTROSPECTION §3 puts them exactly here: "ir 1.0 has no managed
-            marker slot — extraction records presence in provenance as P-02 corroborating
-            evidence only", which §7.3 item 4 restates as "lands only in provenance, not the
-            core IR". A **provenance** field rather than a warning because §8's vocabulary is
-            closed and carries no row for a managed value: borrowing one would put every
+            schema gave them; a mounted graph's are not recorded. INTROSPECTION §3 puts them
+            exactly here: "ir 1.0 has no managed marker slot — extraction records presence in
+            provenance as P-02 corroborating evidence only", which §7.3 item 4 restates as
+            "lands only in provenance, not the core IR". A **provenance** field rather than a
+            warning because §8's vocabulary is closed and carries no row for a managed value: borrowing one would put every
             graph that declares ``RemainingSteps`` outside the strict-mode bar for using a
             construct the substrate supports and the IR simply does not mirror.
         router_codomains: The router codomains INTROSPECTION §6 has extraction read and record

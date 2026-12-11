@@ -859,7 +859,7 @@ def build_graph_model(ir: WorkflowIR, *, carry_unresolved_references: bool = Fal
     authored at. On an ir 1.0 document the set is empty and every result is what it was.
 
     Args:
-        ir: A validated workflow at ``ir_version`` ``"1.0"`` or ``"1.1"``.
+        ir: A validated workflow at any admitted ``ir_version``.
         carry_unresolved_references: Materialize each unresolved reference as a vertex and
             insert the incidence anyway, the way an ``nx`` ``add_edge`` auto-vivifies.
 

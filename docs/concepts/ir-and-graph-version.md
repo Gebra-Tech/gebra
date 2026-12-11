@@ -87,11 +87,11 @@ level, `/` between them (§5.1). The root graph contributes no segment; a top-le
 is just its name.
 
 One scoping note before the grammar, because the grammar is wider than what this release
-emits: `ir_version` 1.0 and 1.1 carry a discovered subgraph as its **parent node only** — no
-child nodes and no child edges — so the multi-segment ids extraction produces today come from
-LCEL fragment nesting rather than from nested `StateGraph`s. Child-topology expansion is a
-recorded limitation of this build, not something being described ahead of time; it is listed
-as such in `docs/governance/EXTRACTOR-API-FREEZE.md`.
+emits. The multi-segment ids extraction produces come from two places: LCEL fragment nesting,
+and a compiled `StateGraph` mounted directly as a node, whose own nodes (`booking/search`) stand
+in that node's `subgraph` rather than in the document's `nodes`. A mounted graph extraction
+leaves unexpanded, and a subgraph a node reaches any other way, is carried as its **parent node
+only** — no child nodes and no child edges.
 
 Two rules make an id safe to split and safe to compare. A source name containing the delimiter
 is percent-escaped — `/` becomes `%2F` and `%` becomes `%25`, and nothing else is escaped —
@@ -480,11 +480,11 @@ to identical documents and carry identical versions (§6.6).
 Two minors exist. `ir_version` `"1.1"` adds a fourth edge kind, `dynamic`, for a source whose
 target set is not statically knowable — a router that declares no targets (§8; DEC-28), or,
 since DEC-45, a node whose routing declaration extraction does not read. `gebra.extract()` stamps
-`"1.1"` only if the document actually contains such an edge, and `"1.0"` otherwise — §8's
-minimal-stamping rule, which binds **emitters** and not documents (a hand-written document may stamp
-higher; see the floor below). In this release a 1.1 document is **extracted, verified, snapshotted
-and diffed** like any other: P-01, P-02, P-04 and P-06 read the `dynamic` edge under one ruled
-convention, described in
+`"1.1"` only if the document actually contains such an edge (`"1.2"` if a node of it carries a
+mounted graph, below), and `"1.0"` otherwise — §8's minimal-stamping rule, which binds
+**emitters** and not documents (a hand-written document may stamp higher; see the floor below). In
+this release a 1.1 document is **extracted, verified, snapshotted and diffed** like any other:
+P-01, P-02, P-04 and P-06 read the `dynamic` edge under one ruled convention, described in
 [the extraction tutorial](../tutorials/extract-your-first-ir.md#a-dynamic-edge-and-what-the-validators-make-of-it)
 (P-08 reads no edge), and a diff carries it as an edge with no target —
 [the snapshot guide](../guides/snapshot-diff-and-evolution.md#a-router-with-no-declared-targets)
@@ -497,9 +497,10 @@ and its `barriers` (all-of groups over its in-edges); a router edge's declared `
 `%assign[…]`, `%each[…]` and `%leaf[…]`. A document needs `"1.2"` if any of them is present at
 any level — an empty `barriers`, or a `codomain` equal to its edge's `path_map` keys, is absence
 (§6.3). In this release the models load, canonicalize and digest such a document and floor its
-stamp like any other, and `gebra.extract()` writes none of the 1.2 members: every document it
-produces is `"1.0"` or `"1.1"`. The members are carried in the document and its digest; no
-validator reads them in this release.
+stamp like any other, and `gebra.extract()` writes one of the 1.2 members: `subgraph`, for a
+compiled `StateGraph` mounted directly as a node. The members are carried in the document and its
+digest; no validator reads them in this release, so a mounted graph's own nodes and edges are not
+checked.
 
 **The stamp has a floor, and the floor is your document's own constructs** (§2.5 note 7;
 DEC-34). `ir_version` must be at least the lowest minor the document needs, so a file stamped

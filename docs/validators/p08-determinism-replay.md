@@ -186,9 +186,8 @@ the result type cannot drift apart.
 !!! note "`run_property` versus `verify()`"
 
     `run_property` is the single-property dispatch, which is what a page about one validator wants.
-    A whole run goes through `verify()`, which additionally derives the gate, answers for all
-    thirteen catalog properties, and refuses a document whose `ir_version` this build's validators
-    are not defined over — a tool error, exit `2`, no verdict (§0.2).
+    A whole run goes through `verify()`, which additionally derives the gate and answers for all
+    thirteen catalog properties.
     [Verify and interpret](../tutorials/verify-and-interpret.md) works through a full run.
 
 ## A failure names the node and the form it declared
@@ -1042,8 +1041,8 @@ slots, and about nothing else. Six things stay firmly on the far side of that li
   makes no model call. A node that calls one and declares neither `external` nor `network` is
   recorded as `pure-local-computation`, and P-08 raises nothing — which makes the accuracy of your
   effect tags part of what this pass rests on.
-* **An empty ledger is not a clean bill of health.** The vacuous pass says the document declared no
-  determinism, and that is all it says. A workflow full of unclaimed model calls passes P-08
+* **An empty ledger is not a clean bill of health.** The vacuous pass says that no node in the
+  document's own `nodes` declared determinism, and that is all it says. A workflow full of unclaimed model calls passes P-08
   trivially, because P-08 checks claims.
 * **The claim class is HEURISTIC, and that is not a hedge.** It is the honest label for an advisory
   lint with no proof obligation behind it. Every finding carries it, every co-finding carries it,
@@ -1053,8 +1052,11 @@ slots, and about nothing else. Six things stay firmly on the far side of that li
   observing a running agent is a different tool's job, and the specification says so rather than
   leaving the gap implied.
 
-So the reading of a P-08 pass is "every determinism claim in this document pins what a claim of that
-kind has to pin", and the reading of a failure is "here is a claim that does not, and here is the
+In this release a graph mounted as a node is one node to this check: the level the document may
+carry under that node — its nodes, edges, state and `runtime` — is not read.
+
+So the reading of a P-08 pass is "every determinism claim in the document's own `nodes` pins what a
+claim of that kind has to pin", and the reading of a failure is "here is a claim that does not, and here is the
 half that is missing" — a statement about the declarations in front of you, not a prediction about a
 run. That is still worth having: an unpinned determinism claim on a model call is a promise nothing
 in the definition backs, and a document is a much cheaper place to notice that than a replay that

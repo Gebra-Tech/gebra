@@ -169,7 +169,11 @@ router with an empty `path_map`, or a node whose `destinations=` holds a dict ke
 `deque` or a type extraction does not read, extracts with an edge the earlier releases did not
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
 S move; the CHANGELOG entry names the shapes). Such a re-snapshot records
-that S move once.
+that S move once. A graph mounted as a node is another case, and one this release does not record:
+extraction now writes the mounted graph's nodes and edges too, which moves the digest and no
+counter. So where the stored snapshot is an earlier release's, `gebra snapshot` refuses the
+unedited workflow's re-snapshot, with exit `2`; and it refuses the same way an edit made inside
+the mounted graph alone. The counters and the diff below read the document's top level.
 
 The digest is a content hash of the core IR and of nothing else — the envelope that carries
 the label and the provenance is outside the scope, which is why the recomputed digest above
@@ -913,8 +917,12 @@ the remedy the recorder honours: re-stamp the working definition to the stored s
 it after a real change (leading with whichever the direction admits — an extraction never
 over-stamps, so a stored snapshot that carries the higher stamp cannot be matched by
 re-extracting). In CI the `gebra_freshness` item passes on it and surfaces that summary as a
-warning, for the same reason `gebra diff --exit-code` exits `0` on the pair: the definition did
-not change. A stale outcome names which of S, F and E moved and stops there; it grades nothing.
+warning, for the same reason `gebra diff --exit-code` exits `0` on the pair: no counter moves on
+it. One such pair is more than a stamp. Extraction now writes a mounted graph's nodes and edges,
+at `ir_version` 1.2, which move the digest and no counter, so a workflow whose top level is as it
+was recorded answers `restamped` beside a 1.0 or 1.1 snapshot whether or not the mounted graph was
+edited. Re-stamping is no remedy there, because that document cannot be stamped lower; recording
+it after the top level changes is. A stale outcome names which of S, F and E moved and stops there; it grades nothing.
 
 In CI this runs through the pytest plugin as `@pytest.mark.gebra_freshness`, which fails its
 item when the store has fallen behind, or as the `gebra_freshness` fixture when you would rather

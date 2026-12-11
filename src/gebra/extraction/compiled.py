@@ -101,18 +101,19 @@ The two call sites are then graded differently, because their costs are:
   usable one. What remains — a gated drawing of a stock ``Pregel`` — still reaches that
   ``Pregel``'s own channels, and *that* residue is pinned by a named test rather than narrated.
 
-**A subgraph is carried as its parent node, and every parent read as one node is disclosed**
-(ratified — DEC-19, 2026-08-03; its Ruling 1 amended by DEC-36, 2026-10-28). In ``ir_version``
-1.0/1.1 output a compiled subgraph is its parent node only: child nodes, child edges and the
-child's own ``entry``/``finish``/Σ are not emitted, and no boundary edge is derived or invented —
-one would land inside ``graph_version``. What the amendment adds is that the reader is told:
-each parent a subgraph read finds gets a ``subgraph-read-as-one-node`` disclosure on the
-envelope's ``disclosures`` member (:mod:`gebra.extraction.disclosures`), stating that its
-interior was not read. A disclosure is not a §8 warning, so a subgraph-bearing extraction carries
-exactly the warnings it carried before, still reaches the §8 strict-mode bar, moves no exit code
-and is promoted by no strict flag — and so a strict run does not fail because a mounted
-subgraph's interior was not checked, which is the fact the disclosure exists to state. The
-disclosed set is the union of the reads (DEC-36 §3.6): the builder's direct-mount read — a
+**A direct mount is its node's subgraph where it can be expanded, and any other parent a read
+finds is one node, disclosed** (ratified — DEC-19, 2026-08-03; its Ruling 1 amended by DEC-36,
+2026-10-28, and DEC-39, 2026-11-03). A node bound to a compiled graph whose builder can be read
+carries that graph as its ``subgraph``, read by the §3 rules (:mod:`gebra.extraction.children`);
+no boundary edge is derived or invented — one would land inside ``graph_version``. A compiled
+subgraph that is not expanded is its parent node only: child nodes, child edges and the child's
+own ``entry``/``finish``/Σ are not emitted, and the reader is told: each such parent a subgraph
+read finds gets a ``subgraph-read-as-one-node`` disclosure on the envelope's ``disclosures``
+member (:mod:`gebra.extraction.disclosures`), stating that its interior was not read. A
+disclosure is not a §8 warning: it leaves the §8 strict-mode bar in reach, moves no exit code and is promoted by no strict flag — and so a strict run does not fail
+because a subgraph's interior was not checked, which is the fact the disclosure exists to state.
+The disclosed set is what is left unexpanded of the union of the reads (DEC-36 §3.6): the
+builder's direct-mount read — a
 node whose bound object is a ``langgraph.pregel.Pregel`` instance, read in
 :mod:`gebra.extraction.builder` on both paths that have a builder — and §4.1's discovered
 parents, which the substrate computed at compile time through sequences, lambda ``deps`` and
@@ -181,6 +182,7 @@ from gebra.extraction.disclosures import (
     node_id_order,
     split_subgraph_disclosures,
     subgraph_disclosures,
+    unexpanded_mount_disclosures,
 )
 from gebra.extraction.envelope import (
     CompiledSurfaces,
@@ -198,7 +200,7 @@ from gebra.extraction.runtime import (
 )
 from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
-from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, node_id_from_names
+from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, escape_segment, join_node_id
 from gebra.ir.models import (
     Annotations,
     Checkpointer,
@@ -277,8 +279,8 @@ def extract_compiled(
     Returns:
         The envelope: the core IR (now carrying the ``runtime`` block §4.1 makes Full-knowable
         at this level), its provenance including the §4 compiled-only facts, the warnings, and
-        one ``subgraph-read-as-one-node`` disclosure per node read as one node — over the union
-        of the builder's direct-mount read and §4.1's discovery when a builder is reachable, over
+        one ``subgraph-read-as-one-node`` disclosure per node left as one node — of the union
+        of the builder's direct-mount read and §4.1's discovery when a builder is reachable, of
         the discovery's parents alone when it is not (DEC-36 §3.6); the discovery is
         ``get_subgraphs()``, or the order's own read where §1 rule 3's order withholds the getter
         (DEC-44 §3.1).
@@ -326,21 +328,33 @@ def _extract_builder_primary(
     else:
         check, divergences = _not_requested(), ()
     discovery = _discover_subgraphs(dispatch.workflow)
-    # DEC-36 §3.6's union, with DEC-44 §3.1's read beside the getter: the builder reading's
-    # direct mounts and the discovered parents, one record per node naming the read(s) that saw
-    # it; any record of another code passes through. A getter that was withheld or could not be
-    # read is not recorded as a read that ran. The binding record, when there is one, is
-    # graph-scoped and so comes first in the §8 order.
-    direct, others = split_subgraph_disclosures(inner.disclosures)
+    # The mounts left unexpanded (DEC-39 §3.4), over DEC-36 §3.6's union with DEC-44 §3.1's read
+    # beside the getter: one record per node, naming the read(s) that saw it. A direct mount the
+    # builder reading left unexpanded carries its reason; a parent only the discovery saw is
+    # disclosed as it was in 1.0/1.1 output; and a node whose child this document carries is
+    # disclosed by neither. Any record of another code passes through. A getter that was withheld
+    # or could not be read is not recorded as a read that ran. The binding record, when there is
+    # one, is graph-scoped and so comes first in the §8 order.
+    reads_performed = (DIRECT_MOUNT_READ, *discovery.reads)
+    unexpanded, others = split_subgraph_disclosures(inner.disclosures)
+    expanded = tuple(node.id for node in ir.nodes if node.subgraph is not None)
     disclosures = in_disclosure_order(
         (
             *others,
             *runtime.binding.disclosures,
-            *subgraph_disclosures(
-                direct=direct,
+            *unexpanded_mount_disclosures(
+                extraction.unexpanded,
                 discovered=discovery.parents,
                 discovered_by=discovery.read,
-                reads_performed=(DIRECT_MOUNT_READ, *discovery.reads),
+                reads_performed=reads_performed,
+                unseen=discovery.unseen,
+            ),
+            *subgraph_disclosures(
+                discovered=tuple(
+                    node for node in discovery.parents if node not in (*unexpanded, *expanded)
+                ),
+                discovered_by=discovery.read,
+                reads_performed=reads_performed,
                 unseen=discovery.unseen,
             ),
         )
@@ -454,9 +468,13 @@ def _checkpointer(compiled: object) -> Checkpointer | None:
 
 
 def _read_interrupts(
-    compiled: object, node_ids: Sequence[str]
+    compiled: object, node_ids: Sequence[str], prefix: tuple[str, ...] = ()
 ) -> tuple[Interrupts | None, tuple[ExtractionWarning, ...]]:
     """``interrupt_before_nodes``/``interrupt_after_nodes`` → ``runtime.interrupts`` (§4.1).
+
+    ``node_ids`` are the nodes of the object's own level, which is all the ``All`` sentinel
+    names, and ``prefix`` the segments its ids begin with: empty for the object handed to
+    ``extract()``, the carrier's for an expanded child (:mod:`gebra.extraction.children`).
 
     §4.1 states three rules and all three are here: the ``All`` sentinel (the literal ``"*"``)
     "MUST be expanded to the full extracted node-id list (a static, Full-knowable expansion)";
@@ -474,8 +492,8 @@ def _read_interrupts(
     licenses; carrying what the source declared is the only reading that cannot diverge.
     """
     warnings: list[ExtractionWarning] = []
-    before = _gate_ids(compiled, "interrupt_before_nodes", node_ids, warnings)
-    after = _gate_ids(compiled, "interrupt_after_nodes", node_ids, warnings)
+    before = _gate_ids(compiled, "interrupt_before_nodes", node_ids, warnings, prefix)
+    after = _gate_ids(compiled, "interrupt_after_nodes", node_ids, warnings, prefix)
     if not before and not after:
         return None, tuple(warnings)
     return Interrupts(before=before or None, after=after or None), tuple(warnings)
@@ -486,6 +504,7 @@ def _gate_ids(
     attribute: str,
     node_ids: Sequence[str],
     warnings: list[ExtractionWarning],
+    prefix: tuple[str, ...],
 ) -> tuple[str, ...]:
     """One interrupt gate list as sorted node ids, expanding the ``All`` sentinel."""
     declared = getattr(compiled, attribute, ())
@@ -529,7 +548,7 @@ def _gate_ids(
                 )
             )
             continue
-        node_id = _safe_node_id(name)
+        node_id = _safe_node_id(name, prefix)
         if node_id is None:
             warnings.append(
                 _unsupported(
@@ -570,8 +589,8 @@ class _Discovery:
 def _discover_subgraphs(compiled: object) -> _Discovery:
     """§4.1's discovery: the node ids that carry a discovered subgraph, keyed first (DEC-44 §3.1).
 
-    The parents, not the children: ir 1.0/1.1 carries each subgraph as its parent node only
-    (DEC-19 Ruling 1), so recording who has one is everything this build can say honestly. The
+    The parents, not the children: a subgraph only this discovery finds is carried as its
+    parent node (DEC-19 Ruling 1), and a direct mount's children are the builder reading's. The
     result is provenance (:attr:`~gebra.extraction.envelope.CompiledSurfaces.subgraphs`) and one
     half of the set the ``subgraph-read-as-one-node`` disclosures are emitted over; the other
     half is the builder's direct-mount read (DEC-36 §3.6). It is a **lower bound, never a
@@ -2449,7 +2468,7 @@ def _drawn_topology(drawn: object) -> _Topology:
 
     * A drawn id is folded to its first ``:``-separated segment. §4.2: "Drawn ``:``-prefixed
       ids map to ledger path segments" — under ``xray`` the drawing expands *inside* the
-      subgraphs the builder reading holds as single nodes, so folding is what puts the two
+      subgraphs that are one node at the builder reading's own level, so folding is what puts the two
       readings at one granularity instead of reporting the expansion itself as a disagreement.
     * An edge whose endpoints fold to one node **and** at least one of whose endpoints was
       expanded is subgraph-internal — an artifact of that expansion with no counterpart at
@@ -3013,8 +3032,10 @@ def _path_map_label(label: str) -> str:
     return unicodedata.normalize("NFC", label)
 
 
-def _safe_node_id(name: str) -> str | None:
+def _safe_node_id(name: str, prefix: tuple[str, ...] = ()) -> str | None:
     """A source name as an IR node id, or ``None`` when the §5 grammar admits none.
+
+    ``prefix`` is the carrier's segments where the name is an expanded child's node.
 
     Total where :func:`gebra.extraction.builder._node_id` refuses, and deliberately so: every
     caller here is either a diagnostic (the cross-check, provenance) or a drawn reference the
@@ -3023,7 +3044,7 @@ def _safe_node_id(name: str) -> str | None:
     rule 1 forbids.
     """
     try:
-        return node_id_from_names([name])
+        return join_node_id((*prefix, escape_segment(name)))
     except NodeIdError:
         return None
 

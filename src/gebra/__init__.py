@@ -2,7 +2,7 @@
 
 gebra introspects an existing LangGraph ``StateGraph``, ``CompiledStateGraph``,
 or LCEL ``Runnable`` — without ever invoking user code — and emits the frozen
-Gebra IR (``ir_version`` 1.0); property validators verify that IR and return
+Gebra IR; property validators verify that IR and return
 structured witnesses or failures; and content-addressed snapshots with
 structural diffs (V.S.F.E) record how workflow definitions evolve. gebra
 verifies definitions; LangGraph runs them. Normative authority for every

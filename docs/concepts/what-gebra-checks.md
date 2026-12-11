@@ -285,6 +285,11 @@ conservative default and records a `contract-defaulted` warning (ANNOTATION-API-
 part of such a pass is a statement about a default rather than about a declaration, and the
 warning is what keeps that visible.
 
+**A graph mounted as a node is one node to every check.** Where extraction wrote the mounted
+graph's own nodes and edges into the document, under that node, no property in this release reads
+them, and no report says so: a report line such as *no node declares a trigger effect tag* is
+said of the nodes outside that level alone. Check the mounted graph as a subject of its own.
+
 **Some passes are vacuous, and that is worth reading.** An acyclic graph passes
 `termination-witness` because there was no cycle for a bound to be declared on, not because a
 bound was found — the property quantifies over the cycles of the graph (§P-02), and over none

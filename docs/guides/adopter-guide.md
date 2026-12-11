@@ -8,8 +8,9 @@ write.
 1. [A loop bounded only by the recursion limit](#a-loop-bounded-only-by-the-recursion-limit) —
    P-02 asks every loop for a declared bound, and the limit a run is given is not in the
    definition until you declare it, with the reason for the number.
-2. [A compiled graph mounted as a node](#a-compiled-graph-mounted-as-a-node) — read as that one
-   node, and the run report's extraction notes say so.
+2. [A compiled graph mounted as a node](#a-compiled-graph-mounted-as-a-node) — its nodes and
+   edges are written into the document under that node, where no property checks them; one that
+   extraction leaves as a single node is named in the run report's extraction notes.
 3. [A key a `Send` hands its target](#a-key-a-send-hands-its-target) — P-04 does not decide a read
    that arrives in a payload and names the reader instead of failing it, once the router's
    declared targets and its `Send` return hint make the fan-out a `send` edge.
@@ -49,7 +50,9 @@ module-level `TRIPPED` list and raises; each example ends by printing that list,
     `send` edge, and the admission of `Enum` labels. An installed `0.1.1` has none of them; to
     follow them, upgrade to `0.2.0`, the release that carries them (`pip install --upgrade
     gebra`), or [install from a checkout](install-and-compatibility.md#from-a-checkout) of this
-    repository. The fifth section uses only what `0.1.1` already has.
+    repository. The fifth section uses only what `0.1.1` already has. What the second section says
+    of a mounted graph's own nodes and edges, and the `reason` its disclosure carries, are this
+    checkout's: `0.2.0` reads every mounted graph as one node, and its disclosure gives no reason.
 
 ## A loop bounded only by the recursion limit
 
@@ -368,10 +371,16 @@ that limit; it does not set the one a run is given.
 ## A compiled graph mounted as a node
 
 A LangGraph agent can mount another compiled graph as one of its nodes — a search or a booking
-flow built and tested on its own. In this release the document carries such a node as **that one
-node**: the mounted graph's nodes, edges, entry, finish and state are not read, so no property
-checks anything inside it. Extraction says so rather than leaving it to be noticed: the node gets a
-`subgraph-read-as-one-node` **disclosure**, and every run that extracts the workflow reports it.
+flow built and tested on its own. Extraction **expands** a compiled `StateGraph` mounted this way:
+the document carries that graph's nodes, edges, entry, finish and state under the node that mounts
+it — a node `rank` of a graph mounted as `search` is `search/rank` — and is stamped `ir_version`
+1.2. **No property checks them.** The validators read the document's top level, where the mounted
+graph is one node, and no part of the report says the level beneath it went unread: a pass over
+the mounting graph is no evidence about the mounted one.
+
+A mounted graph that extraction cannot expand, like the one below, stays **that one node**, and
+extraction says so: the node gets a `subgraph-read-as-one-node` **disclosure** with the reason, and
+every run that extracts the workflow reports it.
 
 <!-- gebra:example id=a-mounted-graph-is-disclosed -->
 ```python
@@ -485,16 +494,15 @@ strict promotion turns on them, and the native JSON report carries each record
 whole
   extraction disclosure [subgraph-read-as-one-node]  [node flight_search]
     message                 node `flight_search` mounts or reaches a compiled
-subgraph that this document carries as one node; its interior (child nodes,
-edges, entry, finish and state) was not read — child expansion is the named ir
-1.x feature of DEC-19's design register, not performed in ir_version 1.0/1.1
-output. The set of mounts this document knows of is a lower bound, not a census:
-a subgraph compiled with `checkpointer=False` and reached only from inside a
-node body is invisible, and on the compiled-only path (INTROSPECTION-SPEC §4.3
-rule 4), where no builder-level direct-mount read exists, every
-`checkpointer=False` child is. On an uncompiled builder no `get_subgraphs()`
-read exists, so a subgraph that is not itself a node's bound object is invisible
-here whatever its checkpointer.
+subgraph that this document carries as one node (no-builder); it is not expanded
+under this node — its interior (child nodes, edges, entry, finish and state) was
+not read. The set of mounts this document knows of is a lower bound, not a
+census: a subgraph compiled with `checkpointer=False` and reached only from
+inside a node body is invisible, and on the compiled-only path
+(INTROSPECTION-SPEC §4.3 rule 4), where no builder-level direct-mount read
+exists, every `checkpointer=False` child is. On an uncompiled builder no
+`get_subgraphs()` read exists, so a subgraph that is not itself a node's bound
+object is invisible here whatever its checkpointer.
 exit 0; with --strict, exit 0
 json: subgraph-read-as-one-node at flight_search, seen by ['direct-mount']
 nodes run: []
@@ -502,11 +510,10 @@ nodes run: []
 
 !!! note "Why the mounted graph here is built with `Pregel`"
 
-    In your code the mounted graph is most likely `search_builder.compile()`. The examples on
-    this site run under a guard that refuses `compile()`, so this one builds its graph with
-    LangGraph's `Pregel` class directly. A compiled `StateGraph` is a `Pregel` too, and that
-    class is what the read that found this node tests for; the repository's extraction tests
-    run the same read over graphs compiled from a `StateGraph`.
+    In your code the mounted graph is most likely `search_builder.compile()`, which extraction
+    expands. The examples on this site run under a guard that refuses `compile()`, so this one
+    builds its graph with LangGraph's `Pregel` class directly. That graph holds no `StateGraph`
+    builder for extraction to read, which is why it stays one node (`no-builder`).
 
 **Where the disclosure appears.** `gebra verify` writes it to stderr after any extraction
 warnings, under its own label — `extraction disclosure`, never the warning prefix, so a log
@@ -516,6 +523,10 @@ carries it whole in `extraction_notes` (`code`, `message`, `node`, `detail`); `-
 carries it as a tool notification at level `note`; and the pytest plugin's closing report prints
 it — the [CI-gating guide](pytest-plugin-and-ci-gating.md#assert-against-the-extracted-graph-yourself)
 shows where `gebra_verification.extraction_notes` sits.
+`detail.reason` is why a graph mounted directly was not expanded: `no-builder`, as here;
+`re-entered`, for a graph that mounts itself, at whatever distance; `child-refused`, for one that
+extraction refuses, whose refusal the record carries; or `checkpointer-unreadable`. A graph that
+only LangGraph's own discovery found carries no `reason`.
 `detail.seen_by` names the reads that found the node: on a builder, the check of each node's
 bound object (`direct-mount`); on a compiled graph with a builder, also LangGraph's own subgraph
 discovery (`get-subgraphs`) when that finds it. gebra calls that discovery only when the graph,
@@ -532,7 +543,8 @@ builder, the compiled-level reads alone.
 promotes it — the two exit codes above are equal. That is deliberate (decision record DEC-36): a
 mounted graph is a construct LangGraph supports, not a defect. The price is stated rather than
 left to be inferred: **a strict run does not fail because a mounted graph's interior was not
-checked.** The notes are where you are told.
+checked.** The notes are where you are told of a graph left as one node; of an expanded one, no
+part of the report says it.
 
 **What to do with it.** Three things, each available in this release:
 
@@ -542,10 +554,12 @@ checked.** The notes are where you are told.
   `summarize`'s read of `itinerary` with `flight_search`'s declared write.
 * **Check the mounted graph as a subject of its own.** Hand its builder to `gebra verify` (or
   `gebra.extract()`), and its own loops, reads and effects are checked at its own level.
-* **Read the list as a lower bound.** The disclosed set is the nodes extraction found, never a
-  census. A graph compiled with `checkpointer=False` and reached only from inside a node body is
-  found by neither read, and on a builder handed in uncompiled only a node whose bound object *is*
-  a compiled graph is found. An empty notes block is not evidence that no graph is mounted — the
+* **Read the list as a lower bound.** The disclosed set is the nodes extraction found and left as
+  one node, never a census. A graph compiled with `checkpointer=False` and reached only from
+  inside a node body is found by neither read; on a builder handed in uncompiled only a node
+  whose bound object *is* a compiled graph is found, and the same holds inside an expanded
+  graph. An empty notes block is not evidence that no graph is mounted — an
+  expanded one is in the document rather than in the notes, and the
   [extraction tutorial's subgraph box](../tutorials/extract-your-first-ir.md#what-a-builder-cannot-know-and-one-thing-nothing-can)
   lists each read and what it misses.
 
@@ -1156,10 +1170,10 @@ bodies to show the ledger is read. The output blocks are what those runs printed
 examples run in every cell of the compatibility matrix — [executable
 examples](../contributing/executable-examples.md) explains the mechanism.
 
-The frozen contracts behind the first four sections are three decision records: DEC-36 (the
-`recursion_limit` declaration surfaces, the binding and the subgraph disclosure),
-DEC-37 (P-04's reading of a `send` edge) and DEC-38 (the `Enum` labels and the forms still
-refused), with TERMINATION-WITNESS-SPEC §2.2 for form (b). The fifth section is a use of P-04 as
+The frozen contracts behind the first four sections are four decision records: DEC-36 (the
+`recursion_limit` declaration surfaces, the binding and the subgraph disclosure), DEC-39 (a
+mounted graph's own level), DEC-37 (P-04's reading of a `send` edge) and DEC-38 (the `Enum`
+labels and the forms still refused), with TERMINATION-WITNESS-SPEC §2.2 for form (b). The fifth section is a use of P-04 as
 PROPERTY-CATALOG-SPEC §4 states it, and has no record of its own.
 `tests/docs/test_adopter_guide.py` holds the page's structure and its claims about each section to
 the text.

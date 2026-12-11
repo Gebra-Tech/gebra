@@ -18,13 +18,13 @@ Three tiers, by what they need:
 * **Committed-pair checks** — self-consistency and tamper sensitivity of the golden files
   alone, no extraction, so they hold on every matrix cell unconditionally.
 * **Coverage checks** — the EX-14 acceptance floor (three object families, all four edge
-  kinds, both ``ir_version`` values, every annotation-resolution tier, the digest slots,
-  the runtime block, the three Σ value forms), asserted against the committed documents so
-  the set cannot quietly narrow.
+  kinds, every ``ir_version`` value, every annotation-resolution tier, the digest slots,
+  the runtime block, the three Σ value forms) and, since EX-21, the subgraph levels, asserted
+  against the committed documents so the set cannot quietly narrow.
 
 WA-07: no workflow node, router, tool or model is ever invoked — every fixture body is
-armed and the autouse fixture asserts the ledger stayed empty. This card adds no new
-extraction path, so no new tripwire is owed here: every path this suite reaches already
+armed and the autouse fixture asserts the ledger stayed empty. This suite adds no
+extraction path, so no tripwire is owed here: every path this suite reaches already
 carries its own (``tests/test_never_invokes.py`` is the index), and the arming below is a
 redundant guard on top of those, not their replacement.
 """
@@ -45,6 +45,8 @@ from tests import substrate
 from tests.sample_workflows import conformance as cf
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from gebra.extraction import ExtractionEnvelope
 
 GOLDEN_DIR = Path(__file__).parent / "golden" / "conformance"
@@ -235,7 +237,8 @@ def test_the_conformance_fixtures_are_armed() -> None:
     plausible return replacing ``_trip`` during a golden retake — would leave the autouse
     ledger check green while the guard it claims was silently dead. Every builder-held
     callable is reached by walking the built graphs (nodes and branch routers, the compiled
-    case through its ``.builder``); the callables no builder holds are fired by name. Both
+    case and a mounted child through their ``.builder``); the callables no builder holds are
+    fired by name. Both
     halves of the design are asserted: the raise, and the ledger entry recorded *before*
     it — the property that keeps a swallowed raise visible.
     """
@@ -249,16 +252,23 @@ def test_the_conformance_fixtures_are_armed() -> None:
         assert len(cf.TRIPPED) == before + 1
         fired += 1
 
+    def callables(builder: Any) -> Iterator[Any]:
+        for spec in builder.nodes.values():
+            mounted = getattr(spec.runnable, "builder", None)
+            if mounted is None:
+                yield spec.runnable
+            else:
+                yield from callables(mounted)
+        for branches in builder.branches.values():
+            for spec in branches.values():
+                yield spec.path
+
     for case in cf.CASES.values():
         if case.family == "lcel":
             continue
         built = case.build()
         builder = built if case.family == "builder" else built.builder
-        callables: list[Any] = [spec.runnable for spec in builder.nodes.values()]
-        callables += [
-            spec.path for branches in builder.branches.values() for spec in branches.values()
-        ]
-        for runnable in callables:
+        for runnable in callables(builder):
             function = runnable
             while hasattr(function, "func"):
                 function = function.func
@@ -354,13 +364,50 @@ def test_coverage_spans_the_three_object_families() -> None:
             assert "runtime" not in payload
 
 
-def test_coverage_spans_all_four_edge_kinds_and_both_ir_versions() -> None:
-    """``normal``/``conditional``/``send`` (ir 1.0) and ``dynamic`` (ir 1.1, DEC-28)."""
+def test_coverage_spans_all_four_edge_kinds_and_every_ir_version() -> None:
+    """``normal``/``conditional``/``send`` (ir 1.0), ``dynamic`` (ir 1.1, DEC-28) and a child's
+    level (ir 1.2, DEC-39) — and the stamp is each document's own need, no other case's."""
     kinds = {edge.get("kind", "normal") for name in CASE_NAMES for edge in document(name)["edges"]}
     versions = {document(name)["ir_version"] for name in CASE_NAMES}
 
     assert kinds == {"normal", "conditional", "send", "dynamic"}
-    assert versions == {"1.0", "1.1"}
+    assert versions == {"1.0", "1.1", "1.2"}
+    expanded = {name for name in CASE_NAMES if document(name)["ir_version"] == "1.2"}
+    assert expanded == {"builder-subgraph", "builder-subgraph-nested"}
+
+
+def test_the_subgraph_goldens_cover_one_level_and_two() -> None:
+    """DEC-39 §3.1–§3.2 and DEC-48 §3.5, as the committed documents carry them."""
+
+    def level(nodes: list[dict[str, Any]], carrier: str) -> dict[str, Any]:
+        (found,) = (node["subgraph"] for node in nodes if node["id"] == carrier)
+        assert isinstance(found, dict)
+        return found
+
+    one, two = document("builder-subgraph"), document("builder-subgraph-nested")
+    child = level(one["nodes"], "book")
+    assert [node["id"] for node in child["nodes"]] == ["book/choose%2Fconfirm", "book/search"]
+    assert (child["entry"], child["finish"]) == ("book/search", "book/choose%2Fconfirm")
+    hooked = child["nodes"][0]["annotations"]
+    assert hooked["compensation"] == {"hook": "book/search"}
+    assert child["runtime"] == {
+        "checkpointer": {"present": False},
+        "interrupts": {"before": ["book/choose%2Fconfirm"]},
+        "recursion_limit": {"value": 6, "justification": "two legs, three tries each"},
+    }
+    # One key name at two levels is two keys (PROPERTY-CATALOG-SPEC §0.3).
+    assert one["state"]["query"] != child["state"]["query"]
+    # The carrier is the vertex it was: its edges join this level's nodes, and no other's.
+    assert one["edges"] == [{"from": "plan", "to": "book"}]
+
+    middle = level(two["nodes"], "book")
+    assert "runtime" not in middle
+    grandchild = level(middle["nodes"], "book/price")
+    assert grandchild["edges"][0]["path_map"] == {"done": "END", "hold": "book/price/hold"}
+    assert grandchild["runtime"] == {
+        "checkpointer": {"present": True},
+        "interrupts": {"after": ["book/price/hold", "book/price/quote"]},
+    }
 
 
 def test_the_resolution_golden_covers_every_annotation_tier() -> None:

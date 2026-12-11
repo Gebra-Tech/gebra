@@ -243,8 +243,8 @@ schema, so all three qualify on the first half alone, and the dataflow validator
 
 One entry per `add_node`, keyed by the name you gave it. The ids here are single segments
 because these are top-level nodes; nesting adds segments — an LCEL fragment inside a node
-mounts under it, while subgraph children are a different case that the end of this page comes
-back to. [Node identity](../concepts/ir-and-graph-version.md#node-identity) has the grammar.
+mounts under it, and so do a mounted graph's nodes, in a level of their own that the end of this
+page comes back to. [Node identity](../concepts/ir-and-graph-version.md#node-identity) has the grammar.
 
 Each node's `annotations` is its **resolved contract** — what it reads, what it writes, what
 effects it has, and whether it is pure, idempotent or deterministic. Nothing in
@@ -651,13 +651,14 @@ specification names and accepts rather than papers over.
 
 !!! warning "A subgraph can be invisible to every read"
 
-    In `ir_version` 1.0 and 1.1 a node that mounts a compiled subgraph is carried as that
-    **one node**: child nodes, child edges and the child's own `entry`, `finish` and state
-    schema are not emitted. The node itself is extracted like any other, with its own
-    contract and its own edges. When one of two reads finds such a node, the envelope says
-    what happened to it: the node gets a `subgraph-read-as-one-node` record in
-    `envelope.disclosures`, stating that its interior was not read. The two reads
-    (INTROSPECTION-SPEC §3, §4.1):
+    A compiled `StateGraph` mounted directly as a node is **expanded**: its nodes, edges,
+    `entry`, `finish` and state schema are written under that node, as its `subgraph`, with ids
+    such as `search/rank`, and the document is stamped `ir_version` 1.2. No property checks that
+    level, and no report says so. A subgraph that extraction does not expand is carried as that
+    **one node**. Either way the node itself is extracted like any other, with its own contract
+    and its own edges. When one of two reads finds a subgraph that was not expanded, the envelope
+    says so: its node gets a `subgraph-read-as-one-node` record in `envelope.disclosures`, stating
+    that its interior was not read. The two reads (INTROSPECTION-SPEC §3, §4.1):
 
     - on any graph with a builder — the one you hand in, or a compiled graph's own — a node
       whose bound object is itself a compiled graph;
@@ -671,14 +672,15 @@ specification names and accepts rather than papers over.
     - The disclosed set is a **lower bound**, not a census. A subgraph compiled with
       `checkpointer=False` and reached only from inside a node body is seen by neither read;
       handed an uncompiled builder, which has no discovery to ask, extraction sees no subgraph
-      that is not itself a node's bound object; and on a compiled graph with no builder it
-      sees no `checkpointer=False` subgraph at all. A node with no record may still hold a
-      subgraph.
+      that is not itself a node's bound object; on a compiled graph with no builder it sees
+      no `checkpointer=False` subgraph at all; and inside an expanded graph only the first read
+      is made, so a subgraph one of its nodes reaches any other way is not seen. A node with
+      no record may still hold a subgraph.
     - **Nothing is said about the ones that are missed.** Extraction cannot disclose what it
       cannot see, so this paragraph is the disclosure. Do not read an empty or short list as
       evidence that there are none.
 
-    A disclosure is not a warning. A subgraph-bearing document is **complete**, carries no warning
+    A disclosure is not a warning. A document with such a node is **complete**, carries no warning
     for the unexpansion and reaches the strict-mode bar like any other, and no exit code moves for
     it — so a strict run does not fail because a subgraph's interior went unchecked. It is reported
     by every run that extracts the workflow: `gebra verify` writes it to stderr after the warnings,
@@ -686,9 +688,7 @@ specification names and accepts rather than papers over.
     `extraction_notes` — the human report's extraction-notes block, `--format json`, and a SARIF
     tool notification — as does the pytest plugin's closing report; the envelope `gebra.extract()`
     returns holds it as `envelope.disclosures`. Verifying a saved IR document or a stored snapshot
-    extracts nothing and carries none. Child expansion is a recorded design item for a later format
-    version; it is described in this repository's `docs/governance/EXTRACTOR-API-FREEZE.md` and is
-    not part of this release.
+    extracts nothing and carries none.
 
 The honest summary is the one INTROSPECTION-SPEC §0 gives the whole extraction contract: where
 something is not statically knowable, the IR models its absence rather than guessing — and
@@ -722,14 +722,14 @@ Both examples take the **builder** path — they extract the uncompiled `StateGr
 the harness does not admit an example that compiles a graph. So the compiled-level paragraphs
 above are not shown by a transcript here. What gebra itself does at that level *is* held by the
 extractor's conformance tests in this repository: `runtime.checkpointer` emitted either way,
-and a discovered subgraph carried as its parent node.
+and a mounted graph written under its node.
 
-The subgraph box is held by the extractor's disclosure tests in this repository, one fixture
-per shape: which read sees a subgraph mounted directly or reached from a node body, with and
-without `checkpointer=False`, on an uncompiled builder, a compiled graph and a compiled graph
-with no builder — including the shape no read sees, which those tests show produces no record.
-Its reporting is held by the command line's and the plugin's extraction-notes tests, over the
-directly mounted shape.
+The subgraph box is held by the extractor's child-expansion tests in this repository, over what a
+mounted graph's level holds, and by its disclosure tests, one fixture per shape: which read sees
+a subgraph mounted directly or reached from a node body, with and without `checkpointer=False`,
+on an uncompiled builder, a compiled graph and a compiled graph with no builder — including the shape no read sees, which those tests show produces no record.
+Its reporting is held by the command line's and the plugin's extraction-notes tests, over a
+mounted graph left as one node.
 What no test can show is that a workflow nobody wrote a fixture for holds no subgraph the reads
 miss: the lower bound is the specification's statement about every workflow
 (INTROSPECTION-SPEC §4.1, §8), which is why the box says so in those words.

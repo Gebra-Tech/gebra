@@ -49,6 +49,7 @@ from gebra.extraction import (
     extract,
 )
 from gebra.extraction import compiled as compiled_path
+from gebra.ir.models import Checkpointer
 from tests import substrate
 from tests.drawing_gate import GateLedger
 from tests.sample_workflows import sentinel_gate_tests as gt
@@ -90,6 +91,35 @@ def _refused(workflow: Any, words: str, *, asked: bool) -> None:
     assert f"{ROOT} " in str(raised.value) and words in str(raised.value), str(raised.value)
 
 
+#: The shapes whose graph binds a saver of its own, and the one whose ``checkpointer`` is none.
+SAVERS = {"saver-attribute-access", "saver-dict-subclass", "saver-method-set"}
+OUTSIDE_THE_DOMAIN = "not-a-saver"
+
+
+def _read_one_level_down(name: str, envelope: ExtractionEnvelope) -> None:
+    """The mounted graph as the extraction reads it (EX-21): expanded where it has a builder, its
+    ``checkpointer`` the level's own fact — the forged one, which is neither a saver nor a literal
+    LangGraph takes, warned and given no member (DEC-48 §3.1) — and, where it has no builder, the
+    one node it is, disclosed."""
+    carrier = next(node for node in envelope.ir.nodes if node.id == "child")
+    levels = [
+        record.detail["level"]
+        for record in envelope.warnings
+        if record.detail.get("construct") == "checkpointer-outside-domain"
+    ]
+    assert levels == (["child"] if name == OUTSIDE_THE_DOMAIN else [])
+    if gt.SHAPES[name].builderless:
+        assert carrier.subgraph is None
+        assert [(d.node, d.detail["reason"]) for d in envelope.disclosures] == [
+            ("child", "no-builder")
+        ]
+        return
+    assert carrier.subgraph is not None and envelope.disclosures == ()
+    runtime = carrier.subgraph.runtime
+    held = None if runtime is None else runtime.checkpointer
+    assert held == (Checkpointer(present=True) if name in SAVERS else None)
+
+
 # ── Boxes 1 and 2: each fixture declined, or refused, with nothing recorded ─────────────────────
 
 
@@ -119,6 +149,8 @@ def test_each_planted_object_is_declined_with_nothing_recorded(name: str, placem
     assert check.declined is not None, check
     assert check.declined.startswith(f"{label} "), check.declined
     assert shape.words in check.declined, check.declined
+    if placement == "child":
+        _read_one_level_down(name, envelope)
     assert gt.RECORDS == []
     assert gt.BODIES == []
     default = extract(_build(name, placement))
@@ -147,6 +179,8 @@ def test_each_planted_object_by_default_enters_no_gate_and_records_nothing(
         assert (ledger.builder_primary, ledger.gate_inside, ledger.gate_outside) == (1, 0, 0)
         check = _check(envelope)
         assert (check.requested, check.performed, check.declined) == (False, False, None), check
+        if placement == "child":
+            _read_one_level_down(name, envelope)
 
     assert gt.RECORDS == []
 

@@ -52,8 +52,8 @@ which are the catalog's, numbered as it numbers them:
 
 Conditions (i)–(iii) quantify over the document's **top-level** nodes — everything not nested
 under another node's id path, the projection the specification calls $V_{top}$ — and condition
-(iv) over every reference in the document, resolved against every node (§0.3's containment
-convention; DEC-33). On the corpus fixtures the distinction is invisible, because no fixture
+(iv) over every reference in the document's own `entry`, `finish` and `edges`, resolved against
+its own `nodes` (§0.3's containment convention; DEC-33). On the corpus fixtures the distinction is invisible, because no fixture
 nests one id under another; [the section on contained
 nodes](#a-contained-node-is-answered-by-its-root) is where it shows.
 
@@ -126,8 +126,8 @@ property, and every consumer reads `kind` before anything else (§0.3).
 **`reachable_from_start`** is the top-level nodes the declared edges reach from `START` — the
 static closure, restricted to the nodes condition (i) quantifies over (§1.4 Step 5; DEC-33). On
 a flat document with no `dynamic` edge, like this one, that is every node in the document, and
-on a pass it always is — that is what condition (i) means there. A pass lists fewer in exactly
-two cases, a `dynamic` edge ([below](#what-a-pass-does-not-claim)) and a contained node
+on a pass it always is — that is what condition (i) means there. Of the nodes in the document's
+own `nodes`, a pass lists fewer in exactly two cases, a `dynamic` edge ([below](#what-a-pass-does-not-claim)) and a contained node
 ([its own section](#a-contained-node-is-answered-by-its-root)), and in both the witness names
 the nodes it left out. The list is sorted in the IR's own UTF-16 code-unit order, which is why
 `handle_general` precedes `handle_technical` here rather than the order the fixture authored.
@@ -149,8 +149,8 @@ which is why this fixture's witness is the five-key form byte for byte. `dynamic
 appears when a `dynamic` edge silences condition (i) for some top-level nodes, and
 `contained_nodes` when the document nests one node's id under another's. On any pass the three
 node lists — `reachable_from_start`, `dynamic_dependent`, `contained_nodes` — are pairwise
-disjoint and together are exactly the document's nodes (§1.3; DEC-33). Both keys have their
-own sections below.
+disjoint and together are exactly the ids in the document's own `nodes` (§1.3; DEC-33); in this
+release a mounted graph's level is in none of them. Both keys have their own sections below.
 
 **The last line is the corpus's own claim, re-run.** `models_equivalent` is §0.3's comparison —
 model equality, with multiset comparison on the fields the specification marks order-free. The
@@ -160,9 +160,8 @@ frozen example and the result type cannot drift apart.
 !!! note "`run_property` versus `verify()`"
 
     `run_property` is the single-property dispatch, which is what a page about one validator
-    wants. A whole run goes through `verify()`, which additionally derives the gate, answers for
-    all thirteen catalog properties, and refuses a document whose `ir_version` this build's
-    validators are not defined over — a tool error, exit `2`, no verdict (§0.2).
+    wants. A whole run goes through `verify()`, which additionally derives the gate and answers
+    for all thirteen catalog properties.
     [Verify and interpret](../tutorials/verify-and-interpret.md) works through a full run.
 
 ## A failure names a condition and a locus
@@ -427,7 +426,7 @@ node conditions would fire on all of them at once — twenty-seven findings on t
 none of them about a defect anyone could fix.
 
 The catalog's rule is the one it already had for a mounted subgraph: a mounted composite is
-**one opaque vertex** here, and its interior is P-10's territory. A node whose id has a proper
+**one opaque vertex** here, and a fragment's interior is P-10's territory. A node whose id has a proper
 path prefix that is itself a node is **contained**; its **containment root** is the shortest
 such prefix; and conditions (i)–(iii) quantify over the **top-level** nodes only — a contained
 node's structural position is answered by its root (§0.3's containment convention, ratified as
@@ -647,10 +646,10 @@ condition read literally, and the wider reading was considered and left out so t
 cycle-adjacent defects stay P-02's — one root cause, one report. The limit is recorded as an
 open item in the specification (§1.7), not closed quietly here.
 
-**A mounted subgraph is one opaque node, and so is a mounted fragment.** `positive-03` in the
-sweep above passes on its parent topology; the interior of a compiled subgraph is P-10's subject,
-and this release does not implement P-10 — a run answers for it with a structured
-not-implemented marker, never a silent pass. An LCEL fragment's children are the same relation
+**A mounted graph is one opaque node, and so is a mounted fragment.** `positive-03` in the
+sweep above passes on its parent topology. Where extraction wrote a mounted graph's own nodes and
+edges into the document, under that node, no validator in this release reads them and no report
+says so: check that graph as a subject of its own. An LCEL fragment's children are the same relation
 carried in the id path rather than in a compiled object, which is what
 [the contained-node section](#a-contained-node-is-answered-by-its-root) above is about.
 

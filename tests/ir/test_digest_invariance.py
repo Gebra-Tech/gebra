@@ -8,9 +8,12 @@ terms alone" (part B; part A's bullet and DEC-39 §3.3 say the same). This is th
 **What it walks.** Every IR payload stamped ``"1.0"`` or ``"1.1"`` in a YAML or JSON file under the
 five trees that hold IR goldens and fixtures (:data:`TREES`), outside the IR-10 vector directory:
 golden vector 001 (its authored and canonical forms), the three surfaces of each round-trip
-golden, every extraction conformance and parity golden, the eight documents
-``tests/extraction/pre_dec45/`` stores — byte-identical to what ``0.2.0`` writes (PD-086 §2) —
-every version-drift golden and every IR block of the vendored corpus: 128 documents. A census of
+golden, every extraction conformance and parity golden, the ten documents
+``tests/extraction/pre_dec45/`` stores — byte-identical to what ``0.2.0`` writes (PD-086 §2;
+EX-21's two were taken from it) — every version-drift golden and every IR block of the vendored
+corpus, where the stamp is still one of the two: 129 documents. (The drift golden
+``drawable-fidelity`` and two conformance goldens mount a graph, and are 1.2 documents since
+EX-21.) A census of
 the checkout's YAML and JSON files at IR-10 found no IR payload outside these trees; Markdown
 pages carry IR documents in code blocks (vector 001's two forms among them), which this sweep
 does not read. The vector directory is left out because its documents are IR-10's own, pinned file
@@ -66,8 +69,8 @@ TREES: Final = {
     "tests/fixtures/properties": 81,
     "tests/ir/golden": 17,
     "tests/extraction/golden": 10,
-    "tests/extraction/pre_dec45": 8,
-    "tests/version_drift/golden": 12,
+    "tests/extraction/pre_dec45": 10,
+    "tests/version_drift/golden": 11,
 }
 
 #: The members that mark a mapping as an IR payload, wherever it sits in a committed file.
@@ -145,12 +148,12 @@ PAYLOADS: Final = _committed_payloads()
 
 def test_the_sweep_walks_exactly_the_documents_the_manifest_records() -> None:
     """No committed 1.0/1.1 document in a YAML or JSON file under the five trees is left
-    unswept, and nothing recorded has gone: 128 documents — 81 corpus blocks, 17 in the IR
-    golden tree, 10 extraction goldens, 8 pre-DEC-45 documents, 12 drift goldens."""
+    unswept, and nothing recorded has gone: 129 documents — 81 corpus blocks, 17 in the IR
+    golden tree, 10 extraction goldens, 10 pre-DEC-45 documents, 11 drift goldens."""
     assert set(PAYLOADS) == set(ROWS)
     by_tree = {tree: sum(label.startswith(tree + "/") for label in ROWS) for tree in TREES}
     assert by_tree == TREES
-    assert sum(TREES.values()) == len(ROWS) == 128
+    assert sum(TREES.values()) == len(ROWS) == 129
 
 
 def _committed_sibling(label: str, suffix: str) -> Path | None:
@@ -197,13 +200,13 @@ def test_every_1_0_and_1_1_document_keeps_its_canonical_bytes_and_graph_version(
 
 
 def test_the_committed_canonical_files_and_digests_are_all_compared() -> None:
-    """The sibling comparisons above are not vacuous: 23 committed canonical files and 23
+    """The sibling comparisons above are not vacuous: 22 committed canonical files and 22
     committed digests stand beside the swept documents (vector 001, nine extraction conformance
-    goldens, parity, twelve drift goldens)."""
+    goldens, parity, eleven drift goldens)."""
     canonical_files = {_committed_sibling(label, ".canonical.json") for label in ROWS} - {None}
     digest_files = {_committed_sibling(label, ".digest") for label in ROWS} - {None}
 
-    assert len(canonical_files) == len(digest_files) == 23
+    assert len(canonical_files) == len(digest_files) == 22
 
 
 def _ir07_rows() -> list[str]:

@@ -7,7 +7,9 @@ wrote for it. The documents of the tree before EX-37 — byte-identical to what 
 these shapes (PD-086 §2) — are stored beside this module in ``pre_dec45/``; each pair is computed as
 DEC-45 §5 row 35 computes it (``lowest_ir_version``, ``down_project``, ``workflow_diff``,
 ``changed_components``). The store and ``gebra diff`` classify such a pair from SD-15's landing;
-here the pair is computed from the library's own functions.
+here the pair is computed from the library's own functions. A source that mounts a graph as well
+gains that graph's level on the same re-extraction (DEC-39), and ``0.2.0``'s documents for such
+sources are stored with the others.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from gebra.verify.run import verify
 from gebra.versioning import Component
 from gebra.versioning.classify import changed_components
 from tests.sample_workflows import sentinel_declarations as sd
+from tests.sample_workflows import sentinel_subgraphs as ss
 from tests.sample_workflows.sentinel_graph import SentinelExecutedError
 
 PRE_DEC45 = Path(__file__).parent / "pre_dec45"
@@ -342,16 +345,86 @@ PAIRS: dict[str, tuple[Any, tuple[str, str]]] = {
 }
 
 
+def _mounting(graph: Any, mounted: Any = None) -> Any:
+    """``graph`` with a compiled graph mounted past its node ``b``."""
+    graph.add_node("legs", ss.compiled_leg_child() if mounted is None else mounted)
+    graph.add_edge("b", "legs")
+    graph.add_edge("legs", END)
+    return graph
+
+
+#: Sources that mount a graph, for the pair IR-SPEC §5.3 and DEC-45 §3.7 speak of: the graph, the
+#: document ``0.2.0`` wrote for it — one for five of them, since it wrote no edge for a shape
+#: DEC-45 gives one and carried a mounted graph as its node — and whether a residual is left: it
+#: is where the source holds such a shape at a level the older document carried.
+MOUNTING_PAIRS: dict[str, tuple[Any, str, bool]] = {
+    "alone": (lambda: _mounting(sd.node_graph(None)), "mounting", False),
+    "empty-router": (lambda: _mounting(sd.router_graph({})), "mounting", True),
+    "node-mappingproxy": (
+        lambda: _mounting(sd.node_graph(types.MappingProxyType({"b": "b", "c": "c"}))),
+        "mounting",
+        True,
+    ),
+    "node-deque": (lambda: _mounting(sd.node_graph(deque(["b", "c"]))), "mounting", True),
+    "empty-router-and-a-hintless-router": (
+        lambda: _mounting(sd.router_graph({}, extra_router=True)),
+        "mounting-with-a-hintless-router",
+        True,
+    ),
+    "empty-router-inside-the-mounted-graph": (
+        lambda: _mounting(sd.node_graph(None), sd.router_graph({}).compile()),
+        "mounting",
+        False,
+    ),
+}
+MOUNTING_DOCUMENTS = {"mounting": "1.0", "mounting-with-a-hintless-router": "1.1"}
+
+
 def _stored(name: str) -> WorkflowIR:
     return WorkflowIR.model_validate_json((PRE_DEC45 / f"{name}.json").read_bytes())
 
 
+@pytest.mark.parametrize("name", sorted(MOUNTING_PAIRS))
+def test_re_extracting_a_source_that_mounts_a_graph_is_a_format_migration(name: str) -> None:
+    """IR-SPEC §5.3 as DEC-45 §3.7 reads it, on two extractions: ``0.2.0``'s of the source and
+    today's of the same source, unchanged.
+
+    The floors differ, so the pair is a format migration whatever else is in it. The level the
+    newer document gains leaves no residual: its down-projection is the older document's bytes,
+    apart from the stamp. Where the source also holds one of DEC-45's shapes at the top level, the
+    residual is that shape's edge alone — a workflow change too, an S move.
+    """
+    make, document, residual = MOUNTING_PAIRS[name]
+    older = _stored(document)
+    newer = extract(make()).ir
+
+    floor = lowest_ir_version(older)
+    assert (floor, lowest_ir_version(newer)) == (MOUNTING_DOCUMENTS[document], "1.2")
+    assert [node.id for node in newer.nodes if node.subgraph is not None] == ["legs"]
+    projected = down_project(newer, floor)
+    diff = workflow_diff(older, projected)
+    if residual:
+        assert diff.bump_class == frozenset({Component.S})
+        gained = [edge for edge in projected.edges if edge not in older.edges]
+        assert {edge.from_ for edge in gained} == {"a"}
+        rest = projected.model_copy(
+            update={"edges": tuple(edge for edge in projected.edges if edge not in gained)}
+        )
+    else:
+        assert diff.bump_class == frozenset()
+        rest = projected
+    assert canonical_bytes(
+        rest.model_copy(update={"ir_version": older.ir_version})
+    ) == canonical_bytes(older)
+
+
 def test_the_stored_documents_are_the_pre_landing_extractions() -> None:
-    """The eight stored documents: canonical, and carrying no edge for the declaration — the
+    """The stored documents: canonical, and carrying no edge for the declaration — the
     ``0.2.0`` reading (an empty router and a node's keys view, ``deque`` or ``MappingProxyType``
     contribute no edge)."""
-    assert sorted(path.stem for path in PRE_DEC45.glob("*.json")) == sorted(PAIRS)
-    for name in PAIRS:
+    names = [*PAIRS, *MOUNTING_DOCUMENTS]
+    assert sorted(path.stem for path in PRE_DEC45.glob("*.json")) == sorted(names)
+    for name in names:
         stored = _stored(name)
         assert canonical_bytes(stored) == (PRE_DEC45 / f"{name}.json").read_bytes(), name
         assert [

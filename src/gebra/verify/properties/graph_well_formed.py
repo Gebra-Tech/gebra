@@ -159,7 +159,7 @@ def check_graph_well_formed(ir: WorkflowIR, *, model: GraphModel | None = None) 
     containment convention — DEC-33); Steps 1 and 5's graph reads are over the whole of $V$.
 
     Args:
-        ir: A validated workflow IR at ``ir_version`` ``"1.0"`` or ``"1.1"``. Only ``entry``,
+        ir: A validated workflow IR at any admitted ``ir_version``. Only ``entry``,
             ``finish``, ``nodes[].id`` and ``edges[].{from,to,kind,path_map}`` are read (§1.3);
             ``edges[].kind`` distinguishes ``dynamic`` (no target fields) from the other three.
         model: A pre-built model of the *same* ``ir``, when a caller already has one —

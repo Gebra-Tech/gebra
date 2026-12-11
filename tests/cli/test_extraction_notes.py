@@ -6,7 +6,8 @@ What extraction says about a live target — its warnings, and the disclosures I
 ``report_format`` 1.4, the run report itself as ``extraction_notes`` (REPORT-FORMAT-SPEC §1.2;
 PROPERTY-CATALOG-SPEC §0.6 item 8), so the human rendering, the native JSON and the SARIF
 projection carry them too. The subjects are the subgraph-bearing builder of
-:mod:`tests.sample_workflows.sentinel_subgraphs` — the mount EX-20 discloses — and the
+:mod:`tests.sample_workflows.sentinel_subgraphs` whose mount extraction leaves unexpanded and so
+discloses — and the
 compiled loop of :mod:`tests.sample_workflows.sentinel_runtime` that binds a recursion limit
 and declares none, which fails P-02 and discloses the binding (DEC-36 §3.3).
 
@@ -38,10 +39,13 @@ from tests.sample_workflows import sentinel_subgraphs as ss
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-#: A builder whose node ``legs`` is bound to a compiled subgraph: the direct mount, which the
-#: builder's direct-mount read sees (DEC-36 §3.6) — a pass with three contract-defaulted
-#: warnings and one ``subgraph-read-as-one-node`` disclosure.
-SUBGRAPH = "tests.sample_workflows.sentinel_subgraphs:build_direct_mount_parent"
+#: A builder whose node ``legs`` is bound to a hand-built ``Pregel``: a direct mount with no
+#: builder to expand (DEC-39 §3.4) — a pass with three contract-defaulted warnings and one
+#: ``subgraph-read-as-one-node`` disclosure.
+SUBGRAPH = "tests.sample_workflows.sentinel_subgraphs:build_builderless_mount_parent"
+
+#: The same builder with a compiled ``StateGraph`` at ``legs``, which the document carries.
+EXPANDED = "tests.sample_workflows.sentinel_subgraphs:build_direct_mount_parent"
 
 #: A compiled two-node loop that binds ``recursion_limit`` through ``with_config`` and declares
 #: none: P-02 fails (exit 1), and extraction discloses the binding.
@@ -110,7 +114,7 @@ def test_the_report_carries_exactly_what_extraction_emitted_in_its_order(
 ) -> None:
     """``extraction_notes`` is the envelope's warnings then its disclosures, field for field —
     nothing reworded, dropped or summarized (DEC-35 §3.8's emission order; DEC-36 §4)."""
-    envelope = extract(ss.build_direct_mount_parent())
+    envelope = extract(ss.build_builderless_mount_parent())
     report = _report(run_cli("verify", "--call", SUBGRAPH, "--format", "json").stdout)
 
     carried = [(note.code, note.node, note.message) for note in report.extraction_notes]
@@ -122,12 +126,25 @@ def test_the_report_carries_exactly_what_extraction_emitted_in_its_order(
     assert [note.is_disclosure for note in report.extraction_notes] == [False] * 3 + [True]
 
 
+@pytest.mark.parametrize("report_format", ["human", "json", "sarif"])
+def test_a_subgraph_the_document_carries_is_disclosed_on_no_surface(
+    run_cli: RunCli, in_scratch: Path, report_format: str
+) -> None:
+    """The record is for a subgraph the document does not carry (INTROSPECTION-SPEC §8): with the
+    mount expanded its nodes' own warnings are the notes, each at its full path."""
+    result = run_cli("verify", "--call", EXPANDED, "--format", report_format)
+
+    assert result.exit_code == 0
+    assert "subgraph-read-as-one-node" not in result.stdout + result.stderr
+    assert "legs/book_leg" in result.stdout
+
+
 # ── Notes never move an exit code (CLI-SPEC §3.5) ────────────────────────────────────────
 
 
 def _document(target: str, path: Path) -> str:
     """The IR the live run verifies, written as a document — the same subject with no notes."""
-    factory = ss.build_direct_mount_parent if target == SUBGRAPH else sr.bind_undeclared_loop
+    factory = ss.build_builderless_mount_parent if target == SUBGRAPH else sr.bind_undeclared_loop
     write_ir(extract(factory()).ir, path)
     return path.name
 

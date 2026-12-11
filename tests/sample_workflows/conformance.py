@@ -13,8 +13,9 @@ conformance set is a published evidence surface (SOW §2 criterion 3) whose gold
 only under the WA-05 lifecycle. A shared fixture edit must never be able to move a
 conformance golden as a side effect.
 
-**Composition** (the EX-14 ``decisions_to_implementer`` call, extended by EX-27). Nine
-workflows spanning the three INTROSPECTION-SPEC §2 object families plus annotation resolution:
+**Composition** (the EX-14 ``decisions_to_implementer`` call, extended by EX-27 and EX-21).
+Eleven workflows spanning the three INTROSPECTION-SPEC §2 object families plus annotation
+resolution:
 
 * ``builder-linear`` — the minimal builder: normal edges, scalar ``entry``/``finish``, and
   the PD-021 D1 Σ reading of a single-schema graph (every key a graph input, so every
@@ -31,6 +32,14 @@ workflows spanning the three INTROSPECTION-SPEC §2 object families plus annotat
   with ``str`` stored values, the one non-string label form INTROSPECTION-SPEC §6 admits
   (DEC-38, card EX-27): the labels are the stored values, ``"tool"`` and ``"finished"``, and
   the same graph keyed by the string-mixin twin or by plain strings has the same bytes.
+* ``builder-subgraph`` — a compiled graph mounted as a node and carried as that node's
+  ``subgraph`` (DEC-39, card EX-21), so this golden is an ``ir_version`` ``"1.2"`` document:
+  the child's ids as full paths, one of them escaped; its Σ, whose ``query`` is not its
+  parent's; its gate, its ``checkpointer=False`` and its own ``recursion_limit`` in its
+  ``runtime``; and a ``compensation.hook`` of its code's, written under the carrier.
+* ``builder-subgraph-nested`` — the same child mounting a second one, so two levels: a
+  grandchild whose router's ``END`` is its own, whose ``All`` gate names its nodes only, and
+  which holds a saver of its own; its parent's ``runtime`` is absent.
 * ``compiled-runtime`` — the §4 compiled path: interrupt gates and checkpointer presence
   land on ``runtime`` (§3.7), which the builder path never carries.
 * ``lcel-composite`` — a model-free stock composition covering six of the seven §5.2
@@ -59,16 +68,17 @@ the matrix and on every Python.
 implementation and model method here records itself in :data:`TRIPPED` and then raises
 :class:`ConformanceSentinelError` — a ``BaseException`` subclass, so no ``except Exception``
 guard can swallow one silently — and the suite both asserts the ledger is empty after every
-test and *fires* every body to prove the arming is live. The two declared reducers are the
+test and *fires* every body to prove the arming is live. The declared reducers are the
 stock ``operator.add``, which this ledger cannot see: a reducer is named during Σ
 extraction, never called, and the arming for that claim lives with the state path's own
-tripwires (``tests/extraction/test_state.py``). This card adds no new extraction path
-(tripwires land with paths, and every path this set reaches already carries its own), so
+tripwires (``tests/extraction/test_state.py``). This set adds no extraction path
+(tripwires land with paths, and every path it reaches already carries its own), so
 the arming here is a redundant guard on top of the per-path tripwire suites, not their
 replacement.
 
 Import safety: importing this module defines factories only — no graph is built, nothing is
-compiled, no external service is contacted, and no API key is needed.
+compiled (a mounted child is compiled by the factory that mounts it, when it is called), no
+external service is contacted, and no API key is needed.
 
 No ``from __future__ import annotations`` here, on purpose: the §4 inference pattern (a)
 reads a node's *evaluated* parameter annotation to find a state projection, and the futures
@@ -623,6 +633,98 @@ TOOL_BOUND_GATE: Final = SubstrateGate(
 )
 
 
+# ── builder-subgraph / builder-subgraph-nested (ir 1.2, DEC-39) ──────────────────────────
+
+
+class TripState(TypedDict):
+    query: str
+    itinerary: str
+
+
+class LegState(TypedDict):
+    query: Annotated[list[str], operator.add]
+    choice: str
+
+
+class FareState(TypedDict):
+    fare: str
+
+
+def _plan_trip(state: TripState) -> dict[str, str]:
+    return _trip("builder-subgraph.plan_trip")  # type: ignore[no-any-return]
+
+
+def _search_legs(state: LegState) -> dict[str, str]:
+    return _trip("builder-subgraph.search_legs")  # type: ignore[no-any-return]
+
+
+@gebra.compensation(hook="search")
+def _choose_leg(state: LegState) -> dict[str, str]:
+    return _trip("builder-subgraph.choose_leg")  # type: ignore[no-any-return]
+
+
+def _quote_fare(state: FareState) -> dict[str, str]:
+    return _trip("builder-subgraph.quote_fare")  # type: ignore[no-any-return]
+
+
+def _hold_fare(state: FareState) -> dict[str, str]:
+    return _trip("builder-subgraph.hold_fare")  # type: ignore[no-any-return]
+
+
+def route_fare(state: FareState) -> str:
+    """The grandchild's router; its ``"done"`` label targets the grandchild's own END."""
+    return _trip("builder-subgraph.route_fare")  # type: ignore[no-any-return]
+
+
+def _leg_builder() -> StateGraph[LegState]:
+    """The mounted child's builder, its second node named with the character ids escape."""
+    builder = StateGraph(LegState)
+    builder.add_node("search", _search_legs)
+    builder.add_node("choose/confirm", _choose_leg)
+    builder.add_edge(START, "search")
+    builder.add_edge("search", "choose/confirm")
+    builder.add_edge("choose/confirm", END)
+    return builder
+
+
+def _fare_builder() -> StateGraph[FareState]:
+    """The grandchild's builder."""
+    builder = StateGraph(FareState)
+    builder.add_node("quote", _quote_fare)
+    builder.add_node("hold", _hold_fare)
+    builder.add_edge(START, "quote")
+    builder.add_conditional_edges("quote", route_fare, {"hold": "hold", "done": END})
+    builder.add_edge("hold", END)
+    return builder
+
+
+def _trip_builder(legs: Any) -> StateGraph[TripState]:
+    """The outermost graph, mounting ``legs`` as ``book``."""
+    builder = StateGraph(TripState)
+    builder.add_node("plan", _plan_trip)
+    builder.add_node("book", legs)
+    builder.add_edge(START, "plan")
+    builder.add_edge("plan", "book")
+    builder.add_edge("book", END)
+    return builder
+
+
+def build_subgraph() -> StateGraph[TripState]:
+    """One level: ``book`` mounts the child, with a gate, a limit and checkpointing declined."""
+    legs = gebra.recursion_limit(_leg_builder(), 6, justification="two legs, three tries each")
+    return _trip_builder(legs.compile(interrupt_before=["choose/confirm"], checkpointer=False))
+
+
+def build_subgraph_nested() -> StateGraph[TripState]:
+    """Two levels: ``book`` mounts the child, which mounts the grandchild as ``price``."""
+    legs = _leg_builder()
+    fares = _fare_builder().compile(checkpointer=InMemorySaver(), interrupt_after="*")
+    legs.add_node("price", fares)
+    legs.add_edge("search", "price")
+    legs.add_edge("price", END)
+    return _trip_builder(legs.compile())
+
+
 @dataclass(frozen=True)
 class ConformanceCase:
     """One live extraction fixture: a source program plus what the suite needs to run it."""
@@ -643,6 +745,8 @@ CASES: Final[dict[str, ConformanceCase]] = {
     "builder-send": ConformanceCase(family="builder", build=build_send),
     "builder-dynamic": ConformanceCase(family="builder", build=build_dynamic),
     "builder-enum-labels": ConformanceCase(family="builder", build=build_enum_labels),
+    "builder-subgraph": ConformanceCase(family="builder", build=build_subgraph),
+    "builder-subgraph-nested": ConformanceCase(family="builder", build=build_subgraph_nested),
     "compiled-runtime": ConformanceCase(family="compiled", build=build_gated),
     "lcel-composite": ConformanceCase(family="lcel", build=build_composite),
     "lcel-tool-bound": ConformanceCase(family="lcel", build=build_tool_bound, gate=TOOL_BOUND_GATE),

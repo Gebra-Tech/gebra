@@ -202,9 +202,8 @@ the result type cannot drift apart.
 !!! note "`run_property` versus `verify()`"
 
     `run_property` is the single-property dispatch, which is what a page about one validator wants.
-    A whole run goes through `verify()`, which additionally derives the gate, answers for all
-    thirteen catalog properties, and refuses a document whose `ir_version` this build's validators
-    are not defined over — a tool error, exit `2`, no verdict (§0.2).
+    A whole run goes through `verify()`, which additionally derives the gate and answers for all
+    thirteen catalog properties.
     [Verify and interpret](../tutorials/verify-and-interpret.md) works through a full run.
 
 ## A failure names a node, its effects and where it sits
@@ -1147,6 +1146,9 @@ of that line.
   be pure or idempotent and does not recognise a compensation hook, so P-06's hook arm and P-07's
   rule do not agree about a node like `positive-03`'s (decision record DEC-05 D7). Nothing about a
   run today turns on it, and the disagreement is filed rather than resolved.
+
+In this release a graph mounted as a node is one node to this check: the level the document may
+carry under that node — its nodes, edges, state and `runtime` — is not read.
 
 So the reading of a P-06 pass is "every declared effect this graph can reach again carries a
 protection declaration that binds", and the reading of a failure is "here is a node this graph can

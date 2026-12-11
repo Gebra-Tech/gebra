@@ -30,6 +30,7 @@ _AUDIT = _REPO_ROOT / "tests" / "never_invokes_audit.md"
 _GUARDED_PATHS: dict[str, str] = {
     "dispatch": "tests/extraction/test_dispatch.py",
     "builder": "tests/extraction/test_builder.py",
+    "children": "tests/extraction/test_child_tripwires.py",
     "routing": "tests/extraction/test_routing.py",
     "state": "tests/extraction/test_state.py",
     "contracts": "tests/extraction/test_contracts.py",

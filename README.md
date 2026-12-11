@@ -87,8 +87,8 @@ tests.
 
 | Capability | Status | Notes |
 |---|---|---|
-| `gebra.extract()` over a `StateGraph`, a compiled graph or an LCEL `Runnable` | available | `ir_version` 1.0; a router whose targets are decided at run time makes the document 1.1, which this build extracts, verifies, snapshots, diffs and draws — the `dynamic` edge, read on every surface since `0.1.0` |
-| The IR models, canonical serialization and the `graph_version` digest | available | documents at `ir_version` 1.0, 1.1 and 1.2 load, canonicalize and digest — 1.2 adds subgraph levels, barriers and the catalog slots; `gebra.extract()` writes 1.0 and 1.1 only (the row above); surface frozen, 1.2 an additive minor — [IR-MODELS-FREEZE.md](docs/governance/IR-MODELS-FREEZE.md) |
+| `gebra.extract()` over a `StateGraph`, a compiled graph or an LCEL `Runnable` | available | `ir_version` 1.0; a router whose targets are decided at run time makes the document 1.1, which this build extracts, verifies, snapshots, diffs and draws — the `dynamic` edge, read on every surface since `0.1.0`; a compiled `StateGraph` mounted as a node makes it 1.2, that graph's nodes and edges written under the node, where no property check, diff or diagram reads them |
+| The IR models, canonical serialization and the `graph_version` digest | available | documents at `ir_version` 1.0, 1.1 and 1.2 load, canonicalize and digest — 1.2 adds subgraph levels, barriers and the catalog slots; of those, `gebra.extract()` writes the subgraph levels alone (the row above); surface frozen, 1.2 an additive minor — [IR-MODELS-FREEZE.md](docs/governance/IR-MODELS-FREEZE.md) |
 | Node contracts: `@gebra.contract`, the `gebra.toml` sidecar, inference and their precedence | available | every inferred or defaulted slot carries a warning saying so |
 | The property validators — P-01, P-02, P-04, P-06, P-08 — and `verify()` | available | surface frozen — [VALIDATOR-API-FREEZE.md](docs/governance/VALIDATOR-API-FREEZE.md) |
 | The other catalog properties (P-03, P-05, P-07, P-09…P-13) | in progress | each has no validator in this release and is answered in every run that reaches a verdict by a structured not-implemented marker, never a silent pass; the work on each is a validator card on the maintainers' task boards (VAL-19…VAL-26), which the [contributor guide](docs/contributing/index.md) explains |
@@ -397,8 +397,8 @@ the repository documents worth reading beside them:
   page's own examples.
 - [Adopter guide](docs/guides/adopter-guide.md) — five shapes an existing agent uses and what
   to write for each: a loop bounded only by the recursion limit (`gebra.recursion_limit` and the
-  sidecar's `[runtime]` table), a compiled graph mounted as a node (the disclosure in the run
-  report's extraction notes), a key a `Send` hands its target (P-04's `payload_readers`), a
+  sidecar's `[runtime]` table), a compiled graph mounted as a node (what the document
+  carries of it, and that no property checks it), a key a `Send` hands its target (P-04's `payload_readers`), a
   router keyed by an `Enum`, and an approval gate whose bypass a P-04 token turns into a
   finding — with what that pass does not show.
 - [CLI reference](docs/reference/cli.md) — the five verbs, every flag each one takes, how an

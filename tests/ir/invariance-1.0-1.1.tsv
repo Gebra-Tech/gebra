@@ -109,6 +109,8 @@ tests/extraction/golden/conformance/lcel-tool-bound.canonical.json#	1.0	sha256:c
 tests/extraction/golden/parity.canonical.json#	1.0	sha256:1dda75ec0fd1ec45182b1b874352453fc4b112e50720937a9054d9bd7202062a	917
 tests/extraction/pre_dec45/empty-router-alone.json#	1.0	sha256:19e541f78e046563d484a1f190ac8925c11e219d32572aae42513c35f57faff8	316
 tests/extraction/pre_dec45/empty-router-with-a-hintless-router.json#	1.1	sha256:344091acff05d41a17a00509a85772367a271d420377d3b09771ec1cb4272c99	428
+tests/extraction/pre_dec45/mounting-with-a-hintless-router.json#	1.1	sha256:c37b1797976c24fa72941a59fd7228480fd809a24d7746c7f2771260634e7493	509
+tests/extraction/pre_dec45/mounting.json#	1.0	sha256:62bb65cb9fed3d7ebb63f769516e2cf8b80369172a93605ed2a17e942cb3e028	396
 tests/extraction/pre_dec45/node-deque-alone.json#	1.0	sha256:19e541f78e046563d484a1f190ac8925c11e219d32572aae42513c35f57faff8	316
 tests/extraction/pre_dec45/node-deque-with-a-hintless-router.json#	1.1	sha256:5aeae9d2686e728a18392896c9d96098f0aec7467555ed149020cb7ae70d8c80	428
 tests/extraction/pre_dec45/node-keys-view-alone.json#	1.0	sha256:19e541f78e046563d484a1f190ac8925c11e219d32572aae42513c35f57faff8	316
@@ -118,7 +120,6 @@ tests/extraction/pre_dec45/node-mappingproxy-with-a-hintless-router.json#	1.1	sh
 tests/version_drift/golden/branches.canonical.json#	1.0	sha256:77e4aa3e4c63fd78da3bfd852bd73de4878881c2464988583ef3e1c8711da472	432
 tests/version_drift/golden/channel-reducer.canonical.json#	1.0	sha256:fd45068be6297c77702170954e55f27fbd6ae53d407297f4d457bed5b5efbfe0	236
 tests/version_drift/golden/context-schema.canonical.json#	1.0	sha256:993370f0cdb81bdcf50fcb4b7f91db9ba190c962a7e1e4cf07cf686a4122da6a	170
-tests/version_drift/golden/drawable-fidelity.canonical.json#	1.0	sha256:566d099fbd0de77074edc1818e26d871e2401b97422bab37626a6d334848c791	471
 tests/version_drift/golden/interrupt-checkpointer.canonical.json#	1.0	sha256:38035eb8e21ca79c8edeb11f05bbacd12ddb47a11279ee0a539f0c865bd050e6	385
 tests/version_drift/golden/lcel-fragment.canonical.json#	1.0	sha256:e52fdb4ac349501f2c6a72cab5a3ec963b83ac6c6ece71ea6a8bd7b7feed5c83	427
 tests/version_drift/golden/node-metadata-additive.canonical.json#	1.0	sha256:728988a7bceed54bd57b07e72aae880ef1cf2246d303ff5e30695380f7a231da	267

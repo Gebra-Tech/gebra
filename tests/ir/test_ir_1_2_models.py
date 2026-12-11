@@ -561,10 +561,14 @@ def test_every_roundtrip_golden_reserializes_to_its_committed_surface(authored: 
     assert lowest_ir_version(ir) in IR_VERSIONS_OF_GOLDENS
 
 
-#: The minors the round-trip and extraction conformance goldens are stamped at and need: none of
-#: them carries a 1.2 member. The 1.2 vectors are IR-10's, in their own directory
-#: (``golden/ir-1.2/``), never a regenerated golden (WA-05).
+#: The minors the round-trip goldens are stamped at and need: none of them carries a 1.2 member.
+#: The 1.2 vectors are IR-10's, in their own directory (``golden/ir-1.2/``), never a regenerated
+#: golden (WA-05).
 IR_VERSIONS_OF_GOLDENS: Final = frozenset({"1.0", "1.1"})
+
+#: The minors the extraction conformance goldens are stamped at and need: the two whose source
+#: mounts a graph carry ``subgraph``, the first 1.2 documents extraction writes (EX-21).
+IR_VERSIONS_OF_EXTRACTIONS: Final = IR_VERSIONS_OF_GOLDENS | {"1.2"}
 
 
 @pytest.mark.parametrize(
@@ -581,7 +585,7 @@ def test_every_extraction_conformance_golden_reloads_to_its_bytes_and_digest(
 
     assert canonical_bytes(ir) == committed
     assert graph_version(ir) == digest.read_text(encoding="ascii").strip()
-    assert ir.ir_version in IR_VERSIONS_OF_GOLDENS
+    assert ir.ir_version in IR_VERSIONS_OF_EXTRACTIONS
     assert lowest_ir_version(ir) == ir.ir_version  # minimally stamped, as extraction writes
 
 

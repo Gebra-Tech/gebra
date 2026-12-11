@@ -101,8 +101,8 @@ FORBIDDEN = frozenset(
 )
 
 #: The extractor's own reads DEC-44 §3.5 names — the §2 dispatch's class checks and ``builder``
-#: read, the §4.1 reads of ``checkpointer`` (of a mounted child's too — EX-21), the interrupt
-#: lists and ``node_error_handler_map``,
+#: read, the §4.1 reads of ``checkpointer``, the interrupt lists and ``node_error_handler_map``
+#: (a mounted child's too — EX-21, EX-45),
 #: the direct-mount read's class check, and the contract and digest walks' reads of a bound object
 #: and their class checks — each a gebra function a record's nearest gebra frame may name.
 OWN_READS = frozenset(

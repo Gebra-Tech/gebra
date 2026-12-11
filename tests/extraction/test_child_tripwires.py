@@ -19,10 +19,9 @@ test, but for the routing declarations and the guarded interpreter, whose contro
 beside them. What a fixture *does* record is pinned exactly, so a read that appears or goes
 turns a test red. The last section runs every shape in a guarded interpreter.
 
-Three reads §4.1 makes at the top level are not made at a child — its ``with_config`` binding,
-its ``node_error_handler_map`` and its builder's folded defaults (DEC-48 §3.2). The ledgers of the
-mounted object and of its builder hold neither of the last two; the first, which a read out of
-the instance dictionary would hide from a recorder, is pinned by what is written.
+The three reads behind a level's provenance record — the child's ``with_config`` binding, its
+``node_error_handler_map`` and its builder's folded defaults (DEC-48 §3.2) — are in the ledgers
+here too; what they reach is armed in ``test_child_provenance_tripwires.py``.
 """
 
 from __future__ import annotations
@@ -54,11 +53,15 @@ from gebra.extraction import (
 )
 from gebra.ir.canonical import CanonicalizationError, canonical_foreign_bytes
 from gebra.ir.models import Compensation, Subgraph
+from tests import substrate
 from tests.extraction.test_child_expansion import RAN, Leg, _around, _body, _leg
 from tests.sample_workflows import sentinel_declarations as sd
 from tests.sample_workflows import sentinel_graph as sg
 
 REPO_ROOT = str(Path(__file__).resolve().parents[2])
+
+#: The function that reads a builder's folded node defaults.
+FOLDED_DEFAULTS = "gebra.extraction.compiled:_folded_defaults"
 
 # ── The recorder ─────────────────────────────────────────────────────────────────────────
 
@@ -670,6 +673,7 @@ EXPANSION_READS = Counter(
         ("checkpointer", "gebra.extraction.children:_read_checkpointer"): 1,
         ("interrupt_before_nodes", "gebra.extraction.compiled:_gate_ids"): 1,
         ("interrupt_after_nodes", "gebra.extraction.compiled:_gate_ids"): 1,
+        ("node_error_handler_map", "gebra.extraction.compiled:_error_handlers"): 1,
     }
 )
 
@@ -690,11 +694,11 @@ BOUND_OBJECT_READS = {
 
 
 @EVERYWHERE
-def test_the_expansion_reads_three_names_of_the_mounted_object(place: str) -> None:
+def test_the_expansion_reads_four_names_of_the_mounted_object(place: str) -> None:
     """The whole ledger: what the same child records left unexpanded — its ``builder`` taken out
     of its instance dictionary, so the mount is ``no-builder`` — and, over it, its
-    ``checkpointer`` and its two interrupt lists, each once. The unexpanded ledger is not empty,
-    so the recorder is live; nor does either hold a name §4.1 reads that this path does not."""
+    ``checkpointer``, its two interrupt lists and its ``node_error_handler_map``, each once. The
+    unexpanded ledger is not empty, so the recorder is live, and holds none of the four."""
     child, opaque = _leg().compile(), _leg().compile()
 
     expanded, seen = _extracted(_placed(child, place), _reclass(child, Observed))
@@ -791,9 +795,12 @@ def _with_dictionary(child: Any, made: Callable[[dict[Any, Any]], dict[Any, Any]
 
 @EVERYWHERE
 def test_a_childs_own_dictionary_answers_for_nothing(place: str) -> None:
-    """The ``builder``, ``checkpointer`` and interrupt-list reads pass over a ``dict`` subclass's
-    own methods — and find what it holds, so the recorder's silence is over reads that were made."""
-    child = _leg().compile(checkpointer=False, interrupt_before=["write"])
+    """The ``builder``, ``checkpointer``, interrupt-list, ``config`` and ``node_error_handler_map``
+    reads pass over a ``dict`` subclass's own methods — and find what it holds, so the recorder's
+    silence is over reads that were made."""
+    child: Any = _leg().compile(checkpointer=False, interrupt_before=["write"])
+    child = child.with_config(recursion_limit=7)
+    child.node_error_handler_map = {"search": "write"}
 
     envelope, seen = _extracted(
         _placed(child, place), lambda: _with_dictionary(child, RecordingDict)
@@ -804,6 +811,12 @@ def test_a_childs_own_dictionary_answers_for_nothing(place: str) -> None:
     assert level is not None and level.runtime is not None
     assert level.runtime.checkpointer is not None and not level.runtime.checkpointer.present
     assert level.runtime.interrupts is not None and level.runtime.interrupts.before is not None
+    at = _carrier(place)[-1]
+    levels = envelope.extracted_from.child_levels
+    assert levels is not None
+    binding = levels[at].recursion_limit_binding
+    assert binding is not None and binding.value == 7
+    assert levels[at].error_handlers == {f"{at}/search": f"{at}/write"}
     held = child.__dict__
     assert type(held) is RecordingDict
     assert _hooks(lambda: (held.get("builder"), "builder" in held, list(held.items()))) == {
@@ -820,6 +833,7 @@ BY_ATTRIBUTE = {
     "checkpointer": "gebra.extraction.children:_read_checkpointer",
     "interrupt_before_nodes": "gebra.extraction.compiled:_gate_ids",
     "interrupt_after_nodes": "gebra.extraction.compiled:_gate_ids",
+    "node_error_handler_map": "gebra.extraction.compiled:_error_handlers",
 }
 
 
@@ -992,9 +1006,12 @@ class ObservedBuilder(StateGraph[Any]):
         return object.__getattribute__(self, name)
 
 
-#: What the §3 reading reads of a level's builder, and the function that reads each.
+#: What the expansion reads of a level's builder, and the function that reads each: the §3
+#: reading's, and the folded-defaults read's two.
 BUILDER_READS = Counter(
     {
+        ("_node_defaults", FOLDED_DEFAULTS): 1,
+        ("nodes", FOLDED_DEFAULTS): 1,
         ("nodes", "gebra.extraction.builder:_read_nodes"): 1,
         ("edges", "gebra.extraction.builder:_read_edges"): 1,
         ("waiting_edges", "gebra.extraction.builder:_read_waiting_edges"): 1,
@@ -1012,17 +1029,20 @@ BUILDER_READS = Counter(
 
 @EVERYWHERE
 def test_a_childs_builder_is_read_for_what_the_top_levels_is(place: str) -> None:
-    """The whole ledger of a child's builder: the §3 reading's, each once, and no folded-defaults
-    read (``_node_defaults``) — with the same builder extracted alone reading the same, and the
-    dispatch's own class check beside it, so the recorder is live."""
+    """The whole ledger of a child's builder: the §3 reading's and, after it, the folded-defaults
+    read's (``_node_defaults`` and ``nodes``), each once — every one of them made of the same
+    compiled graph extracted alone."""
     graph = _leg()
     child = graph.compile()
 
     envelope, seen = _extracted(_placed(child, place), _reclass(graph, ObservedBuilder))
-    _, alone = _extracted(graph)
+    _, alone = _extracted(child)
 
     assert _level(envelope, place) is not None
     assert Counter(seen) == BUILDER_READS
+    assert seen.index(("_node_defaults", FOLDED_DEFAULTS)) > seen.index(
+        ("output_schema", "gebra.extraction.contracts:state_schema_of")
+    )
     assert Counter(seen) - Counter(alone) == Counter()
     assert _hooks(lambda: getattr(graph, "_node_defaults", None)) == {"_node_defaults"}
 
@@ -1035,7 +1055,7 @@ class RecordingSet(set[Any]):
         return set.__iter__(self)
 
 
-#: The containers a builder holds, and the one method of its own that reading each runs — §1's
+#: The containers a builder holds, and the method of its own that reading each runs — §1's
 #: residual, at a child as at the top level.
 HELD = {
     "nodes": ("dict.items", "gebra.extraction.builder:_read_nodes"),
@@ -1047,12 +1067,14 @@ HELD = {
     "schemas": ("dict.items", "gebra.extraction.state:_optional_keys"),
 }
 
+#: What the folded-defaults read runs of the nodes beside that: its sort of their names, on the
+#: lines whose builder holds node defaults.
+SORTED = [("dict.__iter__", FOLDED_DEFAULTS), ("dict.__len__", FOLDED_DEFAULTS)]
+
 
 @pytest.mark.parametrize("member", sorted(HELD))
 @EVERYWHERE
-def test_a_container_a_childs_builder_holds_runs_the_one_method_read(
-    member: str, place: str
-) -> None:
+def test_a_container_a_childs_builder_holds_runs_the_methods_read(member: str, place: str) -> None:
     graph = _leg()
     child = graph.compile()
     plain = getattr(graph, member)
@@ -1062,7 +1084,8 @@ def test_a_container_a_childs_builder_holds_runs_the_one_method_read(
         _placed(child, place), lambda: vars(graph).__setitem__(member, held)
     )
 
-    assert seen == [HELD[member]]
+    again = SORTED if member == "nodes" and substrate.HAS_NODE_DEFAULTS else []
+    assert seen == [HELD[member], *again]
     assert _level(envelope, place) is not None
     hook = HELD[member][0]
     assert hook in _hooks(lambda: held.items() if hook == "dict.items" else iter(held))
@@ -1283,9 +1306,11 @@ def test_a_hook_declared_in_a_child_is_put_under_its_path_unrun(place: str) -> N
 
 
 #: The members of a builder the reading looks up by ``getattr``, whose lookup CPython makes afresh
-#: each time, and those it names in an attribute expression, which CPython 3.13 can answer from a
-#: position its interpreter cached at an earlier extraction — so it may compare no key at all.
-LOOKED_UP = ("channels", "managed", "schemas")
+#: each time, and those :mod:`gebra.extraction.builder` names in an attribute expression, which
+#: CPython 3.13 can answer from a position its interpreter cached at an earlier extraction — so it
+#: may compare no key at all. ``nodes`` is read both ways, by the §3 reading and by the
+#: folded-defaults read.
+LOOKED_UP = ("channels", "managed", "schemas", "_node_defaults")
 NAMED = ("nodes", "edges", "waiting_edges", "branches")
 
 
@@ -1294,8 +1319,8 @@ NAMED = ("nodes", "edges", "waiting_edges", "branches")
 def test_a_key_hashing_as_a_builders_member_is_compared_by_its_reader_alone(
     member: str, place: str
 ) -> None:
-    """The same residual on the builder's own attribute reads: compared by the function that reads
-    the member, or by none where the interpreter remembers the position."""
+    """The same residual on the builder's own attribute reads: compared by each function that
+    reads the member, or not by one the interpreter remembers the position for."""
     graph = _leg()
     child = graph.compile()
     planted = HashesAs(member)
@@ -1305,17 +1330,22 @@ def test_a_key_hashing_as_a_builders_member_is_compared_by_its_reader_alone(
         lambda: _with_dictionary(graph, lambda held: {planted: None, **held}),
     )
 
-    (reader,) = {reader for name, reader in BUILDER_READS if name == member}
-    compared = {(f"key[{member}].__eq__", reader)}
-    assert set(seen) == compared or (member in NAMED and seen == [])
+    readers = {reader for name, reader in BUILDER_READS if name == member}
+    remembering = {name for name in readers if name.startswith("gebra.extraction.builder:")}
+    compared = {reader for hook, reader in seen if hook == f"key[{member}].__eq__"}
+    assert len(remembering) == (member in NAMED)
+    assert readers - remembering <= compared <= readers
+    assert {hook for hook, _ in seen} <= {f"key[{member}].__eq__"}
     assert _level(envelope, place) is not None
     assert _hooks(lambda: getattr(graph, member)) == {f"key[{member}].__eq__"}
 
 
 @EVERYWHERE
-def test_a_childs_text_names_run_nothing(place: str) -> None:
+def test_a_childs_text_names_run_nothing_but_a_sort(place: str) -> None:
     """A ``str``-subclass node name, branch name and edge end inside a child: each is read through
-    its built-in reading at the child's level too, and the carrier's prefix with it."""
+    its built-in reading at the child's level too, and the carrier's prefix with it. The one call
+    is the folded-defaults read's, which sorts the node names on the lines whose builder holds node
+    defaults — none of them set here, so it looks none up — as it does at the top level (PD-099)."""
     route = _body("route")
     route.__name__ = Text("route")
     graph: StateGraph[Any] = StateGraph(Leg)
@@ -1328,7 +1358,7 @@ def test_a_childs_text_names_run_nothing(place: str) -> None:
 
     envelope, seen = _extracted(_placed(graph.compile(), place))
 
-    assert seen == []
+    assert seen == ([("text.__lt__", FOLDED_DEFAULTS)] if substrate.HAS_NODE_DEFAULTS else [])
     level = _level(envelope, place)
     assert level is not None
     at = _carrier(place)[-1]
@@ -1382,27 +1412,19 @@ def test_an_object_that_claims_to_be_a_builder_is_none(place: str) -> None:
     assert _hooks(lambda: isinstance(claim, StateGraph)) == {"__class__"}
 
 
-# ── What is bound to a child is neither read nor written, yet ────────────────────────────
-
-
-@EVERYWHERE
-def test_a_childs_binding_is_written_nowhere(place: str) -> None:
-    """Between this landing and the next, a child's ``with_config`` binding is neither recorded,
-    disclosed nor warned (DEC-49 §3.6's note). No recorder can show that a read of an instance
-    dictionary is absent, so this pins what is written — and, as the control, what the same
-    object's extraction alone does write."""
-    bound = _leg().compile().with_config(recursion_limit=7)
-
-    envelope, _ = _extracted(_placed(bound, place))
-
-    assert _level(envelope, place) is not None
-    assert envelope.disclosures == ()
-    assert {w.code for w in envelope.warnings} == {ExtractionWarningCode.CONTRACT_DEFAULTED}
-    assert "recursion_limit" not in to_json(envelope).replace('"recursion_limit_binding"', "")
-    assert "recursion-limit-bound-without-justification" in to_json(extract(bound))
-
-
 # ── Routing declarations of the author's own types, inside a child ───────────────────────
+
+
+def _handled(child: Any) -> Any:
+    """``child`` with a handler map and node defaults its first node reads as inheriting — on
+    every line, though only langgraph 1.2 and 1.3 build either."""
+    builder = vars(child)["builder"]
+    first, *_, last = builder.nodes
+    vars(child)["node_error_handler_map"] = {first: last}
+    policy = builder.nodes[first].cache_policy = object()
+    held = {"retry_policy": None, "cache_policy": policy, "timeout": None}
+    vars(builder)["_node_defaults"] = types.SimpleNamespace(**held)
+    return child
 
 
 def _holding(builder: StateGraph[Any]) -> Any:
@@ -1540,6 +1562,8 @@ children = {name: tripwires._holding(sd.shape(name))
             for name in (*sd.EXTRACTABLE_SHAPES, *sd.REFUSED_SHAPES)}
 children.update({"leg": ss.compiled_leg_child(), "unchecked": ss.compiled_leg_child(
     checkpointer=False)})
+children["bound"] = ss.compiled_leg_child().with_config(recursion_limit=7)
+children["handled"] = tripwires._handled(ss.compiled_leg_child())
 workflows = [tripwires._placed(child, place)
              for child in children.values() for place in tripwires.PLACES]
 for ledger in (sg.TRIPPED, sg.LABEL_READS, tripwires.RAN):
@@ -1549,7 +1573,7 @@ socket.socket = _trip("socket")
 for name in ("getaddrinfo", "gethostbyname", "create_connection"):
     setattr(socket, name, _trip(name))
 StateGraph.compile = _trip("StateGraph.compile")
-for name in ("invoke", "stream", "get_graph"):
+for name in ("invoke", "stream", "get_graph", "with_config"):
     setattr(Pregel, name, _trip("Pregel." + name))
 Runnable.invoke = _trip("Runnable.invoke")
 
@@ -1558,13 +1582,18 @@ def _carried(nodes):
     return sum(1 + _carried(node.subgraph.nodes) for node in nodes if node.subgraph)
 
 
-levels = refused = 0
+levels = refused = recorded = bound = handled = folded = 0
 for workflow in workflows:
     envelope = gebra.extract(workflow)
     envelope.graph_version()
     levels += _carried(envelope.ir.nodes)
     refused += sum(record.detail.get("reason") == "child-refused"
                    for record in envelope.disclosures)
+    for record in (envelope.extracted_from.child_levels or {}).values():
+        recorded += 1
+        bound += record.recursion_limit_binding is not None
+        handled += bool(record.error_handlers)
+        folded += bool(record.folded_defaults)
 
 
 def _claims():
@@ -1579,7 +1608,11 @@ _claims()
 
 def _guarded(probe: str = "") -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-c", f"{_GUARDED}{probe}print(levels, refused)\n"],
+        [
+            sys.executable,
+            "-c",
+            f"{_GUARDED}{probe}print(levels, refused, recorded, bound, handled, folded)\n",
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -1593,16 +1626,16 @@ def test_every_mounted_shape_extracts_without_invoking_anything() -> None:
     guard too. The counts are what those shapes come to, so a run that stopped expanding, or
     stopped refusing, fails rather than passing with nothing to prove: a shape that extracts is
     carried at all four places, the two deeper ones carrying a level above it as well, which a
-    refusing shape leaves."""
+    refusing shape leaves. Each level carried has a provenance record, and the two children made
+    for it, one bound and one with handlers and folded defaults, are found at all four places."""
     result = _guarded()
 
     assert result.returncode == 0, result.stderr
     assert "WA07-TRIP" not in result.stderr, result.stderr
-    extracting, refusing = len(sd.EXTRACTABLE_SHAPES) + 2, len(sd.REFUSED_SHAPES)
-    assert result.stdout.split() == [
-        str(extracting * (1 + 1 + 2 + 2) + refusing * (0 + 0 + 1 + 1)),
-        str(refusing * len(PLACES)),
-    ]
+    extracting, refusing = len(sd.EXTRACTABLE_SHAPES) + 4, len(sd.REFUSED_SHAPES)
+    carried = extracting * (1 + 1 + 2 + 2) + refusing * (0 + 0 + 1 + 1)
+    counts = [carried, refusing * len(PLACES), carried, *[len(PLACES)] * 3]
+    assert result.stdout.split() == [str(count) for count in counts]
 
 
 #: A fresh interpreter in which compiling raises, importing sample modules that mount a graph.
@@ -1645,6 +1678,7 @@ def test_the_fixtures_compile_their_children_behind_factories(called: bool) -> N
         ("children['leg'].invoke({})\n", "Pregel.invoke was reached"),
         ("children['leg'].stream({})\n", "Pregel.stream was reached"),
         ("children['leg'].get_graph()\n", "Pregel.get_graph was reached"),
+        ("children['leg'].with_config({})\n", "Pregel.with_config was reached"),
         ("Runnable.invoke(children['leg'], {})\n", "Runnable.invoke was reached"),
         ("socket.socket()\n", "socket was reached"),
         ("socket.getaddrinfo('example.invalid', 80)\n", "getaddrinfo was reached"),
@@ -1657,6 +1691,7 @@ def test_the_fixtures_compile_their_children_behind_factories(called: bool) -> N
         "invoke",
         "stream",
         "get-graph",
+        "with-config",
         "runnable-invoke",
         "socket",
         "getaddrinfo",

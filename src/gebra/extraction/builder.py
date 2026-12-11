@@ -123,10 +123,18 @@ from gebra.extraction.digests import NodeDigests, digests_for
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     NO_GETTER_ON_A_BUILDER,
+    ExtractionDisclosure,
     UnexpandedMount,
+    in_disclosure_order,
+    node_id_order,
     unexpanded_mount_disclosures,
 )
-from gebra.extraction.envelope import ExtractedFrom, ExtractionEnvelope, RouterCodomain
+from gebra.extraction.envelope import (
+    CompiledSurfaces,
+    ExtractedFrom,
+    ExtractionEnvelope,
+    RouterCodomain,
+)
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
 from gebra.extraction.routing import RouterHint, declared_return_hint, spell_routing_label
 from gebra.extraction.runtime import DeclaredLimit, read_builder_declaration
@@ -203,12 +211,13 @@ def extract_builder(
         ``__gebra_runtime__``, a sidecar ``[runtime]`` object that differs from it), then the
         unmatched-key findings — which come last because they are the one sidecar fact that
         cannot be known before the node set exists, every level's nodes included. Within the §3
-        reading, an expanded child's own warnings follow its parent's. The disclosures are one
+        reading, an expanded child's own warnings follow its parent's. The disclosures are, in the
+        §8 order, one ``recursion-limit-bound-without-justification`` record per expanded child
+        that binds a limit its own builder does not declare (DEC-48 §3.2), and one
         ``subgraph-read-as-one-node`` record per directly mounted subgraph left unexpanded, at
-        any level, in node-id order (INTROSPECTION-SPEC §8; DEC-39) — the direct-mount read is
-        this path's only subgraph read, since an uncompiled builder has no ``get_subgraphs()``
-        to ask. ``runtime`` carries ``recursion_limit`` alone when a declaration resolves, and is
-        absent otherwise.
+        any level (DEC-39) — the direct-mount read is this path's only subgraph read, since an
+        uncompiled builder has no ``get_subgraphs()`` to ask. ``runtime`` carries
+        ``recursion_limit`` alone when a declaration resolves, and is absent otherwise.
 
     Raises:
         ExtractionError: at the object boundary — a node name or a routing target with no
@@ -275,6 +284,7 @@ def read_builder(
             sidecar=None if annotations.path is None else str(annotations.path),
             managed_state_keys=reading.managed_state_keys,
             router_codomains=tuple(reading.router_codomains),
+            child_levels=reading.levels_by_carrier(),
         ),
         warnings=(
             *sidecar_warnings(annotations),
@@ -282,10 +292,15 @@ def read_builder(
             *declaration.warnings,
             *unknown_node_warnings(annotations, _every_id(ir.nodes)),
         ),
-        disclosures=unexpanded_mount_disclosures(
-            reading.unexpanded,
-            reads_performed=(DIRECT_MOUNT_READ,),
-            unseen=NO_GETTER_ON_A_BUILDER,
+        disclosures=in_disclosure_order(
+            (
+                *reading.disclosures,
+                *unexpanded_mount_disclosures(
+                    reading.unexpanded,
+                    reads_performed=(DIRECT_MOUNT_READ,),
+                    unseen=NO_GETTER_ON_A_BUILDER,
+                ),
+            )
         ),
     )
     return BuilderExtraction(
@@ -376,6 +391,13 @@ class _Reading:
     subgraphs: dict[str, Subgraph] = field(default_factory=dict)
     """The expanded children of this level, by carrier id — §3 row (iv)."""
 
+    child_levels: dict[str, CompiledSurfaces] = field(default_factory=dict)
+    """The provenance record of each expanded child, here and beneath, by carrier id (DEC-48
+    §3.2)."""
+
+    disclosures: list[ExtractionDisclosure] = field(default_factory=list)
+    """The binding disclosures of those children — each about a level, which it names."""
+
     unexpanded: list[UnexpandedMount] = field(default_factory=list)
     """The direct mounts left unexpanded, here and beneath — §3 row (iv), disclosed."""
 
@@ -462,6 +484,12 @@ class _Reading:
             edges=self._edges(),
             runtime=runtime,
         )
+
+    def levels_by_carrier(self) -> dict[str, CompiledSurfaces] | None:
+        """The expanded children's provenance records in the node-id order of their carriers (the
+        ledger §6 comparator), or ``None`` where no child was expanded."""
+        carriers = sorted(self.child_levels, key=node_id_order)
+        return {carrier: self.child_levels[carrier] for carrier in carriers} or None
 
     def _nodes(self) -> tuple[Node, ...]:
         return tuple(

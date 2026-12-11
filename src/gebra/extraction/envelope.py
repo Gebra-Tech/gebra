@@ -156,8 +156,9 @@ class BindingOutcome(str, Enum):
     ``annotation-conflict`` names both values and both surfaces."""
 
     DISCLOSED = "disclosed"
-    """No declaration exists on either surface: the slot is absent, and a graph-scoped
-    ``recursion-limit-bound-without-justification`` disclosure says so."""
+    """No declaration exists on either surface — at an expanded child's level, on the one surface
+    that declares its slot, the builder's ``gebra.recursion_limit``: that level's slot is absent,
+    and a graph-scoped ``recursion-limit-bound-without-justification`` disclosure says so."""
 
 
 class RecursionLimitBinding(ExtractionModel):
@@ -229,6 +230,11 @@ class CompiledSurfaces(ExtractionModel):
     Everything §4 knows and the IR cannot carry is collected here rather than spread across
     :class:`ExtractedFrom`, so a consumer asking "what did the compiled level add?" reads one
     object.
+
+    An expanded child is a compiled object too, and its level has a record of the same facts
+    (:attr:`ExtractedFrom.child_levels`; DEC-48 §3.2), each id in it the full path of a node of that
+    level. In this build such a record's ``subgraphs`` is empty and its ``cross_check`` ``None``:
+    no subgraph discovery and no cross-check is made of a child level on its own.
 
     Attributes:
         subgraphs: The node ids §4.1's discovery found carrying a subgraph, in node-id order
@@ -305,7 +311,14 @@ class ExtractedFrom(ExtractionModel):
             their declared targets, which is most of them.
         compiled: The §4.1 compiled-level facts with no ir 1.0 carrier, and the §4.2
             cross-check record — ``None`` for a builder-level or LCEL extraction, which have
-            no compiled level to read.
+            no compiled level to read. The top level's alone.
+        child_levels: The same facts of each expanded child level, keyed by the id of the node
+            that mounts it — its full path, as a record about that level names it in its
+            ``detail["level"]`` — in the node-id order of those nodes (the ledger §6 comparator).
+            One record for every level the document carries beneath its top level, whatever the
+            reads found there, on the builder path and the compiled one alike: a mounted graph is
+            a compiled object on both (DEC-48 §3.2). ``None`` where the document carries no such
+            level, so the record of a source that mounts no graph is what it was.
     """
 
     source: str
@@ -315,6 +328,7 @@ class ExtractedFrom(ExtractionModel):
     managed_state_keys: tuple[str, ...] = ()
     router_codomains: tuple[RouterCodomain, ...] = ()
     compiled: CompiledSurfaces | None = None
+    child_levels: dict[NodeIdStr, CompiledSurfaces] | None = None
 
 
 class ExtractionEnvelope(ExtractionModel):
@@ -338,14 +352,16 @@ class ExtractionEnvelope(ExtractionModel):
             the document carries as that one node, and one graph-scoped
             ``recursion-limit-bound-without-justification`` record when a compiled graph binds
             a recursion limit through ``with_config`` and no surface declares one, so
-            ``runtime.recursion_limit`` is absent (§4.1). **Not warnings**: no disclosure is
+            ``runtime.recursion_limit`` is absent (§4.1) — one for each level that is so, an
+            expanded child's naming its level (DEC-48 §3.2). **Not warnings**: no disclosure is
             a row of the §8 warning table, counts against the warning-free strict-mode bar,
             moves an exit code or is promoted by a strict flag — and none is droppable either,
             which is why they ride the return value too. They come after the warnings, in the
-            §8 order — graph-scoped records first, then node-scoped ones in node-id order (the
-            ledger §6 comparator) and, within one node, by code — checked when the envelope is
-            built, one record per node and code. Outside hash scope: :meth:`graph_version`
-            never reads them. The set of
+            §8 order — graph-scoped records first, the top level's before each child level's and
+            those by carrier, then node-scoped ones, carriers and nodes alike in node-id order (the
+            ledger §6 comparator) and, within one level or node, by code — checked when the
+            envelope is built, one record per level, node and code. Outside hash scope:
+            :meth:`graph_version` never reads them. The set of
             nodes disclosed as subgraph-bearing is a **lower bound, never a census**: a subgraph
             compiled with ``checkpointer=False`` and reached only from inside a node body is
             invisible to every read, and on the compiled-only path every ``checkpointer=False``
@@ -359,14 +375,15 @@ class ExtractionEnvelope(ExtractionModel):
 
     @model_validator(mode="after")
     def _disclosures_in_the_ruled_order(self) -> ExtractionEnvelope:
-        """INTROSPECTION §8's order, strictly — which is also one record per node and code."""
+        """INTROSPECTION §8's order, strictly — which is also one record per level, node and code."""
         for earlier, later in pairwise(self.disclosures):
             if not disclosure_order(earlier) < disclosure_order(later):
                 raise ValueError(
-                    f"disclosure {later.code.value!r} on {later.node!r} follows "
-                    f"{earlier.code.value!r} on {earlier.node!r}: disclosures come graph-scoped "
-                    "first, then by node id, then by code, one record per node and code "
-                    "(INTROSPECTION-SPEC §8)"
+                    f"disclosure {later.code.value!r} on {_subject(later)} follows "
+                    f"{earlier.code.value!r} on {_subject(earlier)}: disclosures come graph-scoped "
+                    "first — the top level's, then each child level's by its carrier's id — then by "
+                    "node id, and by code within a level or a node, one record per level, node and "
+                    "code (INTROSPECTION-SPEC §8)"
                 )
         return self
 
@@ -407,6 +424,14 @@ class ExtractionEnvelope(ExtractionModel):
         to run it.
         """
         return slot_grade(self.warnings, node, slot)
+
+
+def _subject(disclosure: ExtractionDisclosure) -> str:
+    """What a disclosure is about, as the refusal of a misplaced one says it."""
+    if disclosure.node is not None:
+        return f"node {disclosure.node!r}"
+    level = disclosure.detail.get("level")
+    return "the top level" if level is None else f"the level node {level!r} mounts"
 
 
 def to_data(model: ExtractionModel) -> dict[str, Any]:

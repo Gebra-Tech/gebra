@@ -542,7 +542,8 @@ are INTROSPECTION-SPEC §8's closed taxonomy — a contract slot inferred or def
 extraction cannot map — and the **disclosures** are facts about what the document does not
 contain: a node whose mounted or reached subgraph extraction did not expand is read as one node
 and its interior is not read (`subgraph-read-as-one-node`), and a limit bound with `with_config`
-and declared nowhere is not a witness (`recursion-limit-bound-without-justification`). Every note arrives on stderr, in the
+on a graph that declares none is not a witness
+(`recursion-limit-bound-without-justification`). Every note arrives on stderr, in the
 order extraction emitted it, the warnings under `extraction warning` and then the disclosures
 under `extraction disclosure` — so a log searched for warnings never counts a disclosure. The run
 report carries the same records as `extraction_notes`: the human surface shows them in a block of

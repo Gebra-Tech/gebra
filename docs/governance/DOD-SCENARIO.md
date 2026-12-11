@@ -1,8 +1,8 @@
 # The Phase-0 DoD scenario
 
 This page describes the repository's dedicated Definition-of-Done CI job — the `dod` job in
-`.github/workflows/ci.yml` — which runs SOW §2 criterion 1's end-to-end scenario on every
-push: **extract → verify → snapshot → evolve → diff → report** over the travel-booking
+`.github/workflows/ci.yml` — which runs SOW §2 criterion 1's end-to-end scenario in every CI
+run: **extract → verify → snapshot → evolve → diff → report** over the travel-booking
 tutorial agent, with the five seeded-defect variants and the eight-version evolution
 sequence. The acceptance interpretation it is judged against is owner-signed
 (PD-006 / PHASE-0-DOD-CHECKLIST, in the delivery repository); this page states what the job

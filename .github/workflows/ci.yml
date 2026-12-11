@@ -23,7 +23,15 @@
 name: CI
 
 on:
+  # GOV-20: every branch but `sync/`, and every tag. A landing reaches `main` through a `sync/`
+  # branch and a pull request opened for it, and the pull request runs the jobs. When the push
+  # of the branch ran them too, each job ran twice on one tree and the second run's matrix
+  # cells queued behind the first's. A filter and not a `concurrency` group: a cancelled check
+  # is not a green one. `tags` keeps the run a pushed tag starts, which a branch filter alone
+  # would end.
   push:
+    branches-ignore: ["sync/**"]
+    tags: ["**"]
   pull_request:
   # GOV-08 (F2): the post-phase watch. VERSION-COMPAT §4's ceiling-extension cadence and
   # 2.0 watch need runs that keep arriving when pushes no longer do — the weekly run keeps
@@ -377,7 +385,7 @@ jobs:
           enable-cache: true
       - name: Build wheel + sdist (hatchling)
         run: uv build --out-dir dist
-      # GOV-03: every push checks the tree stays release-ready — the same gate and the same
+      # GOV-03: every run checks the tree stays release-ready — the same gate and the same
       # metadata validation the tag-triggered release workflow runs, here in dry-run mode
       # (no tag; publish stays false by construction). The declared version must parse
       # inside the Phase-0 tag grammar, the changelog must carry its `## [Unreleased]`

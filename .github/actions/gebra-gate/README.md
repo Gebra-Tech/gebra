@@ -8,6 +8,6 @@ never executes them.
 
 The interface contract, the exit-code translation, the recommended rollout, and the
 executed in-repo example — this repository's own DoD scenario job issues its pytest
-invocation through this action on every push — are documented in
+invocation through this action in every CI run — are documented in
 [docs/ci/github-action.md](../../../docs/ci/github-action.md). The driver is
 [`gate.py`](gate.py); `tests/action/` holds the action to its documented shape.

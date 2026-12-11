@@ -3,7 +3,7 @@
 PD-036 holds only if the workflow stays shaped the way the ruling reads: tag-triggered,
 gated through ``tools/release_gate.py``, publish leg reachable only for a final tag under
 the ``pypi`` environment with OIDC and **no stored credential of any kind**, and CI's
-``build`` job running the same gate + metadata validation on every push so the tree stays
+``build`` job running the same gate + metadata validation in every run so the tree stays
 release-ready between cuts. These tests hold ``.github/workflows/release.yml``,
 ``.github/workflows/ci.yml`` and the gate tool in lockstep the way
 ``test_drift_issue_wiring.py`` holds the drift machinery together.
@@ -239,7 +239,7 @@ def test_only_the_publish_job_carries_an_environment_or_extra_permissions(
         assert "permissions" not in job
 
 
-# ── CI stays release-ready: the same gate + validation on every push ─────────────────────
+# ── CI stays release-ready: the same gate + validation in every run ──────────────────────
 
 
 def test_ci_build_runs_the_dry_run_gate_with_dist_verification(ci: dict[Any, Any]) -> None:

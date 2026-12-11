@@ -94,8 +94,7 @@ The guard reports byte-equality against a recorded snapshot. It says nothing
 about whether the content is correct — that is what the vault's review process
 and the fixture review checklist are for.
 
-CI runs the guard as its own job on every push and pull request, in both
-repositories.
+CI runs the guard as a job of its own, in both repositories.
 
 ## What a single run decides, and what needs both repositories
 
@@ -127,7 +126,7 @@ enforcement points, and they are different in kind:
 
 | Claim | Where it is enforced |
 |---|---|
-| this repository's guarded files are intact, and its manifest still declares the whole split | this repository's CI, on every push (the declaration itself is pinned by a test that reads no companion) |
+| this repository's guarded files are intact, and its manifest still declares the whole split | this repository's CI, in every run (the declaration itself is pinned by a test that reads no companion) |
 | the companion's vendored documentation package is intact, and its manifest agrees with the record | the companion repository's own CI, on every push |
 | the two manifests partition the record, and the two copies of the guard have not drifted | a side-by-side run of this repository's test suite, on a maintainer's machine |
 

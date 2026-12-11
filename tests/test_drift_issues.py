@@ -519,7 +519,7 @@ def test_a_fresh_repo_gets_labels_and_the_issue() -> None:
 
 
 def test_an_identical_rerun_adds_nothing() -> None:
-    """Green-cell soft divergences recur on every push; the issue must not accrete."""
+    """Green-cell soft divergences recur in every run; the issue must not accrete."""
     github = FakeGitHub()
     drift_issues.process_payloads(github, "acme/gebra", [_payload()])
 

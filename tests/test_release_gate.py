@@ -9,7 +9,7 @@ a gate whose refusals were never watched firing would be a gate only by intentio
 
 Hermetic on purpose: policy cases run against trees written under ``tmp_path``. Two pins at
 the end run against the repository's own ``pyproject.toml`` and ``CHANGELOG.md`` — the same
-invariant CI's dry-run step enforces on every push, kept red-locally-first.
+invariant CI's dry-run step enforces in every run, kept red-locally-first.
 
 WA-07: everything here reads and writes plain text under ``tmp_path``; nothing builds,
 publishes, executes a workflow, or opens a socket.
@@ -202,7 +202,7 @@ def test_a_dry_run_never_publishes_even_when_the_tree_declares_a_final_version(
 
 
 def test_a_dry_run_still_holds_the_declared_version_to_the_grammar(tmp_path: Path) -> None:
-    """The per-push CI invariant: the tree's own version stays a release form."""
+    """The per-run CI invariant: the tree's own version stays a release form."""
     pyproject, changelog = write_tree(tmp_path, "0.0.1.post1")
     with pytest.raises(GateError, match="outside the Phase-0 release grammar"):
         run_gate(

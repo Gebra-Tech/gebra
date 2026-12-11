@@ -4,7 +4,8 @@ WA-05 (master plan §5) lets a golden file change only in a commit carrying its
 justification, and names exactly two: a green-path matrix extension citing the drift-suite
 run, or a ratified IR change with its ``ir_version`` bump and decision record. Until this
 guard landed, enforcement was review-only (IR-spec pre-review); the ``golden-guard``
-job in ``ci.yml`` now runs this tool on every push and pull request, ending the interim.
+job in ``ci.yml`` now runs this tool on every pull request and every push to ``main``,
+ending the interim.
 
 **What counts as a golden.** The WA-05 classes with a committed surface:
 

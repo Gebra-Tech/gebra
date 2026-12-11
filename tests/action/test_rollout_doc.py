@@ -2,8 +2,8 @@
 
 The page is the adopter contract for the CI-gate action, and prose cannot hold itself
 to code. So: the executed example must BE the DoD job's step — structural equality
-against ``ci.yml``, which is what makes the page's one in-repo workflow example a
-CI-executed example on every push (WA-12's discipline, with no examples harness in the
+against ``ci.yml``, which is what makes the page's one in-repo workflow example one that
+every CI run executes (WA-12's discipline, with no examples harness in the
 repository yet); the interface tables must name every input, output, mode and outcome
 the manifest and driver declare; the rollout ladder must appear in rollout order; and
 the strict rung must keep the promotion-changes-the-gate-never-the-record boundary and
@@ -55,7 +55,7 @@ def test_the_executed_example_is_the_dod_jobs_step_verbatim(page_text: str) -> N
     """The one in-repo example equals the workflow's own step, structurally.
 
     That equality is what turns the fenced example into an executed one: the `dod` job
-    runs this exact step on every push, so the doc cannot describe an invocation CI
+    runs this exact step in every run, so the doc cannot describe an invocation CI
     does not perform.
     """
     matching = [

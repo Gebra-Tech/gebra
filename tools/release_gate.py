@@ -6,7 +6,7 @@ Phase-0 launch step, via trusted publishing — and gates the publish leg until 
 Phase-0 tag is a dev or release-candidate form, and "the first tag whose publish leg delivers
 to PyPI is the launch release itself." This tool is that contract where the workflow can hold
 it mechanically; ``.github/workflows/release.yml`` runs it on every tag, and CI's ``build``
-job runs it in dry-run mode on every push so the tree cannot drift out of release-readiness
+job runs it in dry-run mode in every run so the tree cannot drift out of release-readiness
 between cuts.
 
 **The tag grammar** (the card's delegated trigger/tag-scheme decision, taken here). A release
@@ -49,7 +49,7 @@ Usage::
         --notes-out release-notes.md --github-output "$GITHUB_OUTPUT"
     python tools/release_gate.py --ref "$GITHUB_REF" --verify-dist dist
 
-    # what CI's build job runs on every push (and the local rehearsal)
+    # what CI's build job runs (and the local rehearsal)
     python tools/release_gate.py --dry-run
     python tools/release_gate.py --dry-run --verify-dist dist
 

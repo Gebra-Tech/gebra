@@ -37,7 +37,8 @@ so any such gap surfaces there rather than at a release.
 
 ## The watch — how runs keep happening after the phase
 
-CI runs on every push and pull request, **and**:
+CI runs on every pull request and on every push, except a push to a `sync/` branch, whose pull
+request runs it instead, **and**:
 
 - **weekly, on a schedule** (`cron: "23 6 * * 1"`, Mondays 06:23 UTC) — the full run:
   the 15 pinned cells re-prove themselves, the `--pre` cell resolves that day's newest

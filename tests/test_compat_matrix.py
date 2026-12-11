@@ -540,18 +540,44 @@ def test_every_pre_cell_gate_reports_its_own_outcome(workflow: dict[str, Any]) -
         )
 
 
+# ── What starts a run ──
+
+
+@pytest.fixture(scope="module")
+def triggers(workflow: dict[str, Any]) -> dict[str, Any]:
+    """``ci.yml``'s ``on:`` block. (PyYAML reads the bare ``on:`` key as boolean True.)"""
+    keys: dict[Any, Any] = workflow
+    block: dict[str, Any] | None = keys.get("on", keys.get(True))
+    assert block is not None
+    return block
+
+
+def test_a_landing_is_run_once_by_its_pull_request(triggers: dict[str, Any]) -> None:
+    """GOV-20: a push to a ``sync/`` branch starts no run, and the pull request opened for that
+    branch does. The push to ``main`` after the merge, the push of any other branch and the push
+    of a tag each start one.
+    """
+    assert triggers.get("push") == {"branches-ignore": ["sync/**"], "tags": ["**"]}, (
+        "`push` skips `sync/` branches because a landing's commit is pushed to one with a pull "
+        "request opened for it, and the pull request runs every job: without the filter each job "
+        "runs twice on one tree, the second run's cells queued behind the first's. `tags` is "
+        "there because a branch filter alone ends the run a pushed tag starts."
+    )
+    assert "pull_request" in triggers and triggers["pull_request"] is None, (
+        "`pull_request` carries no filter because its run is the only one a commit on a `sync/` "
+        "branch gets before it reaches `main`."
+    )
+
+
 # ── The watch: post-phase runs keep arriving without pushes (GOV-08; VERSION-COMPAT §4) ──
 
 
-def test_the_watch_runs_weekly_and_on_dispatch(workflow: dict[str, Any]) -> None:
+def test_the_watch_runs_weekly_and_on_dispatch(triggers: dict[str, Any]) -> None:
     """§4's ceiling-extension cadence and 2.0 watch need the matrix — and the `--pre`
     early-warning cell, and the drift-issue automation — to run when pushes no longer
     arrive: a weekly schedule, plus `workflow_dispatch` as the immediate run §4 names for
-    the day a 2.0 alpha appears. (PyYAML reads the bare `on:` key as boolean True.)
+    the day a 2.0 alpha appears.
     """
-    keys: dict[Any, Any] = workflow
-    triggers = keys.get("on", keys.get(True))
-    assert triggers is not None
     assert "push" in triggers
     assert "pull_request" in triggers
     assert "workflow_dispatch" in triggers

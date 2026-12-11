@@ -503,6 +503,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an unpacked `**{"from": …}` mapping against the new parameter, so a `ConditionalEdge(...)` call
   spelled that way type-checks once it passes `codomain=` explicitly; nothing changes at run
   time.
+- **A change on its way to `main` runs CI once, not twice** (card GOV-20). It reaches the public
+  repository as a commit on a `sync/` branch with a pull request opened for it, and CI ran for
+  both: the same eighteen jobs over one tree, the second run's matrix cells queued behind the
+  first's. `ci.yml` now skips the push of a `sync/` branch, and the pull request's run is the
+  one before the merge. Every other push, every pull request, the weekly run and a manual
+  dispatch start CI as before. The pages and comments that said CI runs on every push are
+  reworded. Nothing in the library changes.
 - **Development re-opened at `0.2.1.dev0`** (card REL-14). `0.2.0` is published and its tag is
   used, so `main` could not keep declaring it: while it did, every build made from a checkout
   named a release it was not, and a second `v0.2.0` tag on a later commit would have passed the

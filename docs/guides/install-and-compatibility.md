@@ -34,8 +34,8 @@ pip install .
 
 The index command and those three lines are the only commands on this page CI does not run.
 The build the checkout performs is run, though, one step apart: `pip install .` asks the
-pinned `hatchling` backend for a wheel and installs it, and the `build` CI job builds a wheel
-through that same pinned backend and installs it into an empty environment on every push. The
+pinned `hatchling` backend for a wheel and installs it, and in every CI run the `build` job
+builds a wheel through that same pinned backend and installs it into an empty environment. The
 two routes below are the ones with a job behind them.
 
 ### The distribution, into a clean environment

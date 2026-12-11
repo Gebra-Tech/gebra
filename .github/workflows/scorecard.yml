@@ -13,7 +13,7 @@
 #
 # A workflow of its own rather than a job in `ci.yml`, for three reasons: it needs
 # `security-events: write` and `id-token: write`, which no quality gate needs; it runs on a
-# weekly schedule and on `main`, where CI runs on every push and every pull request; and a
+# weekly schedule and on `main`, where CI runs on pull requests and other branches too; and a
 # publishing run restricts the whole file it sits in — no workflow-level `env`, `defaults`
 # or write permission, and only a short list of actions in the job — which `ci.yml` is not
 # shaped for. The contributor guide counts `ci.yml`'s jobs, so the count is unchanged.

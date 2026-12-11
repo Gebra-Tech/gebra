@@ -23,6 +23,8 @@
 # turns this workflow red instead of quietly dating the page.
 name: gebra gate example
 
+# Neither trigger is filtered: an adopter copies this block, and the guide prints it. The
+# filter on `ci.yml`'s `push` is about how this repository lands a change.
 on:
   push:
   pull_request:

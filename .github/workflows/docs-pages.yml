@@ -1,13 +1,13 @@
 # The documentation site's deployment (card REL-03; destination ruled by PD-051 ruling 6).
 #
-# `ci.yml`'s `docs` job builds the site with `mkdocs build --strict` on every push and then
+# `ci.yml`'s `docs` job builds the site with `mkdocs build --strict` in every run and then
 # deploys nothing: ruling 6 recorded GitHub Pages as the destination and wired no publish
 # step, so every page was written and nobody could read one without cloning. This workflow
 # is that step, and it is a file of its own rather than another job in `ci.yml` for three
 # reasons: a deployment needs `pages: write` and `id-token: write`, which no CI job should
-# carry; it runs on one branch of one repository, where CI runs on every push and every
-# pull request; and the contributor guide counts `ci.yml`'s jobs, so a deployment folded in
-# there would move a number that describes the quality gates.
+# carry; it runs on one branch of one repository, where CI runs on pull requests and on
+# other branches too; and the contributor guide counts `ci.yml`'s jobs, so a deployment
+# folded in there would move a number that describes the quality gates.
 #
 # Two properties keep it safe in a tree that is developed privately and mirrored to the
 # public repository (PD-050):

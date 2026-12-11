@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pytest
 import yaml
@@ -652,7 +652,21 @@ def test_the_job_count_on_the_page_is_the_workflows_own(
     assert len(jobs) == 18
 
     assert "CI runs **eighteen jobs**" in prose
-    assert "Eighteen CI jobs, on every push and every pull request." in prose
+    assert "Eighteen CI jobs, on every pull request and every push, except" in prose
+
+
+def test_the_one_push_the_page_excepts_is_the_one_the_workflow_skips(
+    workflow: dict[str, object], prose: str
+) -> None:
+    """The page's one exception is the workflow's one filter on a branch (GOV-20); the triggers
+    as a whole are held in ``tests/test_compat_matrix.py``."""
+    # YAML 1.1 reads the bare key `on` as boolean True.
+    keys: dict[Any, Any] = workflow
+    triggers = keys.get("on", keys.get(True))
+    assert isinstance(triggers, dict)
+
+    assert triggers["push"]["branches-ignore"] == ["sync/**"]
+    assert "except a push to a `sync/` branch." in prose
 
 
 def test_the_four_local_gates_are_the_four_contributing_declares(page_text: str) -> None:

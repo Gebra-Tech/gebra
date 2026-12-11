@@ -12,7 +12,7 @@ a red gate could only ever observe today's number; assembling coverage.py's own 
 lets each clause of the mandate be exercised exactly, in milliseconds, including the ones the
 repository is nowhere near. The counterpart — that the *real* numbers clear the floor — is
 the card's second acceptance box and is observed by running the gate on a real measurement,
-which is also what CI's ``test-locked`` job does on every push.
+which is also what CI's ``test-locked`` job does in every run.
 
 Everything here reads and writes text files and runs the gate script. No workflow node is
 executed, no LLM is called, no socket is opened (WA-07).

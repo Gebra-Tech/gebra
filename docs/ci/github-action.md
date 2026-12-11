@@ -3,8 +3,8 @@
 This repository ships a reusable GitHub Action, `.github/actions/gebra-gate`, that
 wraps the pytest plugin as a CI gate: one pytest run with the plugin active, a
 one-word rollout switch, the run's closing `gebra` report appended to the step
-summary, and the exit code translated into the step's verdict. The action runs in this
-repository's own CI on every push — the DoD scenario job issues its pytest invocation
+summary, and the exit code translated into the step's verdict. The action is part of
+every run of this repository's own CI — the DoD scenario job issues its pytest invocation
 through it — so the in-repo example below is executed, not aspirational.
 
 This page is the action's own reference. The adopter-facing walkthrough — the plugin
@@ -115,7 +115,7 @@ change that; it changes only which records fail the step.
 ## The executed example — this repository's own DoD job
 
 The `dod` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs
-the Phase-0 DoD scenario suites through the action on every push. This step is the
+the Phase-0 DoD scenario suites through the action in every CI run. This step is the
 job's, verbatim (held equal to the workflow by
 `tests/action/test_rollout_doc.py`):
 

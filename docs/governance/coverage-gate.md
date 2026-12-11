@@ -176,6 +176,6 @@ the code's behaviour.
 Observed on 2026-08-30, on the locked development environment (Python 3.13, the whole
 suite — 9042 passed, 35 skipped — under `coverage run -m pytest`): the three scopes stand
 at 99.72%, 97.95% and 93.91%, and all nineteen exemptions in them carry a reason. CI
-prints the current numbers on every push and keeps the run's `coverage.xml` and
+prints the current numbers in every run and keeps the run's `coverage.xml` and
 `coverage.json` as the `coverage-reports` artifact; on the public repository, a run whose gate
 passed also uploads that `coverage.xml` to Codecov.

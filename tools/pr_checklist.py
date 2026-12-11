@@ -20,7 +20,7 @@ the repository already keeps, and each failing check names the step that clears 
   job runs, called per commit, so a justified commit never covers an unjustified one here
   either. This module reaches no golden verdict of its own; it relays the guard's.
 * **Release workflow (GOV-03)** — :mod:`tools.release_gate`, the same gate ``release.yml`` runs
-  on a tag push and ``ci.yml``'s ``build`` job runs in dry-run mode on every push. Reviewing a
+  on a tag push and ``ci.yml``'s ``build`` job runs in dry-run mode in every run. Reviewing a
   release cut before it is tagged is the ``--tag`` spelling; reviewing any other change is the
   dry run, which is what keeps a tree from drifting out of release-readiness between cuts.
 
@@ -551,7 +551,7 @@ def check_release(
     With ``tag`` this is the review of a release cut before the tag exists: the gate holds the
     tag to the Phase-0 grammar, to byte equality with ``[project].version``, and to the
     changelog section that tag's kind requires. Without one it is the dry run ``ci.yml``'s
-    ``build`` job makes on every push, which is what keeps an ordinary change from leaving the
+    ``build`` job makes in every run, which is what keeps an ordinary change from leaving the
     tree unable to release.
     """
     mode = f"--tag {tag}" if tag else "--dry-run"
@@ -583,7 +583,7 @@ def check_release(
             )
         else:
             remediation = (
-                "CI's build job runs this same gate in dry-run mode on every push, so this "
+                "CI's build job runs this same gate in dry-run mode in every run, so this "
                 "change is red before any tag exists: land the fix the refusal names, then "
                 "re-run `python tools/release_gate.py --dry-run`."
             )

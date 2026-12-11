@@ -8,7 +8,7 @@ reviewer would stop on — with every step diffed and classified; and the store 
 audit report for every version it keeps.
 
 It is also this repository's acceptance scenario. The same sequence, over the same three
-fixture modules, runs as a dedicated CI job on every push, and the release is judged against
+fixture modules, is a dedicated job in every CI run, and the release is judged against
 it. This page adds no assets of its own on top of that scenario — every graph below is
 imported from the modules the CI job runs, so the tutorial and the scenario cannot drift
 apart: there is nothing here to drift.
@@ -742,7 +742,7 @@ interpreter where any executed node body would have failed the run.
 This sequence is not written for this page and demonstrated in CI as a courtesy — it is the
 repository's Definition-of-Done scenario, and the dependency points the other way. A
 dedicated CI job (`dod` in `.github/workflows/ci.yml`) runs `pytest tests/dod
-tests/evolution -q` on every push, on the designated matrix cell (py3.13 / cell 3), under a
+tests/evolution -q` in every run, on the designated matrix cell (py3.13 / cell 3), under a
 five-minute `timeout-minutes` budget. That harness imports the same `DEFECTS` and
 `EVOLUTION` tables the examples above loop over, asserts every catch this page shows —
 property, condition, location and gate, negative-tested so an uncaught defect fails the

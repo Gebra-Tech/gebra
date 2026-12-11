@@ -571,9 +571,10 @@ green as settled. The rest of the template is the reviewer's reading rather than
 whether the commits are conventional and carry their card ID, whether the board moved with the
 change, and whether the prose overstates.
 
-**What runs.** Eighteen CI jobs, on every push and every pull request. Beyond the four gates of
-section 2, these are the ones that refuse a change for a reason local `pytest` will not have
-told you about:
+**What runs.** Eighteen CI jobs, on every pull request and every push, except a push to a
+`sync/` branch. Such a branch carries a maintainer's change to `main`, and the pull request
+opened for it runs the jobs. Beyond the four gates of section 2, these are the ones that
+refuse a change for a reason local `pytest` will not have told you about:
 
 | Job | Refuses |
 |---|---|
@@ -589,11 +590,11 @@ The site that `docs` gates is the site that gets served: a separate workflow,
 `main` of the public repository and deploys that build to
 <https://gebra-tech.github.io/gebra/>. It is a workflow of its own rather than another job in
 `ci.yml` because a deployment needs write permission on Pages and an identity token, which no
-gate above needs, and because it runs on one branch where those run on every push and every
-pull request. `.github/workflows/scorecard.yml` is separate for the same kind of reason — it
-needs permissions no gate needs, and runs only weekly and on `main` — and it refuses nothing:
-it runs the OpenSSF Scorecard checks over the public repository and uploads what they find to
-the repository's code-scanning page.
+gate above needs, and because it runs on one branch where those run on pull requests and on
+other branches too. `.github/workflows/scorecard.yml` is separate for the same kind of reason
+— it needs permissions no gate needs, and runs only weekly and on `main` — and it refuses
+nothing: it runs the OpenSSF Scorecard checks over the public repository and uploads what they
+find to the repository's code-scanning page.
 
 **The honest-claims lint deserves a sentence of its own**, because it surprises people. This
 project draws a hard line between what it checks and what it does not. It reads a workflow

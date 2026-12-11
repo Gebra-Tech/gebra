@@ -144,9 +144,9 @@ message is what the guard judges on the main-branch push — keep the trailer in
 
 ## Code style and quality gates
 
-Four gates run in CI on every push and pull request. Run them locally before
-pushing — each reads its configuration from `pyproject.toml`, so a local run and
-the CI job check the same thing:
+Four gates run in CI on every pull request and every push to `main`. Run them
+locally before pushing — each reads its configuration from `pyproject.toml`, so a
+local run and the CI job check the same thing:
 
 ```bash
 uv run ruff check .            # lint
@@ -375,7 +375,7 @@ python tools/pr_checklist.py --author <handle> --base main --head HEAD
 - **The golden-file justification** is `tools/golden_guard.py`'s verdict, taken per commit — the
   same call the `golden-guard` job makes, so this cannot pass a commit that job fails.
 - **Release conformance** is `tools/release_gate.py`: with `--tag` it gates the tag before it
-  exists, and without one it is the dry run CI's `build` job makes on every push, which is what
+  exists, and without one it is the dry run CI's `build` job makes in every run, which is what
   catches an ordinary change that leaves the tree unable to release.
 
 `--base`/`--head` judges each commit separately, as the golden guard does. Where there is no
@@ -428,7 +428,7 @@ can never be mistaken for a final release by its version string.
 1. Land the release commit through the normal review path: bump
    `[project].version` (say `0.2.1.dev1`) and make sure `CHANGELOG.md` carries
    what the cut should ship under `## [Unreleased]`. CI's `build` job runs the
-   same gate in dry-run mode (plus `twine check --strict`) on every push, so a
+   same gate in dry-run mode (plus `twine check --strict`) in every run, so a
    tree that is not release-ready is red before any tag exists.
 2. Tag that commit on the repository the workflows run in
    (`Gebra-Tech/gebra`): `git tag v0.2.1.dev1 && git push origin v0.2.1.dev1`.

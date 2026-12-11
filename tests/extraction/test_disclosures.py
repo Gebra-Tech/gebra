@@ -27,6 +27,7 @@ import subprocess
 import sys
 from abc import ABC, ABCMeta
 from collections.abc import Callable, Iterator
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -62,7 +63,9 @@ from gebra.extraction.disclosures import (
     NO_GETTER_ON_A_BUILDER,
     NODE_SUBGRAPHS_READ,
     SUBGRAPH_READS,
+    in_disclosure_order,
     node_id_order,
+    recursion_limit_binding_disclosure,
     subgraph_disclosures,
 )
 from gebra.ir import WorkflowIR, graph_version
@@ -257,8 +260,64 @@ def test_the_envelope_holds_the_section_8_order_strictly() -> None:
     assert _envelope(alpha, zeta).disclosures == (alpha, zeta)
     with pytest.raises(ValidationError, match="INTROSPECTION-SPEC §8"):
         _envelope(zeta, alpha)
-    with pytest.raises(ValidationError, match="one record per node and code"):
+    with pytest.raises(ValidationError, match="one record per level, node and code"):
         _envelope(alpha, alpha)
+
+
+def test_the_envelope_holds_the_graph_scoped_records_by_level() -> None:
+    """DEC-48 §3.2: "the top level's before each child level's, child levels in the node-id order of
+    their carriers" — then the node-scoped ones, wherever their ids would fall among the
+    carriers — "one record per level, node and code"."""
+    ordered = (
+        recursion_limit_binding_disclosure(3),
+        recursion_limit_binding_disclosure(5, carrier="beta"),
+        recursion_limit_binding_disclosure(5, carrier="beta/deep"),
+        recursion_limit_binding_disclosure(5, carrier=ss.BEYOND_BMP_NAME),
+        recursion_limit_binding_disclosure(5, carrier=ss.HIGH_BMP_NAME),
+        _record(node="alpha"),
+    )
+
+    assert _envelope(*ordered).disclosures == ordered
+    assert in_disclosure_order(reversed(ordered)) == ordered
+    for earlier, later in pairwise(ordered):
+        with pytest.raises(ValidationError, match="INTROSPECTION-SPEC §8"):
+            _envelope(later, earlier)
+    for record in ordered:
+        with pytest.raises(ValidationError, match="one record per level, node and code"):
+            _envelope(record, record)
+
+
+@pytest.mark.parametrize(
+    ("later", "earlier"),
+    [
+        ("the top level", "the level node 'sub' mounts"),
+        ("the level node 'sub' mounts", "node 'legs'"),
+    ],
+)
+def test_a_misplaced_record_is_refused_by_what_it_is_about(later: str, earlier: str) -> None:
+    records = {
+        "the top level": recursion_limit_binding_disclosure(3),
+        "the level node 'sub' mounts": recursion_limit_binding_disclosure(3, carrier="sub"),
+        "node 'legs'": _record(node="legs"),
+    }
+
+    with pytest.raises(ValidationError) as raised:
+        _envelope(records[earlier], records[later])
+
+    assert f"on {later} follows" in str(raised.value)
+    assert f"on {earlier}: disclosures come" in str(raised.value)
+
+
+@pytest.mark.parametrize("level", [None, 7, ("sub",), "", "sub//leg", "__start__"])
+def test_the_level_a_record_names_is_a_node_id(level: Any) -> None:
+    """The carrier's, which the order sorts by: a record that names no such level is refused where
+    it is made."""
+    record = recursion_limit_binding_disclosure(3)
+
+    with pytest.raises(ValidationError):
+        ExtractionDisclosure(
+            code=record.code, message="a record", detail={**record.detail, "level": level}
+        )
 
 
 def test_node_id_order_is_the_ledger_comparator_not_code_point_order() -> None:

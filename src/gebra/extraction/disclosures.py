@@ -19,14 +19,16 @@ codes and DEC-40 a third, and each joins :class:`ExtractionDisclosureCode` with 
 emits it; this build emits DEC-36's two — ``subgraph-read-as-one-node`` (EX-20) and
 ``recursion-limit-bound-without-justification`` (EX-19).
 
-**One record per node and code, in the §8 order** — graph-scoped records first, then
-node-scoped ones in node-id order and, within one node, by code. Node-id order is the ledger §6
-comparator, UTF-16 code units — the order of ``nodes[]`` in canonical form (IR-SPEC §6.2), which
-is not Python's string order wherever an id mixes characters beyond U+FFFF with ones in
-U+E000–U+FFFF. Graph-scoped records, for which §8 fixes no order among themselves, are kept by
-code. :func:`disclosure_order` is that key, and the envelope refuses a sequence that is not
-strictly increasing under it, so the order holds by construction rather than by each emitter's
-care.
+**One record per level, node and code, in the §8 order** — graph-scoped records first, the top
+level's before each expanded child level's and those in the node-id order of their carriers, then
+node-scoped ones in node-id order; within one level or one node, by code (DEC-48 §3.2). A
+graph-scoped record is a child level's where its ``detail`` names one in ``level`` (§8, "A record
+about a child level"); a node-scoped one stands at the level its node's path locates. Node-id order
+is the ledger §6 comparator, UTF-16 code units — the order of ``nodes[]`` in canonical form
+(IR-SPEC §6.2), which is not Python's string order wherever an id mixes characters beyond U+FFFF
+with ones in U+E000–U+FFFF. :func:`disclosure_order` is that key, and the envelope refuses a
+sequence that is not strictly increasing under it, so the order holds by construction rather than
+by each emitter's care.
 
 **Structured, never a bare string** (§8): a record carries ``code``, a display-only
 ``message``, an optional ``node`` and a JSON-shaped ``detail``, held to the same reportable-data
@@ -63,7 +65,9 @@ and that binding is never a declaration: it carries no justification, so it fill
 declaration it corroborates or conflicts; with no declaration on either surface it is disclosed —
 one graph-scoped ``recursion-limit-bound-without-justification`` record carrying the bound value,
 the two surfaces that declare the slot, and that no witness is read from the binding alone
-(DEC-36 §3.3, §3.6). Not warned, because binding a limit is ordinary substrate use rather than a
+(DEC-36 §3.3, §3.6). There is one per level: an expanded child's binding that its own builder does
+not declare is that level's, naming it and the one surface that declares a child level's slot
+(DEC-48 §3.2, §3.3). Not warned, because binding a limit is ordinary substrate use rather than a
 defect. It is disjoint from P-02's ``recursion-limit-without-justification`` note: that note is
 about a slot that is *present* with an empty justification, a document the ruled surfaces never
 produce, and this record fires only when the slot is *absent*.
@@ -86,7 +90,7 @@ from pydantic import Field, field_validator, model_validator
 
 from gebra.extraction.base import ExtractionModel
 from gebra.extraction.warnings import _reportable
-from gebra.ir.identity import NodeIdStr
+from gebra.ir.identity import NodeIdStr, validate_node_id
 
 __all__ = [
     "DISCLOSURE_RULES",
@@ -162,7 +166,7 @@ class DisclosureRule:
 #: row has two forms, and :class:`ExtractionDisclosure` holds a record to one of them: the
 #: ``reason`` a mount was left unexpanded (DEC-39 §3.4), or, for a subgraph only the compiled
 #: level's discovery found, the pointer DEC-36 §3.6 gave 1.0/1.1 output. The binding row is
-#: graph-scoped, so it names no node.
+#: graph-scoped, so it names no node — an expanded child's names its level, in ``detail``.
 DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = {
     ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE: DisclosureRule(
         origin="INTROSPECTION §8 (§3 row (iv), §4.1); DEC-19 Ruling 1 as amended by DEC-36",
@@ -175,10 +179,10 @@ DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = {
         detail_required=frozenset({"seen_by", "interior_not_read", "lower_bound"}),
     ),
     ExtractionDisclosureCode.RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION: DisclosureRule(
-        origin="INTROSPECTION §8 (§4.1); ANNOTATION §3; DEC-36 §3.3, §3.6",
+        origin="INTROSPECTION §8 (§4.1); ANNOTATION §3; DEC-36 §3.3, §3.6; DEC-48 §3.2, §3.3",
         carries=(
-            "the bound value; the two surfaces that declare the slot; that no witness is read "
-            "from the binding alone"
+            "the bound value; the surfaces that declare the slot at that level; at a child level, "
+            "the level; that no witness is read from the binding alone"
         ),
         detail_required=frozenset({"bound_value", "declaration_surfaces", "witness"}),
     ),
@@ -217,7 +221,11 @@ class ExtractionDisclosure(ExtractionModel):
             ``child_reason`` and ``child_message`` (the refusal's own code and message) and
             ``construct`` (the full path it stands at) — or
             ``child_expansion`` (that child expansion is the named ir 1.x feature of DEC-19's
-            design register, not performed in ``ir_version`` 1.0/1.1 output).
+            design register, not performed in ``ir_version`` 1.0/1.1 output). For
+            ``recursion-limit-bound-without-justification``: ``bound_value``,
+            ``declaration_surfaces`` (the surfaces that declare the slot at that level) and
+            ``witness`` (that none is read from the binding alone) — with, where the level is an
+            expanded child's, ``level``, the id of the node that mounts it.
     """
 
     code: ExtractionDisclosureCode
@@ -252,6 +260,8 @@ class ExtractionDisclosure(ExtractionModel):
             )
         if self.code is ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE:
             _require_one_subgraph_form(self.detail)
+        if self.node is None and "level" in self.detail:
+            _require_a_carrier(self.detail["level"])
         return self
 
 
@@ -295,6 +305,21 @@ def _require_one_subgraph_form(detail: Mapping[str, Any]) -> None:
         )
 
 
+def _require_a_carrier(level: object) -> None:
+    """Refuse a graph-scoped record whose ``level`` is not a node id — the carrier it is ordered
+    by (§8).
+
+    Raises:
+        ValueError: if it is no string, or one the IR-SPEC §5 grammar does not admit.
+    """
+    if not isinstance(level, str):
+        raise ValueError(  # noqa: TRY004 - pydantic lets a TypeError escape as itself
+            f"a record's 'level' is the id of the node that mounts it (INTROSPECTION-SPEC §8); "
+            f"this record's is {level!r}"
+        )
+    validate_node_id(level)
+
+
 def node_id_order(node: str) -> bytes:
     """The ledger §6 comparator for node ids: UTF-16 code units, as sortable bytes.
 
@@ -306,10 +331,14 @@ def node_id_order(node: str) -> bytes:
     return node.encode("utf-16-be")
 
 
-def disclosure_order(disclosure: ExtractionDisclosure) -> tuple[bool, bytes, str]:
-    """The §8 order's key: graph-scoped first, then by node id, then by code within a node."""
-    node = disclosure.node
-    return (node is not None, b"" if node is None else node_id_order(node), disclosure.code.value)
+def disclosure_order(disclosure: ExtractionDisclosure) -> tuple[int, bytes, str]:
+    """The §8 order's key: the top level's graph-scoped records, each child level's by its
+    carrier's id, then the node-scoped ones by node id — by code within a level or a node."""
+    code = disclosure.code.value
+    if disclosure.node is not None:
+        return (2, node_id_order(disclosure.node), code)
+    level = disclosure.detail.get("level")
+    return (0, b"", code) if level is None else (1, node_id_order(level), code)
 
 
 def in_disclosure_order(
@@ -617,6 +646,10 @@ def split_subgraph_disclosures(
 #: the binding record names them — the disclosure's pointer at what the author can write.
 DECLARATION_SURFACES: Final = ("gebra.recursion_limit", "gebra.toml [runtime]")
 
+#: The one of them that declares an expanded child level's: the sidecar's table is the top level's
+#: alone (IR-SPEC §3.8; DEC-48 §3.2).
+CHILD_DECLARATION_SURFACES: Final = DECLARATION_SURFACES[:1]
+
 #: The binding record's statement about witnesses, carried verbatim in its ``detail``.
 NO_WITNESS_FROM_A_BINDING: Final = (
     "no termination witness is read from a with_config binding alone: a bound number carries "
@@ -624,7 +657,9 @@ NO_WITNESS_FROM_A_BINDING: Final = (
 )
 
 
-def recursion_limit_binding_disclosure(bound_value: int) -> ExtractionDisclosure:
+def recursion_limit_binding_disclosure(
+    bound_value: int, *, carrier: str | None = None
+) -> ExtractionDisclosure:
     """The graph-scoped ``recursion-limit-bound-without-justification`` record (DEC-36 §3.6).
 
     Emitted when the compiled object binds a usable limit through ``with_config`` and neither
@@ -632,10 +667,34 @@ def recursion_limit_binding_disclosure(bound_value: int) -> ExtractionDisclosure
     binding is provenance only (INTROSPECTION-SPEC §4.1, §8). Its message states what the
     document carries and what was not read — never that a loop is or is not bounded.
 
+    An expanded child's is its level's: it names the level, and the one surface that declares a
+    child level's slot (DEC-48 §3.2).
+
     Args:
         bound_value: The bound limit — an exact ``int`` the binding read has already found
             usable (at least ``1``, within ±(2⁵³−1)).
+        carrier: The id of the node that mounts the object, where that is an expanded child;
+            ``None`` for the top level's.
     """
+    if carrier is not None:
+        return ExtractionDisclosure(
+            code=ExtractionDisclosureCode.RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION,
+            message=(
+                f"the compiled graph that node `{carrier}` mounts binds "
+                f"recursion_limit={bound_value} through `with_config`, and the one surface that "
+                "declares the slot at that level does not — `gebra.recursion_limit(graph, value, "
+                "justification=...)` on the mounted graph's own builder — so that level's "
+                "`runtime.recursion_limit` is absent from this document. The binding is recorded "
+                "beside it, and no termination witness is read from the binding alone: a bound "
+                "number carries no justification."
+            ),
+            detail={
+                "bound_value": bound_value,
+                "declaration_surfaces": CHILD_DECLARATION_SURFACES,
+                "witness": NO_WITNESS_FROM_A_BINDING,
+                "level": carrier,
+            },
+        )
     return ExtractionDisclosure(
         code=ExtractionDisclosureCode.RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION,
         message=(

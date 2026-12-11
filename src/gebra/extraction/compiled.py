@@ -332,9 +332,10 @@ def _extract_builder_primary(
     # beside the getter: one record per node, naming the read(s) that saw it. A direct mount the
     # builder reading left unexpanded carries its reason; a parent only the discovery saw is
     # disclosed as it was in 1.0/1.1 output; and a node whose child this document carries is
-    # disclosed by neither. Any record of another code passes through. A getter that was withheld
-    # or could not be read is not recorded as a read that ran. The binding record, when there is
-    # one, is graph-scoped and so comes first in the §8 order.
+    # disclosed by neither. Any record of another code passes through — an expanded child's binding
+    # record is one. A getter that was withheld or could not be read is not recorded as a read that
+    # ran. The binding records are graph-scoped and so come first in the §8 order, this level's own
+    # ahead of its children's.
     reads_performed = (DIRECT_MOUNT_READ, *discovery.reads)
     unexpanded, others = split_subgraph_disclosures(inner.disclosures)
     expanded = tuple(node.id for node in ir.nodes if node.subgraph is not None)
@@ -366,6 +367,7 @@ def _extract_builder_primary(
             family=ObjectFamily.COMPILED,
             sidecar=inner.extracted_from.sidecar,
             managed_state_keys=inner.extracted_from.managed_state_keys,
+            child_levels=inner.extracted_from.child_levels,
             compiled=CompiledSurfaces(
                 subgraphs=discovery.parents,
                 folded_defaults=_folded_defaults(dispatch.builder),
@@ -676,8 +678,11 @@ def _getter_parents(compiled: object) -> tuple[str, ...] | None:
     return tuple(sorted(parents, key=node_id_order))
 
 
-def _folded_defaults(builder: object) -> tuple[FoldedDefault, ...]:
+def _folded_defaults(builder: object, prefix: tuple[str, ...] = ()) -> tuple[FoldedDefault, ...]:
     """Which node-spec members ``compile()` filled from ``set_node_defaults`` (§4.1).
+
+    ``prefix`` is the segments each id begins with: empty for the builder of the object handed to
+    ``extract()``, the carrier's for an expanded child's (:mod:`gebra.extraction.children`).
 
     The fold is in-place and lossless for the *value*, so the only readable difference between
     an inherited member and an authored one is object identity with the graph-level default —
@@ -704,7 +709,7 @@ def _folded_defaults(builder: object) -> tuple[FoldedDefault, ...]:
         if default is None:
             continue
         for name in names:
-            node_id = _safe_node_id(name)
+            node_id = _safe_node_id(name, prefix)
             if node_id is None:  # pragma: no cover - §3 already refused the name at the boundary
                 continue
             if getattr(nodes[name], member, None) is default:
@@ -712,8 +717,11 @@ def _folded_defaults(builder: object) -> tuple[FoldedDefault, ...]:
     return tuple(sorted(folded, key=lambda entry: (entry.node, entry.member)))
 
 
-def _error_handlers(compiled: object) -> dict[str, str]:
+def _error_handlers(compiled: object, prefix: tuple[str, ...] = ()) -> dict[str, str]:
     """``node_error_handler_map`` → node id → handler node id (§4.1, provenance only).
+
+    ``prefix`` is what it is in :func:`_folded_defaults`: the carrier's segments at an expanded
+    child.
 
     §4.1 puts this map in provenance in terms — "no ir 1.0 slot; candidate 1.x extensions" —
     so it is recorded as the substrate spells it, with both sides escaped to node ids so a
@@ -726,7 +734,7 @@ def _error_handlers(compiled: object) -> dict[str, str]:
     for node, handler in declared.items():
         if not isinstance(node, str) or not isinstance(handler, str):
             continue
-        node_id, handler_id = _safe_node_id(node), _safe_node_id(handler)
+        node_id, handler_id = _safe_node_id(node, prefix), _safe_node_id(handler, prefix)
         if node_id is not None and handler_id is not None:
             handlers[node_id] = handler_id
     return handlers

@@ -412,7 +412,7 @@ def test_a_binding_with_no_declaration_fills_nothing_and_is_disclosed(
 
 
 def test_the_binding_disclosure_comes_first_beside_the_subgraph_records() -> None:
-    """§8's order: "graph-scoped records first, then node-scoped ones in node-id order"."""
+    """§8's order: "graph-scoped records first, … then node-scoped ones in node-id order"."""
     parent = ss.build_builderless_mount_parent().compile().with_config(recursion_limit=7)
 
     envelope = extract(parent)

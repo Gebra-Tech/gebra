@@ -71,7 +71,11 @@ compiled path reads them through the same builder reading, so the builder-level 
 compiled-level documents of one declared source carry the same slot (§6's parity), and adds the
 binding; the compiled-only path reads the declaration off the handed object, the sidecar and the
 binding. The LCEL path reads none of them: DEC-36 rules the declaration's reads on the builder,
-compiled and compiled-only paths, and an LCEL fragment's ``runtime`` stays absent there.
+compiled and compiled-only paths, and an LCEL fragment's ``runtime`` stays absent there. A mounted
+graph that is expanded (:mod:`gebra.extraction.children`) is a compiled object on the builder and
+the builder-primary compiled path alike, so its binding is read on both — beside the declaration
+on its own builder and no other, which is the one surface that declares a child level's slot
+(DEC-48 §3.2).
 
 Nothing here invokes, imports beyond the substrate's classes, or opens a socket (WA-07);
 ``tests/extraction/test_runtime.py`` is the tripwire, in a fresh interpreter, with adversarial
@@ -99,7 +103,7 @@ from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.base import type_identity
 from gebra.extraction.disclosures import ExtractionDisclosure, recursion_limit_binding_disclosure
 from gebra.extraction.envelope import BindingOutcome, RecursionLimitBinding
-from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
+from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode, at_level
 from gebra.ir.canonical import I_JSON_MAX_INT, canonical_foreign_bytes
 from gebra.ir.models import RecursionLimit
 
@@ -204,7 +208,7 @@ class BindingReading:
         warnings: An ``annotation-conflict`` when the binding contradicts the declaration, or
             an ``unsupported-construct`` when the bound value is not usable.
         disclosures: The graph-scoped ``recursion-limit-bound-without-justification`` record
-            when there is a binding and no declaration.
+            when there is a binding and no declaration at its level.
     """
 
     record: RecursionLimitBinding | None = None
@@ -231,50 +235,50 @@ def read_compiled_only_declaration(compiled: object, sidecar: SidecarReading) ->
     return _resolve(_carried(compiled, _PREGEL_DICTIONARY), sidecar)
 
 
-def read_binding(compiled: object, declared: DeclaredLimit | None) -> BindingReading:
+def read_binding(
+    compiled: object, declared: DeclaredLimit | None, carrier: str | None = None
+) -> BindingReading:
     """The ``with_config(recursion_limit=…)`` binding and its outcome beside ``declared`` (§4.1).
 
     One instance-dictionary read of ``config`` and one member read of ``recursion_limit`` out of
     it. An unbound object (``config`` ``None``) and a ``config`` with no such member bind
     nothing; the merge that builds ``config`` drops a ``None`` (and a ``0``) limit before it ever
     reaches the object, so "no member" is the substrate's own "no binding".
+
+    ``carrier`` is the id of the node that mounts ``compiled`` where that is an expanded child
+    (:mod:`gebra.extraction.children`): ``declared`` is then the one declaration that child's own
+    builder carries, and each record names the level (DEC-48 §3.2, §3.3).
     """
     namespace = _instance_dictionary(compiled, _PREGEL_DICTIONARY)
     config = _MISSING if namespace is None else _member(namespace, _CONFIG)
     if config is _MISSING or config is None:
         return BindingReading()
     if not issubclass(type(config), dict):
-        return BindingReading(
-            warnings=(
-                _unsupported(
-                    "recursion-limit-binding-unreadable",
-                    f"the compiled object's `config` is a {type_identity(config)}, not a "
-                    "mapping, so no `with_config` binding is read from it; the substrate's own "
-                    "type for it is a RunnableConfig mapping",
-                    bound=describe_declared(config),
-                ),
-            )
+        unreadable = _unsupported(
+            "recursion-limit-binding-unreadable",
+            f"the compiled object's `config` is a {type_identity(config)}, not a "
+            "mapping, so no `with_config` binding is read from it; the substrate's own "
+            "type for it is a RunnableConfig mapping",
+            bound=describe_declared(config),
         )
+        return BindingReading(warnings=(at_level(unreadable, carrier),))
     bound = _member(cast("dict[object, object]", config), RECURSION_LIMIT_KEY)
     if bound is _MISSING or bound is None:
         return BindingReading()
     value = _usable(bound)
     if value is None:
-        return BindingReading(
-            warnings=(
-                _unsupported(
-                    "recursion-limit-binding-unusable",
-                    "the compiled object binds recursion_limit to "
-                    f"{_rendered(bound)}, and a bound value is usable only as an int that is "
-                    "not a bool, at least 1 and within ±(2**53−1); it is recorded as no binding",
-                    bound=describe_declared(bound),
-                ),
-            )
+        unusable = _unsupported(
+            "recursion-limit-binding-unusable",
+            "the compiled object binds recursion_limit to "
+            f"{_rendered(bound)}, and a bound value is usable only as an int that is "
+            "not a bool, at least 1 and within ±(2**53−1); it is recorded as no binding",
+            bound=describe_declared(bound),
         )
+        return BindingReading(warnings=(at_level(unusable, carrier),))
     if declared is None:
         return BindingReading(
             record=RecursionLimitBinding(value=value, outcome=BindingOutcome.DISCLOSED),
-            disclosures=(recursion_limit_binding_disclosure(value),),
+            disclosures=(recursion_limit_binding_disclosure(value, carrier=carrier),),
         )
     if value == declared.limit.value:
         return BindingReading(
@@ -282,7 +286,7 @@ def read_binding(compiled: object, declared: DeclaredLimit | None) -> BindingRea
         )
     return BindingReading(
         record=RecursionLimitBinding(value=value, outcome=BindingOutcome.CONFLICTS),
-        warnings=(_binding_conflict(declared, value),),
+        warnings=(at_level(_binding_conflict(declared, value), carrier),),
     )
 
 

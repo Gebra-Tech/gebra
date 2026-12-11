@@ -49,8 +49,9 @@ declaration from the builder's instance dictionary (from the handed object's on 
 compiled-only path) over the sidecar's ``[runtime]`` table, so the builder and compiled documents
 of one declared source carry the same slot. A compiled graph's ``with_config(recursion_limit=…)``
 binding never fills it: it corroborates the declaration, conflicts with it (warned), or with no
-declaration is disclosed, and it is recorded in the compiled surfaces either way. LangGraph's
-default limit is never read.
+declaration is disclosed, and it is recorded in the compiled surfaces either way. A mounted
+graph's own binding is read the same way at its own level, against the declaration on its own
+builder alone (DEC-48). LangGraph's default limit is never read.
 
 The whole ANNOTATION-API-SPEC surface is wired into that path.
 :mod:`gebra.extraction.contracts` walks §6's wrapper chain to the node's declared contract,

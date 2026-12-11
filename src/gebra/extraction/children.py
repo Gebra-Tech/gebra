@@ -3,9 +3,9 @@
 Normative authority: INTROSPECTION-SPEC §3 row (iv) and §4.1's subgraph bullet (which mounts are
 expanded, by which reads, and what is left unexpanded), §2 (the termination rule) and §8 (the
 disclosure, and "A record about a child level"); IR-SPEC §3.8, §4.2 and §5.1 (the subdocument, its
-level, and full-path ids) — as DEC-39 ratified them, with DEC-48 §3.1 and §3.3–§3.6 and DEC-49 §3
-on a child level's ``checkpointer``, records and ``runtime``. All under the §1 never-invokes
-discipline.
+level, and full-path ids) — as DEC-39 ratified them, with DEC-48 §3.1–§3.6 and DEC-49 §3 on a
+child level's ``checkpointer``, binding, provenance record, records and ``runtime``. All under the
+§1 never-invokes discipline.
 
 **What is expanded.** A node whose bound object is a ``langgraph.pregel.Pregel`` instance whose
 own instance dictionary holds a ``StateGraph`` ``builder``. The child is a document of its own
@@ -32,13 +32,21 @@ top-level compiled object's, through the object's own attribute access, which a 
 author's can answer with code of its own (INTROSPECTION-SPEC §1's residual); the value is
 classified by identity alone, and one outside the domain is named as itself where it is a plain
 number or string, else by its type. Then the builder is read as a top-level builder is, its own
-mounts are expanded, and last come the two interrupt lists, with the same residual, and the
-builder's declared ``recursion_limit``, out of its instance dictionary.
-``tests/extraction/test_child_tripwires.py`` arms these reads one and two levels down.
+mounts are expanded, and last come the surfaces §4.1 reads of a top-level compiled object: the two
+interrupt lists, with the same residual; the builder's declared ``recursion_limit``, out of its
+instance dictionary; the object's ``with_config`` binding, out of its own; and, with that residual
+again, the builder's folded node defaults and the object's ``node_error_handler_map``, each by the
+function that reads the top level's. ``tests/extraction/test_child_tripwires.py`` arms these reads
+one and two levels down, and ``tests/extraction/test_child_provenance_tripwires.py`` what the last
+three reach.
 
-Three of the surfaces §4.1 reads at the top level are **not** read here: a child's
-``with_config`` binding, its ``node_error_handler_map`` and its builder's folded node defaults
-(DEC-48 §3.2). A child's binding is neither recorded, disclosed nor warned (DEC-49 §3.6).
+**What a level records beside the document** (DEC-48 §3.2). The binding never fills the level's
+``recursion_limit``: it is compared with the declaration on the child's own builder — no enclosing
+level's, and not the sidecar's — and corroborates it, conflicts with it or, with none, is
+disclosed. It and the last two reads are provenance, one
+:class:`~gebra.extraction.envelope.CompiledSurfaces` for each level the document carries, under
+its carrier's id in :attr:`~gebra.extraction.envelope.ExtractedFrom.child_levels`; none is made of
+a mount left unexpanded, and what one raises is the extraction's, as it is at the top level.
 """
 
 from __future__ import annotations
@@ -52,10 +60,16 @@ from langgraph.graph.state import StateGraph
 from gebra.annotations.runtime import describe_declared
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.builder import _mounts_compiled_graph, _read, _Reading
-from gebra.extraction.compiled import _read_interrupts
+from gebra.extraction.compiled import _error_handlers, _folded_defaults, _read_interrupts
 from gebra.extraction.disclosures import UnexpandedMount, UnexpandedReason
+from gebra.extraction.envelope import CompiledSurfaces
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
-from gebra.extraction.runtime import _PREGEL_DICTIONARY, _instance_dictionary, _member
+from gebra.extraction.runtime import (
+    _PREGEL_DICTIONARY,
+    _instance_dictionary,
+    _member,
+    read_binding,
+)
 from gebra.extraction.runtime import read_builder_declaration as _read_declaration
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode, at_level
 from gebra.ir.identity import split_node_id
@@ -101,9 +115,9 @@ _NO_VALUE: Final = object()
 def expand_mounts(reading: _Reading, *, sidecar: SidecarReading, path: ExpansionPath) -> None:
     """Expand each direct mount of one level that has been read (§3 row (iv); §4.1).
 
-    Each child lands on ``reading`` — its subdocument under its carrier's id, its warnings after
-    the level's own, its unexpanded mounts and router codomains beside the level's. Mounts are
-    taken in the order of their ids.
+    Each child lands on ``reading`` — its subdocument and its provenance record under its carrier's
+    id, its warnings after the level's own, its disclosures, unexpanded mounts and router codomains
+    beside the level's. Mounts are taken in the order of their ids.
 
     Args:
         reading: The level, every §3 row of it read.
@@ -176,25 +190,37 @@ def _adopt(
     ``checkpointer``, and the ``recursion_limit`` declared on its builder — the sidecar's
     ``[runtime]`` table is the top level's. A ``runtime`` that would hold none of the three is
     not written (DEC-48 §3.5).
+
+    Its ``with_config`` binding, its handler map and its folded defaults go into the level's own
+    provenance record, which every level taken in has, whatever the reads find (DEC-48 §3.2).
     """
     node_ids = tuple(sorted(node.node_id for node in child.nodes))
     interrupts, gate_warnings = _read_interrupts(mounted, node_ids, child.prefix)
     declaration = _read_declaration(builder, SidecarReading())
     limit = None if declaration.declared is None else declaration.declared.limit
+    binding = read_binding(mounted, declaration.declared, carrier)
     runtime = (
         None
         if limit is None and interrupts is None and checkpointer.member is None
         else Runtime(recursion_limit=limit, interrupts=interrupts, checkpointer=checkpointer.member)
     )
     reading.subgraphs[carrier] = child.subgraph(runtime)
+    reading.child_levels[carrier] = CompiledSurfaces(
+        folded_defaults=_folded_defaults(builder, child.prefix),
+        error_handlers=_error_handlers(mounted, child.prefix),
+        recursion_limit_binding=binding.record,
+    )
+    reading.child_levels.update(child.child_levels)
     reading.warnings.extend(
         (
             *checkpointer.warnings,
             *child.warnings,
             *_of_the_level(declaration.warnings, carrier),
             *_of_the_level(gate_warnings, carrier),
+            *binding.warnings,
         )
     )
+    reading.disclosures.extend((*binding.disclosures, *child.disclosures))
     reading.unexpanded.extend(child.unexpanded)
     reading.router_codomains.extend(child.router_codomains)
 

@@ -29,7 +29,7 @@ nothing.
 |---|---|---|---|
 | `dispatch.py` — object-family dispatch + boundary errors | §2 | `tests/extraction/test_dispatch.py` | socket/name-resolution/`compile` raisers |
 | `builder.py` — `StateGraph` (§3) extraction | §3 | `tests/extraction/test_builder.py`; the direct-mount read behind the child expansion and the subgraph disclosure also `tests/extraction/test_disclosures.py` | `compile` replaced by a raiser before first extract; the disclosure child also arms `Pregel.invoke`/`stream` |
-| `children.py` — a mounted compiled graph, expanded (§3 row (iv)) | §3/§4.1 | `tests/extraction/test_child_tripwires.py` | each recorder fired by the barred read, made by the test; a guarded child arms sockets, `compile`, `Pregel.invoke`/`stream`/`get_graph` and `Runnable.invoke`, nothing allow-listed (§4's EX-21 entry) |
+| `children.py` — a mounted compiled graph, expanded (§3 row (iv)), and its level's binding and provenance record (DEC-48 §3.2) | §3/§4.1 | `tests/extraction/test_child_tripwires.py`; what the binding and provenance reads reach, `tests/extraction/test_child_provenance_tripwires.py` | each recorder fired by the barred read, made by the test; a guarded child arms sockets, `compile`, `Pregel.invoke`/`stream`/`get_graph`/`with_config` and `Runnable.invoke`, nothing allow-listed (§4's EX-21 and EX-45 entries) |
 | `routing.py` — §6 edge classification (reads return hints) | §6 | `tests/extraction/test_routing.py` | router/node bodies record before they raise (`TRIPPED`) |
 | `state.py` — Σ (state-schema) projection | §3 | `tests/extraction/test_state.py` | pydantic validators, `__init_subclass__`, `ValueType`, reducers armed |
 | `contracts.py` — §3/§6 precedence + §6 wrapper walk | §3/§6 | `tests/extraction/test_contracts.py` | `StateNodeSpec.runnable` wrapper-chain reads armed (`TRIPPED`/`PROBED`) |
@@ -2762,22 +2762,26 @@ guarded interpreter, whose controls are tests beside them:
   propagates, as it does of the same object extracted itself;
 - *every attribute read of the mounted object* (its third): over what the same object records left
   unexpanded — the reads every node's bound object receives, EX-20's entry — a recording
-  `__getattribute__` records `checkpointer` and the two interrupt lists, once each, and nothing
-  else; and one that is false, empty and equal to every object is expanded and asked none of it;
+  `__getattribute__` records `checkpointer`, the two interrupt lists and, since EX-45,
+  `node_error_handler_map`, once each, and nothing else; and one that is false, empty and equal to
+  every object is expanded and asked none of it;
 - *the instance dictionary* (its fourth): a recording `dict`'s own methods record nothing, over
   reads that find what it holds;
-- *a key that only hashes as a member's name*, ahead of `checkpointer` or of either interrupt list
-  or with that member absent: compared by the one function that reads that member, and by no other
-  — and one hashing as `builder`, which is iterated for, by none;
+- *a key that only hashes as a member's name*, ahead of `checkpointer`, of either interrupt list
+  or, since EX-45, of `node_error_handler_map`, or with that member absent: compared by the one
+  function that reads that member, and by no other — and one hashing as `builder`, which is
+  iterated for, by none;
 - *the interrupt lists*: the calls above and the two entries that make none, pinned, and the
   same as the same child extracted alone;
-- *the child's builder*: eleven attribute reads, each once, each by the function that makes it and
-  each made of the same builder extracted alone; of the containers it holds, the one method of its
-  own that reading each of seven runs; a key hashing as one of seven of its members,
-  compared by the function that reads it or, where CPython 3.13 answers an attribute expression
-  from a position it remembers, by none; and, recording nothing, `str`-subclass node names, branch
-  names and edge ends, a `__gebra_runtime__` property with a key hashing as that name and a value
-  found under it, a builder equal to every other and one that only claims to be a builder;
+- *the child's builder*: thirteen attribute reads — the §3 reading's eleven and, since EX-45,
+  the folded-defaults read's two — each once, each by the function that makes it and
+  each made of the same compiled graph extracted alone; of the containers it holds, the one method
+  of its own that reading each of seven runs, and of `nodes`, on langgraph 1.2 and 1.3, the two its
+  names' sort runs (EX-45); a key hashing as one of eight of its members, compared by each function
+  that reads it but one that CPython 3.13 answers from a position it remembers; and, recording
+  nothing, `str`-subclass branch names and edge ends and — but for the one comparison that sort
+  makes of two — node names, a `__gebra_runtime__` property with a key hashing as that name and a
+  value found under it, a builder equal to every other and one that only claims to be a builder;
 - *a contract in a child's code*: a `compensation` hook held as a `str` subclass is written under
   the carrier's path with none of its methods run, and a contract of the author's own class is not
   copied, nor a compensation of theirs asked for its hook;
@@ -2788,8 +2792,9 @@ guarded interpreter, whose controls are tests beside them:
   control, reaches each — asked for the cross-check, the drawing of the whole is declined for the
   child's sake;
 - *every shape in a guarded interpreter*: DEC-45's and the subgraph fixtures' own child at every
-  place, with name resolution, sockets, `StateGraph.compile`, `Pregel.invoke`, `.stream` and
-  `.get_graph` and `Runnable.invoke` raising, nothing allow-listed; ten armed controls.
+  place — since EX-45 one bound and one with a handler map and folded defaults among them — with
+  name resolution, sockets, `StateGraph.compile`, `Pregel.invoke`, `.stream`, `.get_graph` and
+  `.with_config` and `Runnable.invoke` raising, nothing allow-listed; eleven armed controls.
 
 `tests/extraction/test_child_expansion.py` holds the catch to §2's typed refusals: a planted
 `RuntimeError`, `TypeError`, `AttributeError` and `BaseException`, and an `ExtractionError` of
@@ -2799,12 +2804,10 @@ list raises is no refusal of the child's reading, and propagates too, as does on
 the child's builder raises that holds something of the author's own — its class, its reason, its
 message or a key of its dictionary — with none of it run.
 
-**Not read at a child** (DEC-49 §3.6): its `with_config` binding, its `node_error_handler_map` and
-its builder's folded node defaults, DEC-48 §3.2's three reads. The attribute-read ledgers above
-show that the last two are not made. The first is pinned by what is written — no binding record,
-disclosure or warning — since no recorder can show that a read out of an instance dictionary was
-not made. On the compiled path the drawing gate's key reads a mounted graph's `config` for plain
-data, as before.
+**Read since EX-45**: a child's `with_config` binding, its `node_error_handler_map` and its
+builder's folded node defaults, DEC-48 §3.2's three reads (EX-45's entry), which this landing left
+unmade (DEC-49 §3.6). On the compiled path the drawing gate's key reads a mounted graph's `config`
+for plain data, as before.
 
 **The naming's limit** (DEC-49 §5 row N5): `describe_declared` learns that a text holds a lone
 surrogate by asking Python's codec for UTF-8, so in a process that has replaced Python's own
@@ -2814,6 +2817,78 @@ surrogate by asking Python's codec for UTF-8, so in a process that has replaced 
 `children._read_checkpointer`, the function that reads a child's `checkpointer`. EX-20's fixtures
 that must stay one node mount a `Pregel` with no builder now; EX-35's `not-a-saver`, one level
 down, is expanded, its `checkpointer` warned and given no member, and records nothing as before.
+
+### EX-45 — a mounted graph's binding, handler map and node defaults, read for its level
+
+No path is added: `extraction/children.py` makes DEC-48 §3.2's three reads at every level a
+document carries beneath its top one, on the builder path and, through it, the builder-primary
+compiled path. They follow the five steps of EX-21's entry, and none is made of a mount left
+unexpanded:
+
+6. the mounted object's `config`, out of its instance dictionary, and `recursion_limit` out of
+   that, by the read the top level's binding is found by (EX-19's entry). Nothing of the author's
+   runs, within the naming's limit EX-21's entry states. The value is compared with what step 5
+   found on that graph's own builder, and nothing else;
+7. its builder's `_node_defaults` and `nodes`, through the builder's own attribute access, by the
+   function that reads a top-level compiled object's folded node defaults
+   (`compiled._folded_defaults`): an `isinstance` against `Mapping`, a sort of the node names, the
+   three members of the defaults and, for each that is set, each name looked up and that member of
+   its spec read;
+8. its `node_error_handler_map`, through the object's own attribute access, by the function that
+   reads a top-level compiled object's (`compiled._error_handlers`): an `isinstance` against
+   `Mapping`, the map's `items`, and each key and value tested for `str` and escaped to an id.
+
+**What may run an author's code** is what steps 7 and 8 run of it at the top level. A floor, not a
+census (DEC-48 §3.9): a property, `__getattr__` or `__getattribute__` of an author's subclass of
+the compiled graph or of `StateGraph`; the `__class__` of a map, of nodes or of a map entry that a
+class check misses on, and the hooks `abc` runs then; a map's `items`, the `__iter__` and
+`__getitem__` of one that defines none, and what an author's `items` answers; a nodes mapping's
+`__iter__`, `__len__` and `__getitem__`; the reads of a defaults object's members and of a spec's;
+the `__bool__` of a map entry that claims to be a `str`; of a `str`-subclass node name, its
+`__lt__` or `__gt__`, `__hash__` and `__eq__`; and the `__eq__` of a non-`str` key of an instance
+dictionary that hashes as the member's name. A `str`-subclass map entry or node name is escaped
+from its built-in reading (EX-30), so its `__len__`, `__bool__` and `replace` do not run. Whether
+INTROSPECTION-SPEC §1's residual reaches a method of an element no record says (PD-099): each
+call is made and pinned, and ruled by nothing.
+
+**What steps 7 and 8 raise** is the extraction's, at any depth and though it be a typed refusal:
+the catch at a mount covers the §3 reading of the child's builder alone. They pass what they pass
+at the top level — an `AttributeError` out of the map, `_node_defaults`, `nodes`, or a member of
+the defaults or of a spec, or out of a map entry's class check, but not out of the map's `items`;
+and a `TypeError` out of the sort, and a `NodeIdError` out of the escaping — and read what it hid
+as absent. An `AttributeError` out of the map's or the nodes' own class read is the
+interpreter's `isinstance` to let out or pass: CPython 3.10.20, 3.11.15, 3.12.13, 3.13.3, 3.13.15
+and 3.14.6 let it out (measured 2026-12-11); on 3.13.18 the extraction did not raise it (CI's run
+on pull request 40). Where the interpreter lets it out the vectors hold the extraction to raising
+it; where it passes it, to the class read made and the holder read as absent. DEC-48 §3.2 names
+the map's case as propagating (PD-108).
+
+**The vectors** are `tests/extraction/test_child_provenance_tripwires.py`'s, at EX-21's four
+places, each with its armed control in the same test:
+
+- *the binding* (DEC-48 §4's fifth group): nine `config`s — a recording `dict` subclass holding a
+  recording `int`, a `str`-subclass key, a key that hashes as the name, two objects that are no
+  `dict`, and four bound values that are no `int` — and a `config` property, with and without a key
+  hashing as that name: none records, over reads whose findings are written but for the
+  `str`-subclass key's, which finds no binding and writes none;
+- *the handler map* (its sixth): twelve maps, what each runs pinned in order and equal to what the
+  same compiled graph extracted alone runs; a property; a `__getattr__`, reached where the object
+  holds no such member; and an author's `Mapping` subclass whose `__subclasshook__` `abc` asks,
+  once, of a map of a class it has not met;
+- *the folded defaults* (its sixth): eleven plantings on a child's builder — properties for either
+  member, a recording defaults object and defaults holding an object of the author's, nodes in a
+  recording `dict` subclass or in no mapping, the last beside defaults and beside none, a recording
+  spec, `str`-subclass names — pinned by the function that makes each call, none of them made that
+  the same graph alone does not make; a key hashing as `_node_defaults`, ahead of it or with it
+  absent, compared by that read alone; names that collide and compare from the right; and a
+  `__getattr__`;
+- *a mount left unexpanded*, for each of the four reasons: neither read made, no record and no
+  binding written, beside the same recorders over a child that is expanded;
+- *what fails*: thirteen points of the two reads at which an author's object can raise — each
+  raises the author's own exception for the parent, a typed refusal among them, and reads as
+  absent what the read passes — and three maps the read cannot take.
+
+EX-21's own module gains the reads in its ledgers, above.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

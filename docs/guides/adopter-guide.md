@@ -52,7 +52,9 @@ module-level `TRIPPED` list and raises; each example ends by printing that list,
     gebra`), or [install from a checkout](install-and-compatibility.md#from-a-checkout) of this
     repository. The fifth section uses only what `0.1.1` already has. What the second section says
     of a mounted graph's own nodes and edges, and the `reason` its disclosure carries, are this
-    checkout's: `0.2.0` reads every mounted graph as one node, and its disclosure gives no reason.
+    checkout's, and so is what the first says of a limit bound on a mounted graph: `0.2.0` reads
+    every mounted graph as one node, records no limit bound on one, and its disclosure gives no
+    reason.
 
 ## A loop bounded only by the recursion limit
 
@@ -358,6 +360,11 @@ declaration is kept and `annotation-conflict` names both values; with no declara
 recorded as the `recursion-limit-bound-without-justification` extraction disclosure and P-02
 fails as before. The examples here hand gebra the builder, which has no binding, so this is
 described rather than shown — `tests/extraction/test_runtime.py` holds each of the three outcomes.
+A graph [mounted as a node](#a-compiled-graph-mounted-as-a-node) that extraction expands is
+compiled whichever object you hand over, so a limit bound on it is read too, and compared with the
+declaration on that graph's own builder alone; what is said of it carries the id of the node that
+mounts it, as `level` in the record's `detail`. A mounted graph left as one node has no binding
+recorded.
 
 **A loop whose exit tests LangGraph's managed `RemainingSteps` takes the same declaration.** That
 value is computed at run time from the recursion limit in force, and in this release a managed
@@ -1170,10 +1177,11 @@ bodies to show the ledger is read. The output blocks are what those runs printed
 examples run in every cell of the compatibility matrix — [executable
 examples](../contributing/executable-examples.md) explains the mechanism.
 
-The frozen contracts behind the first four sections are four decision records: DEC-36 (the
+The frozen contracts behind the first four sections are five decision records: DEC-36 (the
 `recursion_limit` declaration surfaces, the binding and the subgraph disclosure), DEC-39 (a
-mounted graph's own level), DEC-37 (P-04's reading of a `send` edge) and DEC-38 (the `Enum`
-labels and the forms still refused), with TERMINATION-WITNESS-SPEC §2.2 for form (b). The fifth section is a use of P-04 as
+mounted graph's own level), DEC-48 (that level's `checkpointer`, binding and records), DEC-37
+(P-04's reading of a `send` edge) and DEC-38 (the `Enum` labels and the forms still refused), with
+TERMINATION-WITNESS-SPEC §2.2 for form (b). The fifth section is a use of P-04 as
 PROPERTY-CATALOG-SPEC §4 states it, and has no record of its own.
 `tests/docs/test_adopter_guide.py` holds the page's structure and its claims about each section to
 the text.

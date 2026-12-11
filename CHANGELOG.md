@@ -197,10 +197,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     reported `annotation-unknown-node`, and a compensation hook declared in the mounted graph's code
     is written under the mounting node's path. A mounted graph's `checkpointer` that is none of
     `None`, `True`, `False` and a saver is warned as `unsupported-construct`
-    (`checkpointer-outside-domain`) and written as no member. A mounted graph's `with_config`
-    binding is neither recorded, disclosed nor warned, neither its error-handler map nor its
-    folded node defaults are read, and a managed value it declares (`RemainingSteps`, say) is in
-    neither its state schema nor `managed_state_keys`.
+    (`checkpointer-outside-domain`) and written as no member. A managed value a mounted graph
+    declares (`RemainingSteps`, say) is in neither its state schema nor `managed_state_keys`.
   - *Parents that raise now.* Outside the refusals above, what reading a mounted graph raises is
     raised for the graph that mounts it, which extracted before. Such a mounted graph has a
     `checkpointer` read that raises anything but `AttributeError`; an interrupt-list read, or a read
@@ -212,6 +210,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests/extraction/golden/conformance/` gains `builder-subgraph` and `builder-subgraph-nested`. One
   drift golden moves, `drawable-fidelity`, whose fixture mounts a compiled graph; the drawing
   committed beside it does not.
+- **A mounted graph's own recursion-limit binding, error handlers and folded node defaults are
+  recorded for its level** (card EX-45; ratified DEC-48): at each level the entry above writes,
+  from a builder and from a compiled graph alike. No document moves, and no digest. Reading a
+  mounted graph's binding, handler map and node defaults runs no node, router or tool of it
+  (`tests/never_invokes_audit.md`, EX-45's entry).
+  - *The binding.* A limit bound on a mounted graph with `with_config(recursion_limit=…)` is
+    compared with the `gebra.recursion_limit` declared on that graph's own builder and with
+    nothing else — not with what the graph that mounts it declares, nor with a `gebra.toml`
+    `[runtime]` table. An equal one is recorded. A different one is warned as
+    `annotation-conflict`, and the declaration kept; one with no declaration is disclosed as
+    `recursion-limit-bound-without-justification`; and a bound value that is no usable limit, or a
+    `config` that is no mapping, is warned as `unsupported-construct`, so a source that had no
+    warning can have one now. Each of these records carries the mounting node's id as `level` in
+    its `detail`, and none of them fills a slot of the document.
+  - *The record.* `ExtractedFrom` gains `child_levels`. For each level a document carries beneath
+    its top one, by the id of the node that mounts it, it holds a `CompiledSurfaces` with that
+    binding, the mounted graph's `node_error_handler_map` and the node defaults its nodes
+    inherited (`set_node_defaults`), each node named by its full path. A document with no such
+    level has none, and its envelope is written as it was.
+  - *The order of the disclosures.* Those about a whole graph come first, the top level's and then
+    each mounted graph's in the order of the mounting nodes' ids; an envelope holds one record per
+    level, node and code, where it held one per node and code.
+  - *Parents that raise now.* A graph that mounts another raises what the read of the other's
+    `node_error_handler_map` raises, or the read of its folded node defaults, where it extracted
+    before: an exception out of a property of a subclass of LangGraph's compiled graph or of
+    `StateGraph`, say, or out of a handler map's own `items`. The two reads are the ones
+    `gebra.extract()` already makes of a compiled graph handed to it, and pass what they pass
+    there: an `AttributeError` from reading `node_error_handler_map`, `_node_defaults`, `nodes`, a
+    member of the defaults or of a node's spec, or a map entry's class, and a `TypeError` from
+    sorting the node names. `gebra verify` exits 2 on such a parent. An `AttributeError` from the
+    class read of the map itself, or of `nodes`, is the interpreter's `isinstance` to let out or
+    pass: CPython 3.10.20, 3.11.15, 3.12.13, 3.13.3, 3.13.15 and 3.14.6 let it out (measured
+    2026-12-11), and where it is let out the parent raises it; on 3.13.18 the extraction did not
+    raise it (CI's run on pull request 40), and the tests hold such a holder to being read as
+    absent where the error is passed.
 - **LangGraph 1.3 is a tested pairing: the matrix gains a fourth cell, on Python 3.11–3.13**
   (card GOV-19; VERSION-COMPAT §4's ceiling extension). langgraph 1.3.0 with langchain-core
   1.9.2 — the specification's resolution rule run on 2026-12-09, with langgraph-checkpoint

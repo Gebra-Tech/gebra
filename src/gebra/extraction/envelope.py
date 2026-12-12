@@ -233,35 +233,37 @@ class CompiledSurfaces(ExtractionModel):
 
     An expanded child is a compiled object too, and its level has a record of the same facts
     (:attr:`ExtractedFrom.child_levels`; DEC-48 §3.2), each id in it the full path of a node of that
-    level. In this build such a record's ``subgraphs`` is empty and its ``cross_check`` ``None``:
-    no subgraph discovery and no cross-check is made of a child level on its own.
+    level: the parents that level's own discovery found (DEC-48 §3.6), on the builder path and the
+    compiled one alike, and — on the compiled path — the cross-check record of that level, which
+    compares it with the part of the one drawing that shows its interior (§4.3 rule 2's MAY).
 
     Attributes:
         subgraphs: The node ids §4.1's discovery found carrying a subgraph, in node-id order
             (the ledger §6 comparator, UTF-16 code units) — what ``get_subgraphs()`` reports, or,
             where INTROSPECTION-SPEC §1 rule 3's order withholds that getter, the order's own
-            read of each node's ``subgraphs`` (``node-subgraphs``; DEC-44 §3.1): the compiled
-            level's provenance record, which DEC-36 keeps where DEC-19 put it, and empty when
+            read of each node's ``subgraphs`` (``node-subgraphs``; DEC-44 §3.1): the level's
+            provenance record, which DEC-36 keeps where DEC-19 put it, and empty when
             neither read ran — the getter withheld with no order's read possible, or missing or
             unreadable. It is **not** the disclosure: a parent named here may carry its
             graph as its ``subgraph``, and every parent left as one node
             is disclosed by a ``subgraph-read-as-one-node`` record in
             :attr:`ExtractionEnvelope.disclosures` (DEC-19 Ruling 1 as amended by DEC-36), over
             the union of this tuple and the builder's direct-mount read — a node whose bound
-            object is a compiled graph. The getter reaches a subgraph a node holds through a
-            sequence, a lambda's ``deps`` or a closure, and skips any subgraph compiled with
-            ``checkpointer=False``; the direct-mount read still sees such a subgraph when it is
-            a node's own bound object. **This tuple is a lower bound, never a census, and so is
-            the union**: a
-            subgraph compiled with ``checkpointer=False`` and reached only from inside a node
-            body is invisible to both reads, and on the compiled-only path, where no builder
-            exists to read, every ``checkpointer=False`` child is. Nothing can disclose what no
-            read can see.
+            object is a ``PregelProtocol`` instance. The getter reaches a subgraph a node holds
+            through a sequence, a lambda's ``deps`` or a closure, and skips any subgraph compiled
+            with ``checkpointer=False``; the direct-mount read still sees such a subgraph when it
+            is a node's own bound object, and expands it. **This tuple is a lower bound, never a
+            census, and so is the union, at every level**: a subgraph compiled with
+            ``checkpointer=False`` and reached only from inside a node body is invisible to both
+            reads, and on the compiled-only path, where no builder exists to read, every
+            ``checkpointer=False`` child is. Nothing can disclose what no read can see, and this
+            record never states that discovery is complete.
         folded_defaults: The graph-level defaults ``compile()`` folded into node specs.
         error_handlers: ``node_error_handler_map`` — node id → its error-handler node id.
         cross_check: The §4.2 cross-check record — on a default extraction, one that says the
             cross-check was not requested (DEC-47) — or ``None`` on a path that has no builder to
-            check against.
+            check against, and at every child level of a builder handed in, which has no compiled
+            object at its top to draw.
         recursion_limit_binding: The compiled object's ``with_config(recursion_limit=…)``
             binding and what it did beside the declarations (:class:`RecursionLimitBinding`),
             or ``None`` when the object binds no usable limit (DEC-36 §3.3). Never a default:
@@ -353,7 +355,9 @@ class ExtractionEnvelope(ExtractionModel):
             ``recursion-limit-bound-without-justification`` record when a compiled graph binds
             a recursion limit through ``with_config`` and no surface declares one, so
             ``runtime.recursion_limit`` is absent (§4.1) — one for each level that is so, an
-            expanded child's naming its level (DEC-48 §3.2). **Not warnings**: no disclosure is
+            expanded child's naming its level (DEC-48 §3.2). Each subgraph record carries the
+            reason its mount was left unexpanded and the reads made at its own level — the top
+            level's, or an expanded child's own (DEC-48 §3.6). **Not warnings**: no disclosure is
             a row of the §8 warning table, counts against the warning-free strict-mode bar,
             moves an exit code or is promoted by a strict flag — and none is droppable either,
             which is why they ride the return value too. They come after the warnings, in the

@@ -52,10 +52,12 @@ def _clear_tripped() -> Iterator[None]:
     assert sg.TRIPPED == [], sg.TRIPPED
 
 
-def _not_taken(workflow: object, ir: object) -> tuple[CrossCheck, tuple[ExtractionWarning, ...]]:
+def _not_taken(
+    workflow: object, ir: object
+) -> tuple[CrossCheck, object | None, tuple[ExtractionWarning, ...]]:
     """The builder-primary cross-check replaced by the record of one not requested (DEC-47
-    §3.3): no gate, no drawing."""
-    return CrossCheck(requested=False, performed=False, xray=CROSS_CHECK_XRAY), ()
+    §3.3): no gate, no drawing — and so none handed on for a child level to be compared with."""
+    return CrossCheck(requested=False, performed=False, xray=CROSS_CHECK_XRAY), None, ()
 
 
 def _cross_check_of(workflow: object) -> CrossCheck:

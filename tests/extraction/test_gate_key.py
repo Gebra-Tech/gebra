@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.pregel import Pregel
 
@@ -90,6 +91,10 @@ FORBIDDEN = frozenset(
         "_getter_parents",
         "_drawing_scope",
         "_cross_check",
+        "_level_cross_checks",
+        "_compare",
+        "_drawn_level_topology",
+        "_drawn_path",
         "_drawing_hazard",
         "_level_hazard",
         "_node_hazard",
@@ -831,30 +836,59 @@ def _keyed_during(workflow: Any, monkeypatch: pytest.MonkeyPatch, *, asked: bool
     return keyed
 
 
+def _held_in_a_body(graph: Any) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """A stock graph whose ``plan`` node holds ``graph`` in its body — reached, never mounted."""
+
+    def plan(state: Any) -> Any:
+        gk.body(state)
+        return graph.invoke(state)
+
+    builder = StateGraph(gk.KeyState)
+    builder.add_node("plan", plan)
+    builder.add_edge(START, "plan")
+    builder.add_edge("plan", END)
+    return builder.compile()
+
+
 @pytest.mark.drawing_gate_tripwire
 def test_a_default_extraction_keys_only_the_levels_the_getter_reaches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """DEC-47 §4 item (l), EX-31's to assert: a default extraction keys no level but the one §4.1's
-    getter is called on and those that call would reach — the root and its depth-one children,
-    never a grandchild; the cross-check asked for keys every level its drawing would reach."""
+    """DEC-47 §4 item (l), EX-31's to assert: a default extraction keys no level but those §4.1's
+    getters are called on and those each call would reach — at the root and, since EX-22, at each
+    expanded child level, whose own discovery DEC-48 §3.6 rules on both paths. A stock root
+    mounting a stock child mounting a stock grandchild: each level is the root or an expanded
+    one, so each is keyed by default. A graph held in a node's body is no level of the document,
+    so nothing discovers below it by default: its own mount is keyed only by the cross-check asked
+    for, which keys every level its drawing would reach."""
     root, middle, grand = gk.build_depth_two()
 
     by_default = set(_keyed_during(root, monkeypatch, asked=False))
     asked = set(_keyed_during(root, monkeypatch, asked=True))
 
-    assert by_default == {id(root), id(middle)}
-    assert asked == {id(root), id(middle), id(grand)}
+    assert by_default == asked == {id(root), id(middle), id(grand)}
+
+    below = gk.stock_compiled()
+    held = gk.mounting(below, name="below")
+    top = _held_in_a_body(held)
+    by_default = set(_keyed_during(top, monkeypatch, asked=False))
+    asked = set(_keyed_during(top, monkeypatch, asked=True))
+
+    assert by_default == {id(top), id(held)}
+    assert asked == {id(top), id(held), id(below)}
 
 
 def test_a_default_extraction_keys_nothing_below_a_foreign_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A foreign root's getter is never called, so nothing below it is keyed by default."""
+    """A foreign root's getter is never called, so nothing below it is keyed by its discovery; the
+    child it mounts is an expanded level, whose own discovery keys that level (DEC-48 §3.6) — and
+    is made, with the level's other reads, before the root's own."""
     root = gk.build_foreign_root()
     gk.disarm()
+    child = root.builder.nodes["child"].runnable
 
-    assert _keyed_during(root, monkeypatch, asked=False) == [id(root)]
+    assert _keyed_during(root, monkeypatch, asked=False) == [id(child), id(root)]
 
 
 # ── The recorders' own controls ──────────────────────────────────────────────────────────────

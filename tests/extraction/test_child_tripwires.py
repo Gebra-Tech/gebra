@@ -54,6 +54,7 @@ from gebra.extraction import (
 from gebra.ir.canonical import CanonicalizationError, canonical_foreign_bytes
 from gebra.ir.models import Compensation, Subgraph
 from tests import substrate
+from tests.extraction.test_child_discovery import ForeignProtocol
 from tests.extraction.test_child_expansion import RAN, Leg, _around, _body, _leg
 from tests.sample_workflows import sentinel_declarations as sd
 from tests.sample_workflows import sentinel_graph as sg
@@ -710,6 +711,47 @@ def test_the_expansion_reads_four_names_of_the_mounted_object(place: str) -> Non
     assert set(baseline) == BOUND_OBJECT_READS
     assert Counter(seen) - Counter(baseline) == EXPANSION_READS
     assert Counter(baseline) - Counter(seen) == Counter()
+
+
+class ObservedProtocol(ForeignProtocol):  # type: ignore[misc, valid-type, unused-ignore]
+    """A ``PregelProtocol`` implementation that is no ``Pregel``, whose every attribute read
+    records — a property's included, since attribute access reaches ``__getattribute__`` first."""
+
+    def __getattribute__(self, name: str) -> Any:
+        _record(name)
+        return object.__getattribute__(self, name)
+
+
+#: What a protocol mount is read for: what every node's bound object is, and the direct-mount
+#: read's protocol form — no ``builder``, ``checkpointer``, getter or interior member (EX-22).
+PROTOCOL_MOUNT_READS = BOUND_OBJECT_READS | {
+    ("__class__", "gebra.extraction.builder:_mounts_protocol"),
+}
+
+
+@EVERYWHERE
+def test_a_protocol_mount_is_read_as_every_bound_object_is(place: str) -> None:
+    """DEC-39 §3.4: ``no-builder``, and of it only what every bound object is read for, the
+    protocol form's own class check added — the whole ledger, asked for the cross-check or not.
+    Armed control: a read the test makes records."""
+    mount = ObservedProtocol()
+    workflow = _placed(mount, place)
+
+    envelope, seen = _extracted(workflow)
+    asked = set(seen)
+    if PLACES[place][1] == "compiled":
+        CALLS.clear()
+        _armed["on"] = True
+        try:
+            extract(workflow, cross_check=True)
+        finally:
+            _armed["on"] = False
+        asked = set(CALLS)
+        CALLS.clear()
+
+    assert _reason(envelope, place) == "no-builder"
+    assert set(seen) == asked == PROTOCOL_MOUNT_READS
+    assert _hooks(lambda: getattr(mount, "checkpointer", None)) == {"checkpointer"}
 
 
 class Compared(CompiledStateGraph[Any, Any, Any, Any]):

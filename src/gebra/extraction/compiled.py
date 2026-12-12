@@ -112,23 +112,37 @@ read finds gets a ``subgraph-read-as-one-node`` disclosure on the envelope's ``d
 member (:mod:`gebra.extraction.disclosures`), stating that its interior was not read. A
 disclosure is not a §8 warning: it leaves the §8 strict-mode bar in reach, moves no exit code and is promoted by no strict flag — and so a strict run does not fail
 because a subgraph's interior was not checked, which is the fact the disclosure exists to state.
-The disclosed set is what is left unexpanded of the union of the reads (DEC-36 §3.6): the
-builder's direct-mount read — a
-node whose bound object is a ``langgraph.pregel.Pregel`` instance, read in
-:mod:`gebra.extraction.builder` on both paths that have a builder — and §4.1's discovered
-parents, which the substrate computed at compile time through sequences, lambda ``deps`` and
-closure nonlocals and which stay recorded in
-:attr:`~gebra.extraction.envelope.CompiledSurfaces.subgraphs`. The discovery is
-``get_subgraphs()`` where INTROSPECTION-SPEC §1 rule 3's order admits the object and each child
-that getter would reach, and the order's own read of each node's ``subgraphs`` — named
+The disclosed set is what is left unexpanded of the union of the reads (DEC-36 §3.6), made at
+each level of the document: the builder's direct-mount read — a node whose bound object is a
+``PregelProtocol`` instance, read in :mod:`gebra.extraction.builder` on both paths that have a
+builder, expanded where it is a ``langgraph.pregel.Pregel`` holding a ``StateGraph`` builder and
+``no-builder`` otherwise (DEC-39 §3.4) — and §4.1's discovered parents, which the substrate
+computed at compile time through sequences, lambda ``deps`` and closure nonlocals and which stay
+recorded in :attr:`~gebra.extraction.envelope.CompiledSurfaces.subgraphs`, a parent only the
+discovery found being ``reached-from-body`` (``compiled-only`` on the path with no builder). An
+expanded child is a compiled object, so its level has a discovery of its own, on the builder path
+and on this one, recorded in that level's provenance record (DEC-48 §3.6); a top level handed in
+as a builder has none. ``get_subgraphs()`` therefore serves disclosure, never expansion. The
+discovery is ``get_subgraphs()`` where INTROSPECTION-SPEC §1 rule 3's order admits the level and
+each child that getter would reach, and the order's own read of each node's ``subgraphs`` — named
 ``node-subgraphs`` — where the order withholds the getter at a level it can read (DEC-44 §3.1);
-at any other level neither runs. **The set is a lower
-bound, never a census**: ``get_subgraphs()`` skips a subgraph compiled with
-``checkpointer=False``, which the direct-mount read still sees when it is a node's own bound
-object, while one compiled with ``checkpointer=False`` and reached only from inside a node body
-is invisible to both — and on the compiled-only path, with no builder to read, every
+at any other level neither runs. **The set is a lower bound, never a census, and this module
+never states that discovery is complete**: ``get_subgraphs()`` skips a subgraph compiled with
+``checkpointer=False``, which the direct-mount read still sees and expands when it is a node's
+own bound object, while one compiled with ``checkpointer=False`` and reached only from inside a
+node body is invisible to both — and on the compiled-only path, with no builder to read, every
 ``checkpointer=False`` child is. Nothing can disclose what no read can see; for that remainder
 the specification text is the warning, and each disclosure repeats it.
+
+**An asked-for cross-check compares each expanded level the one drawing shows** (§4.3 rule
+2's MAY, DEC-39 §3.4): ``get_graph(xray=True)`` splices in, under ``:``-prefixed ids, a level its
+getters reach whose own drawing has more than one node and a single first and last node, and an
+expanded child's spliced interior is compared with that child's own level
+(:func:`_level_cross_checks`), a difference warned as ``builder-compiled-divergence`` naming the
+level (DEC-48 §3.3); an unexpanded mount's spliced interior is folded onto its carrier as before,
+and a level the drawing does not show, or that carries a ``dynamic`` edge, is declined. No other
+drawing is taken, so every level compared was keyed and tested by the one gate, at its own level
+and every level below it.
 
 **The §3 non-mirrored node-spec members are not read at all.** §3 marks ``metadata``,
 ``cache_policy``, ``defer``, ``timeout`` and the error-handler members "read but **not
@@ -146,7 +160,7 @@ import importlib
 import types
 import typing
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -175,13 +189,15 @@ from gebra.extraction.contracts import resolve_node
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     GET_SUBGRAPHS_READ,
-    GETTER_UNREADABLE,
-    GETTER_WITHHELD,
     NODE_SUBGRAPHS_READ,
+    LevelReads,
+    UnexpandedMount,
+    UnexpandedReason,
+    getter_unreadable,
+    getter_withheld,
     in_disclosure_order,
     node_id_order,
     split_subgraph_disclosures,
-    subgraph_disclosures,
     unexpanded_mount_disclosures,
 )
 from gebra.extraction.envelope import (
@@ -199,8 +215,14 @@ from gebra.extraction.runtime import (
     read_compiled_only_declaration,
 )
 from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
-from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
-from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, escape_segment, join_node_id
+from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode, at_level
+from gebra.ir.identity import (
+    RESERVED_SEGMENTS,
+    NodeIdError,
+    escape_segment,
+    join_node_id,
+    split_node_id,
+)
 from gebra.ir.models import (
     Annotations,
     Checkpointer,
@@ -211,6 +233,7 @@ from gebra.ir.models import (
     Node,
     NormalEdge,
     Runtime,
+    Subgraph,
     WorkflowIR,
     lowest_ir_version,
 )
@@ -324,42 +347,46 @@ def _extract_builder_primary(
     runtime = _read_runtime(dispatch.workflow, node_ids, extraction.declared)
     ir = _with_runtime(inner.ir, runtime.runtime)
     if dispatch.cross_check:
-        check, divergences = _cross_check(dispatch.workflow, ir)
+        check, drawn, divergences = _cross_check(dispatch.workflow, ir)
+        checks = _level_cross_checks(ir.nodes, drawn, check)
     else:
         check, divergences = _not_requested(), ()
+        checks = {carrier: (_not_requested(), ()) for carrier in extraction.levels}
     discovery = _discover_subgraphs(dispatch.workflow)
     # The mounts left unexpanded (DEC-39 §3.4), over DEC-36 §3.6's union with DEC-44 §3.1's read
-    # beside the getter: one record per node, naming the read(s) that saw it. A direct mount the
-    # builder reading left unexpanded carries its reason; a parent only the discovery saw is
-    # disclosed as it was in 1.0/1.1 output; and a node whose child this document carries is
-    # disclosed by neither. Any record of another code passes through — an expanded child's binding
-    # record is one. A getter that was withheld or could not be read is not recorded as a read that
-    # ran. The binding records are graph-scoped and so come first in the §8 order, this level's own
-    # ahead of its children's.
-    reads_performed = (DIRECT_MOUNT_READ, *discovery.reads)
-    unexpanded, others = split_subgraph_disclosures(inner.disclosures)
-    expanded = tuple(node.id for node in ir.nodes if node.subgraph is not None)
+    # beside the getter, at every level: one record per node, naming the reads made at its own
+    # level that saw it. A direct mount the builder reading left unexpanded carries its reason, a
+    # parent only a level's discovery saw is `reached-from-body`, and a node whose child this
+    # document carries is disclosed by neither. Any record of another code passes through — an
+    # expanded child's binding record is one. A getter that was withheld or could not be read is
+    # not recorded as a read that ran. The binding records are graph-scoped and so come first in the
+    # §8 order, this level's own ahead of its children's.
+    top = LevelReads(
+        performed=(DIRECT_MOUNT_READ, *discovery.reads),
+        discovered=frozenset(discovery.parents),
+        discovered_by=discovery.read,
+        unseen=discovery.unseen,
+    )
+    carried = {node.id for node in ir.nodes if node.subgraph is not None}
+    found_in_bodies = _found_in_bodies(discovery.parents, carried, extraction.unexpanded, None)
+    _, others = split_subgraph_disclosures(inner.disclosures)
     disclosures = in_disclosure_order(
         (
             *others,
             *runtime.binding.disclosures,
             *unexpanded_mount_disclosures(
-                extraction.unexpanded,
-                discovered=discovery.parents,
-                discovered_by=discovery.read,
-                reads_performed=reads_performed,
-                unseen=discovery.unseen,
-            ),
-            *subgraph_disclosures(
-                discovered=tuple(
-                    node for node in discovery.parents if node not in (*unexpanded, *expanded)
-                ),
-                discovered_by=discovery.read,
-                reads_performed=reads_performed,
-                unseen=discovery.unseen,
+                (*extraction.unexpanded, *found_in_bodies),
+                top=top,
+                children=extraction.levels,
             ),
         )
     )
+    child_levels = inner.extracted_from.child_levels
+    if child_levels is not None:
+        child_levels = {
+            carrier: surfaces.model_copy(update={"cross_check": checks[carrier][0]})
+            for carrier, surfaces in child_levels.items()
+        }
     return ExtractionEnvelope(
         ir=ir,
         extracted_from=ExtractedFrom(
@@ -367,7 +394,7 @@ def _extract_builder_primary(
             family=ObjectFamily.COMPILED,
             sidecar=inner.extracted_from.sidecar,
             managed_state_keys=inner.extracted_from.managed_state_keys,
-            child_levels=inner.extracted_from.child_levels,
+            child_levels=child_levels,
             compiled=CompiledSurfaces(
                 subgraphs=discovery.parents,
                 folded_defaults=_folded_defaults(dispatch.builder),
@@ -376,8 +403,40 @@ def _extract_builder_primary(
                 recursion_limit_binding=runtime.binding.record,
             ),
         ),
-        warnings=(*inner.warnings, *runtime.warnings, *divergences),
+        warnings=(
+            *inner.warnings,
+            *runtime.warnings,
+            *divergences,
+            *(
+                record
+                for carrier in sorted(checks, key=node_id_order)
+                for record in checks[carrier][1]
+            ),
+        ),
         disclosures=disclosures,
+    )
+
+
+def _found_in_bodies(
+    parents: Iterable[str],
+    carried: Collection[str],
+    unexpanded: Iterable[UnexpandedMount],
+    level: str | None,
+) -> tuple[UnexpandedMount, ...]:
+    """The mounts of one level only its discovery found: ``reached-from-body`` (DEC-39 §3.4).
+
+    ``carried`` is the ids of that level's nodes that carry their subgraph, and ``level`` its
+    carrier's id (``None`` at the top). A parent the discovery reports whose node carries no
+    subgraph and is no direct mount left unexpanded at that level: the direct-mount read tests
+    every node's bound object, so a node it did not find is bound to no ``PregelProtocol``
+    instance, and its subgraph is reached from inside the node — a body, a sequence step, a
+    lambda's ``deps``.
+    """
+    direct = {mount.node for mount in unexpanded if mount.within == level}
+    return tuple(
+        UnexpandedMount(parent, UnexpandedReason.REACHED_FROM_BODY, level)
+        for parent in parents
+        if parent not in carried and parent not in direct
     )
 
 
@@ -588,8 +647,12 @@ class _Discovery:
         return () if self.read is None else (self.read,)
 
 
-def _discover_subgraphs(compiled: object) -> _Discovery:
+def _discover_subgraphs(compiled: object, level: str | None = None) -> _Discovery:
     """§4.1's discovery: the node ids that carry a discovered subgraph, keyed first (DEC-44 §3.1).
+
+    ``level`` is the id of the node that mounts ``compiled`` where it is an expanded child, whose
+    level has a discovery of its own on both paths (DEC-48 §3.6) and whose ids are written under
+    that node's path; ``None`` for the object handed to ``extract()``.
 
     The parents, not the children: a subgraph only this discovery finds is carried as its
     parent node (DEC-19 Ruling 1), and a direct mount's children are the builder reading's. The
@@ -617,21 +680,22 @@ def _discover_subgraphs(compiled: object) -> _Discovery:
     """
     keyed = _key_level(compiled)
     if keyed.nodes is None:
-        return _Discovery(unseen=GETTER_WITHHELD)
+        return _Discovery(unseen=getter_withheld(level))
     children = _first_children(keyed.nodes)
     if isinstance(children, str):
-        return _Discovery(unseen=GETTER_WITHHELD)
+        return _Discovery(unseen=getter_withheld(level))
+    prefix = () if level is None else split_node_id(level)
     if keyed.reason is None and _children_admitted(compiled, children):
-        parents = _getter_parents(compiled)
+        parents = _getter_parents(compiled, prefix)
         if parents is None:
-            return _Discovery(unseen=GETTER_UNREADABLE)
+            return _Discovery(unseen=getter_unreadable(level))
         return _Discovery(parents=parents, read=GET_SUBGRAPHS_READ)
     found: set[str] = set()
     for name, child in children:
         # A parent when its `subgraphs` is non-empty, whatever the first entry is: the read does
         # not test a child for truth, as the getter does, so it counts one the getter omits.
         if child is not _NO_CHILD:
-            node_id = _safe_node_id(name)
+            node_id = _safe_node_id(name, prefix)
             if node_id is not None:
                 found.add(node_id)
     return _Discovery(parents=tuple(sorted(found, key=node_id_order)), read=NODE_SUBGRAPHS_READ)
@@ -656,8 +720,11 @@ def _children_admitted(level: object, children: tuple[tuple[str, object], ...]) 
     return True
 
 
-def _getter_parents(compiled: object) -> tuple[str, ...] | None:
-    """``get_subgraphs()`` on an object the order admitted → the parents' node ids, or ``None``."""
+def _getter_parents(compiled: object, prefix: tuple[str, ...] = ()) -> tuple[str, ...] | None:
+    """``get_subgraphs()`` on an object the order admitted → the parents' node ids, or ``None``.
+
+    ``prefix`` is the carrier's segments where the object is an expanded child.
+    """
     getter = getattr(compiled, "get_subgraphs", None)
     if not callable(getter):
         return None
@@ -672,7 +739,7 @@ def _getter_parents(compiled: object) -> tuple[str, ...] | None:
         name = item[0]
         if not isinstance(name, str):
             continue
-        node_id = _safe_node_id(name)
+        node_id = _safe_node_id(name, prefix)
         if node_id is not None:
             parents.add(node_id)
     return tuple(sorted(parents, key=node_id_order))
@@ -771,13 +838,17 @@ class _Topology:
     the three does the document carry targets at the source to compare the drawn ones with.
     """
 
-    def reading(self) -> dict[str, Any]:
-        """This reading as reportable warning detail, deterministically ordered."""
-        return {
+    def reading(self, compared: frozenset[str] | None = None) -> dict[str, Any]:
+        """This reading as reportable warning detail, deterministically ordered — over the
+        ``compared`` members where a comparison covers fewer than the four."""
+        members = {
             "nodes": tuple(sorted(self.nodes)),
             "edges": tuple(sorted(self.edges)),
             "entry": tuple(sorted(self.entry)),
             "finish": tuple(sorted(self.finish)),
+        }
+        return {
+            name: held for name, held in members.items() if compared is None or name in compared
         }
 
 
@@ -792,16 +863,19 @@ def _not_requested() -> CrossCheck:
 
 def _cross_check(
     compiled: object, ir: WorkflowIR
-) -> tuple[CrossCheck, tuple[ExtractionWarning, ...]]:
+) -> tuple[CrossCheck, object | None, tuple[ExtractionWarning, ...]]:
     """§4.3 rule 2, with §1 rule 1 given right of way when the two collide.
 
-    Returns the record of whether the comparison happened and, when it did and the readings
-    disagreed, the one ``builder-compiled-divergence`` warning §4.3 rule 3 requires. The IR is
-    never touched: rule 3 is "any topology divergence leaves the builder-derived IR unchanged".
+    Returns the record of whether the comparison happened, the drawing it was made against —
+    ``None`` where none was taken — and, when the readings disagreed, the one
+    ``builder-compiled-divergence`` warning §4.3 rule 3 requires. The IR is never touched: rule 3
+    is "any topology divergence leaves the builder-derived IR unchanged". The drawing is handed
+    on so each expanded child level can be compared with the part of it that shows that level's
+    interior (:func:`_level_cross_checks`); no other drawing is taken.
     """
     declined = _drawing_hazard(compiled, xray=CROSS_CHECK_XRAY)
     if declined is not None:
-        return CrossCheck(performed=False, xray=CROSS_CHECK_XRAY, declined=declined), ()
+        return CrossCheck(performed=False, xray=CROSS_CHECK_XRAY, declined=declined), None, ()
     drawn = _draw(compiled, xray=CROSS_CHECK_XRAY)
     if drawn is None:
         return (
@@ -813,9 +887,33 @@ def _cross_check(
                     "compare the builder reading against"
                 ),
             ),
+            None,
             (),
         )
-    builder_side = _builder_topology(ir)
+    check, divergences = _compare(_builder_topology(ir), _drawn_topology(drawn), level=None)
+    return check, drawn, divergences
+
+
+#: The members a comparison covers where the drawing shows them all — at the top level always.
+_COMPARED: Final = frozenset({"nodes", "edges", "entry", "finish"})
+
+
+def _compare(
+    builder_side: _Topology,
+    compiled_side: _Topology,
+    *,
+    level: str | None,
+    compared: frozenset[str] = _COMPARED,
+) -> tuple[CrossCheck, tuple[ExtractionWarning, ...]]:
+    """One level's comparison: the builder reading of it against the drawing's reading of it.
+
+    ``level`` is the id of the node that mounts the level, or ``None`` for the top level; a
+    divergence found at a child level names it (DEC-48 §3.3). ``compared`` is what the drawing
+    shows of the level: at a child level, its ``entry`` only where the drawing keeps that level's
+    own ``__start__``, and its ``finish`` only where it keeps its ``__end__``
+    (:func:`_drawn_level_topology`).
+    """
+    where = "the document" if level is None else f"the level of carrier `{level}`"
     if builder_side.dynamic_sources:
         # §4.3 rule 2 is a SHOULD, and `CrossCheck.declined` exists so that "no divergence
         # warning" never silently means "no comparison ran". Declining rather than comparing is
@@ -833,9 +931,9 @@ def _cross_check(
                 performed=False,
                 xray=CROSS_CHECK_XRAY,
                 declined=(
-                    "the document carries a `kind: dynamic` edge from "
+                    f"{where} carries a `kind: dynamic` edge from "
                     f"({', '.join(sorted(builder_side.dynamic_sources))}), which declares no "
-                    "target for its source, so the document has no targets on that edge for the "
+                    f"target for its source, so {where} has no targets on that edge for the "
                     "drawn edges to be compared with; §4.2 grades the drawing heuristic for "
                     "dynamic branches, and a comparison would report the drawing's reading of "
                     "that source as a divergence"
@@ -843,33 +941,99 @@ def _cross_check(
             ),
             (),
         )
-    compiled_side = _drawn_topology(drawn)
     record = CrossCheck(performed=True, xray=CROSS_CHECK_XRAY)
-    deltas = _deltas(builder_side, compiled_side)
+    deltas = _deltas(builder_side, compiled_side, compared)
     if not deltas:
         return record, ()
-    return record, (
-        ExtractionWarning(
-            code=ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE,
-            message=(
-                "the compiled-level drawing disagrees with the builder-derived topology "
-                f"({', '.join(sorted(deltas))}); the builder reading is authoritative and the "
-                "IR is unchanged"
-            ),
-            detail={
-                "builder": builder_side.reading(),
-                "compiled": compiled_side.reading(),
-                "delta": deltas,
-                "xray": CROSS_CHECK_XRAY,
-                "authority": (
-                    "DEC-06 / INTROSPECTION-SPEC §4.3 rule 3: builder wins for topology "
-                    "intent, so the divergence is recorded and the IR keeps the builder "
-                    "reading; the compiled drawing is a bounded symbolic execution and is "
-                    "heuristic for dynamic branches (§1 rule 3)"
-                ),
-            },
+    # A child level's comparison may cover fewer members than the four (a sentinel the drawing
+    # trimmed): its two readings are written over those, and the record names them.
+    over = None if compared == _COMPARED else compared
+    divergence = ExtractionWarning(
+        code=ExtractionWarningCode.BUILDER_COMPILED_DIVERGENCE,
+        message=(
+            "the compiled-level drawing disagrees with the builder-derived topology "
+            f"({', '.join(sorted(deltas))}); the builder reading is authoritative and the "
+            "IR is unchanged"
         ),
+        detail={
+            "builder": builder_side.reading(over),
+            "compiled": compiled_side.reading(over),
+            "delta": deltas,
+            **({} if over is None else {"compared": tuple(sorted(over))}),
+            "xray": CROSS_CHECK_XRAY,
+            "authority": (
+                "DEC-06 / INTROSPECTION-SPEC §4.3 rule 3: builder wins for topology "
+                "intent, so the divergence is recorded and the IR keeps the builder "
+                "reading; the compiled drawing is a bounded symbolic execution and is "
+                "heuristic for dynamic branches (§1 rule 3)"
+            ),
+        },
     )
+    return record, (at_level(divergence, level),)
+
+
+def _level_cross_checks(
+    nodes: Sequence[Node], drawn: object | None, check: CrossCheck
+) -> dict[str, tuple[CrossCheck, tuple[ExtractionWarning, ...]]]:
+    """The asked-for cross-check at each expanded child level, by its carrier's id (§4.3 rule 2).
+
+    The one drawing the cross-check takes is ``get_graph(xray=True)`` of the object handed in,
+    and with ``xray`` LangGraph draws each level its own ``get_subgraphs()`` reaches through that
+    level's own ``get_graph()`` and splices its interior in under ``:``-prefixed ids (§4.2). §4.3
+    rule 2's MAY is taken over those ids: an expanded child's drawn interior is compared with that
+    child's own level (DEC-39 §3.4), and no other drawing is taken — the request licenses the
+    cross-check's drawing alone. So every level a comparison reads was keyed and tested by the gate
+    of that one drawing, at that level and at every level below it, before the drawing was taken
+    (:func:`_drawing_hazard` walks every depth ``xray`` reaches).
+
+    Each level gets one record (DEC-48 §3.2's level record holds it): compared, or declined with
+    why — the drawing was not taken; it does not show the level's interior, which LangGraph splices
+    in only for a level its getter yields (never a mount compiled with ``checkpointer=False``)
+    and whose drawing has more than one node and one first and one last node; or the level carries
+    a ``dynamic`` edge, declined as the top level is. A level compared and found to disagree gets
+    one ``builder-compiled-divergence``, naming the level (DEC-48 §3.3) — one record per level, as
+    the top level has one per extraction.
+    """
+    checks: dict[str, tuple[CrossCheck, tuple[ExtractionWarning, ...]]] = {}
+    for carrier, level in _child_levels(nodes):
+        if drawn is None:
+            declined = (
+                f"the drawing this level would be compared with was not taken: {check.declined}"
+            )
+            checks[carrier] = (
+                CrossCheck(performed=False, xray=CROSS_CHECK_XRAY, declined=declined),
+                (),
+            )
+            continue
+        builder_side = _builder_topology(level)
+        compiled_side = _drawn_level_topology(drawn, split_node_id(carrier))
+        if builder_side.dynamic_sources:
+            # Decided from the document alone, as at the top level — whatever the drawing shows.
+            checks[carrier] = _compare(builder_side, _Topology(), level=carrier)
+            continue
+        if compiled_side is None:
+            declined = (
+                "the drawing does not show this level's interior — LangGraph splices a level in "
+                "only where the getter of the level above yields it and its own drawing has more "
+                "than one node and a single first and last node — so there was nothing drawn to "
+                "compare it with"
+            )
+            checks[carrier] = (
+                CrossCheck(performed=False, xray=CROSS_CHECK_XRAY, declined=declined),
+                (),
+            )
+            continue
+        drawn_side, compared = compiled_side
+        checks[carrier] = _compare(builder_side, drawn_side, level=carrier, compared=compared)
+    return checks
+
+
+def _child_levels(nodes: Sequence[Node]) -> Iterator[tuple[str, Subgraph]]:
+    """Every expanded child level beneath ``nodes``, with its carrier's id, depth first."""
+    for node in nodes:
+        if node.subgraph is not None:
+            yield node.id, node.subgraph
+            yield from _child_levels(node.subgraph.nodes)
 
 
 def _drawing_hazard(compiled: object, *, xray: bool) -> str | None:
@@ -2428,9 +2592,11 @@ def _draw(compiled: object, *, xray: bool) -> object | None:
     return drawn
 
 
-def _builder_topology(ir: WorkflowIR) -> _Topology:
-    """The builder-derived reading, label-expanded (§4.3 rule 2).
+def _builder_topology(ir: WorkflowIR | Subgraph) -> _Topology:
+    """The builder-derived reading of one level, label-expanded (§4.3 rule 2).
 
+    ``ir`` is the document, whose own level this reads — an expanded child's interior is its
+    carrier's ``subgraph`` and not read here — or one expanded child's level, read the same way.
     A ``dynamic`` edge contributes no incidence — it declares no target to expand — and is
     recorded in :attr:`_Topology.dynamic_sources` instead, which is what keeps the drawing's
     invented branch out of the delta rather than out of sight.
@@ -2525,6 +2691,95 @@ def _fold(identifier: str) -> str | None:
     return _safe_node_id(top)
 
 
+def _drawn_level_topology(
+    drawn: object, prefix: tuple[str, ...]
+) -> tuple[_Topology, frozenset[str]] | None:
+    """The drawing's reading of one expanded child level, and what of it can be compared.
+
+    ``prefix`` is the segments of the level's carrier, its full path split (IR-SPEC §5.1).
+    ``None`` where the drawing shows nothing of the level's interior.
+
+    A drawn id is read as the segments of a path: LangGraph joins a spliced level's names to its
+    carrier's with ``:``, which it refuses inside a node name, and each name is escaped here as a
+    node id's segment is. The ids beneath ``prefix`` are the level's interior, each folded to the
+    node of that level it belongs to — a deeper level's interior to its carrier, as
+    :func:`_drawn_topology` folds the top level's. The level's own ``__start__`` and ``__end__``
+    give its ``entry`` and ``finish`` where the drawing keeps them. LangGraph trims a spliced
+    level's ``__start__`` where it has one edge and the level one first node without it, and its
+    ``__end__`` likewise, and wires the carrier's edges onto those nodes instead (``draw_graph``,
+    read on the tested lines): a trimmed sentinel is one of the expected deltas §8's row names, so
+    that member is not compared, and the second value says which members are.
+    """
+    depth = len(prefix)
+    start, end = (*prefix, START), (*prefix, END)
+    nodes: set[str] = set()
+    sentinels: set[tuple[str, ...]] = set()
+    for identifier in _drawn_node_ids(drawn):
+        path = _drawn_path(identifier, prefix)
+        if path is None:
+            continue
+        if path in (start, end):
+            sentinels.add(path)
+        else:
+            nodes.add(join_node_id(path[: depth + 1]))
+    if not nodes:
+        return None
+    edges: set[tuple[str, str]] = set()
+    entry: set[str] = set()
+    finish: set[str] = set()
+    for source, target in _drawn_edges(drawn):
+        head, tail = _drawn_path(source, prefix), _drawn_path(target, prefix)
+        if head is None or tail is None or head == end or tail == start:
+            continue
+        if head == start:
+            if tail != end:
+                entry.add(join_node_id(tail[: depth + 1]))
+            continue
+        if tail == end:
+            finish.add(join_node_id(head[: depth + 1]))
+            continue
+        folded = (join_node_id(head[: depth + 1]), join_node_id(tail[: depth + 1]))
+        if folded[0] == folded[1] and (len(head) > depth + 1 or len(tail) > depth + 1):
+            continue  # inside a deeper level's spliced interior, which is that level's to compare
+        edges.add(folded)
+    compared = frozenset(
+        {
+            "nodes",
+            "edges",
+            *(("entry",) if start in sentinels else ()),
+            *(("finish",) if end in sentinels else ()),
+        }
+    )
+    topology = _Topology(
+        nodes=frozenset(nodes),
+        edges=frozenset(edges),
+        entry=frozenset(entry),
+        finish=frozenset(finish),
+    )
+    return topology, compared
+
+
+def _drawn_path(identifier: str, prefix: tuple[str, ...]) -> tuple[str, ...] | None:
+    """A drawn id as the escaped segments of a path beneath ``prefix``, or ``None`` where it is not
+    one — it stands outside the level, or a name in it has no representable segment."""
+    raw = identifier.split(DRAWN_SEPARATOR)
+    if len(raw) <= len(prefix):
+        return None
+    segments: list[str] = []
+    for name in raw:
+        if name in RESERVED_SEGMENTS:
+            segments.append(name)
+            continue
+        try:
+            segments.append(escape_segment(name))
+        except NodeIdError:
+            return None
+    path = tuple(segments)
+    if path[: len(prefix)] != prefix or any(s in RESERVED_SEGMENTS for s in path[:-1]):
+        return None
+    return path
+
+
 def _drawn_node_ids(drawn: object) -> tuple[str, ...]:
     """The drawn graph's node ids, each a built-in ``str``. Reads two attributes, calls nothing."""
     nodes = getattr(drawn, "nodes", None)
@@ -2563,8 +2818,11 @@ def _drawn_text(value: object) -> str | None:
     return "".join((cast("str", value),))
 
 
-def _deltas(builder: _Topology, compiled: _Topology) -> dict[str, Any]:
-    """What the two readings disagree about, in both directions; empty when they agree."""
+def _deltas(
+    builder: _Topology, compiled: _Topology, compared: frozenset[str] = _COMPARED
+) -> dict[str, Any]:
+    """What the two readings disagree about, in both directions, over the ``compared`` members;
+    empty when they agree."""
     deltas: dict[str, Any] = {}
     for name, left, right in (
         ("nodes", builder.nodes, compiled.nodes),
@@ -2572,6 +2830,8 @@ def _deltas(builder: _Topology, compiled: _Topology) -> dict[str, Any]:
         ("entry", builder.entry, compiled.entry),
         ("finish", builder.finish, compiled.finish),
     ):
+        if name not in compared:
+            continue
         only_builder = tuple(sorted(left - right))
         only_compiled = tuple(sorted(right - left))
         if only_builder:
@@ -2710,15 +2970,23 @@ def _extract_compiled_only(
         ),
         # §4.3 rule 4 has no builder, so no direct-mount read: the discovered parents — the
         # getter's, or the order's read where the order withholds the getter (DEC-44 §3.1) — are
-        # the whole subgraph set here, and every `checkpointer=False` child is invisible
+        # the whole subgraph set here, each left unexpanded as `compiled-only` (a child is never
+        # extracted compiled-only, DEC-39 §3.4), and every `checkpointer=False` child is invisible
         # (DEC-36). The binding record, when there is one, is graph-scoped and comes first (§8).
         disclosures=in_disclosure_order(
             (
                 *runtime.binding.disclosures,
-                *subgraph_disclosures(
-                    discovered=discovery.parents,
-                    discovered_by=discovery.read,
-                    reads_performed=discovery.reads,
+                *unexpanded_mount_disclosures(
+                    (
+                        UnexpandedMount(parent, UnexpandedReason.COMPILED_ONLY)
+                        for parent in discovery.parents
+                    ),
+                    top=LevelReads(
+                        performed=discovery.reads,
+                        discovered=frozenset(discovery.parents),
+                        discovered_by=discovery.read,
+                        unseen=discovery.unseen,
+                    ),
                 ),
             )
         ),

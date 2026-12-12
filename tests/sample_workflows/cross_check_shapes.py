@@ -801,11 +801,15 @@ def record_of(envelope: Any) -> dict[str, Any] | None:
 
 
 def comparable(envelope: Any) -> Any:
-    """The envelope outside the cross-check record and its divergence warnings (item (i))."""
+    """The envelope outside the cross-check records — the top level's, and since EX-22 each
+    expanded child level's (DEC-48 §3.2) — and its divergence warnings (item (i))."""
     data = envelope.model_dump(mode="json")
-    surfaces = (data.get("extracted_from") or {}).get("compiled")
+    provenance = data.get("extracted_from") or {}
+    surfaces = provenance.get("compiled")
     if surfaces is not None:
         surfaces.pop("cross_check", None)
+    for level in (provenance.get("child_levels") or {}).values():
+        level.pop("cross_check", None)
     data["warnings"] = [
         warning
         for warning in data.get("warnings", [])

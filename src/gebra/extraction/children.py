@@ -17,15 +17,23 @@ edges and the contract it has without the member, and no edge joins the two leve
 mounts are read the same way, to any depth.
 
 **What is left unexpanded** is carried as the one node it is without the member and disclosed
-with its reason (:class:`~gebra.extraction.disclosures.UnexpandedReason`): no such ``builder``; a
-``builder`` already on the path of levels being read, which would not end; a ``checkpointer`` no
-value could be read for; or a reading of the child that refused at the §3 boundary. On its own
-such a graph is refused; mounted, the refusal is the child's, so the parent still extracts. Only a
-typed §2 refusal is caught (:data:`_BOUNDARY_REFUSALS`) — every other exception the child's
-reading raises is this extraction's, and propagates.
+with its reason (:class:`~gebra.extraction.disclosures.UnexpandedReason`): no such ``builder`` —
+a ``Pregel`` without one, or a mount that is a ``PregelProtocol`` instance and no ``Pregel``
+(``RemoteGraph``, another implementation of the protocol), which the direct-mount read's protocol
+form finds for disclosure alone; a ``builder`` already on the path of levels being read, which
+would not end; a ``checkpointer`` no value could be read for; or a reading of the child that
+refused at the §3 boundary. On its own such a graph is refused; mounted, the refusal is the
+child's, so the parent still extracts. Only a typed §2 refusal is caught
+(:data:`_BOUNDARY_REFUSALS`) — every other exception the child's reading raises is this
+extraction's, and propagates. A subgraph an expanded level's own discovery finds under a node
+whose bound object is no ``PregelProtocol`` instance — reached from inside the node — is
+disclosed ``reached-from-body`` (DEC-39 §3.4; DEC-48 §3.6).
 
-**What is read, and how** (WA-07). This module never runs the mounted object, draws it or asks it
-for its subgraphs. Its ``builder`` is read out of its instance dictionary, through the descriptor
+**What is read, and how** (WA-07). This module never invokes, streams or draws the mounted
+object; the one method of it that is called is LangGraph's own ``get_subgraphs()``, by the level's
+discovery, and only where the object and every graph that getter would reach are LangGraph's own
+stock objects (below). Its ``builder`` is read out of its instance dictionary, through the
+descriptor
 ``Pregel``'s MRO carries and an iteration with an exact-``str`` key test, so no property,
 ``__getattr__`` or planted key answers for it. Its ``checkpointer`` is read next, as §4.1 reads a
 top-level compiled object's, through the object's own attribute access, which a subclass of the
@@ -36,17 +44,26 @@ mounts are expanded, and last come the surfaces §4.1 reads of a top-level compi
 interrupt lists, with the same residual; the builder's declared ``recursion_limit``, out of its
 instance dictionary; the object's ``with_config`` binding, out of its own; and, with that residual
 again, the builder's folded node defaults and the object's ``node_error_handler_map``, each by the
-function that reads the top level's. ``tests/extraction/test_child_tripwires.py`` arms these reads
-one and two levels down, and ``tests/extraction/test_child_provenance_tripwires.py`` what the last
-three reach.
+function that reads the top level's. Last, the level's own subgraph discovery, by the function
+that makes the top level's (:func:`~gebra.extraction.compiled._discover_subgraphs`): the level and
+each child its ``get_subgraphs()`` would reach are keyed first (INTROSPECTION-SPEC §1 rule 3's
+order), the getter is called only where every one passes, the order's own read of each node's
+``subgraphs`` is made where it withholds the getter and can be made, and nothing at a level the
+key refuses by its type — a user subclass's getters and truth hooks are never reached.
+``tests/extraction/test_child_tripwires.py`` arms these reads one and two levels down,
+``tests/extraction/test_child_provenance_tripwires.py`` what the binding and provenance reads
+reach, and ``tests/extraction/test_child_discovery.py`` the discovery and the protocol mount.
 
 **What a level records beside the document** (DEC-48 §3.2). The binding never fills the level's
 ``recursion_limit``: it is compared with the declaration on the child's own builder — no enclosing
 level's, and not the sidecar's — and corroborates it, conflicts with it or, with none, is
-disclosed. It and the last two reads are provenance, one
-:class:`~gebra.extraction.envelope.CompiledSurfaces` for each level the document carries, under
-its carrier's id in :attr:`~gebra.extraction.envelope.ExtractedFrom.child_levels`; none is made of
-a mount left unexpanded, and what one raises is the extraction's, as it is at the top level.
+disclosed. It, the handler map, the folded defaults and the parents the level's discovery found
+are provenance, one :class:`~gebra.extraction.envelope.CompiledSurfaces` for each level the
+document carries, under its carrier's id in
+:attr:`~gebra.extraction.envelope.ExtractedFrom.child_levels`; none is made of a mount left
+unexpanded, and what one raises is the extraction's, as it is at the top level — but for the
+getter's own exceptions, which the discovery catches and records as an unreadable getter, as at
+the top level (DEC-48 §3.6).
 """
 
 from __future__ import annotations
@@ -59,9 +76,20 @@ from langgraph.graph.state import StateGraph
 
 from gebra.annotations.runtime import describe_declared
 from gebra.annotations.sidecar import SidecarReading
-from gebra.extraction.builder import _mounts_compiled_graph, _read, _Reading
-from gebra.extraction.compiled import _error_handlers, _folded_defaults, _read_interrupts
-from gebra.extraction.disclosures import UnexpandedMount, UnexpandedReason
+from gebra.extraction.builder import _mounts_compiled_graph, _mounts_protocol, _read, _Reading
+from gebra.extraction.compiled import (
+    _discover_subgraphs,
+    _error_handlers,
+    _folded_defaults,
+    _found_in_bodies,
+    _read_interrupts,
+)
+from gebra.extraction.disclosures import (
+    DIRECT_MOUNT_READ,
+    LevelReads,
+    UnexpandedMount,
+    UnexpandedReason,
+)
 from gebra.extraction.envelope import CompiledSurfaces
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
 from gebra.extraction.runtime import (
@@ -129,6 +157,10 @@ def expand_mounts(reading: _Reading, *, sidecar: SidecarReading, path: Expansion
         bound = getattr(node.spec, "runnable", None)
         if _mounts_compiled_graph(bound):
             _expand(node.node_id, bound, reading, sidecar=sidecar, path=path)
+        elif _mounts_protocol(bound):
+            reading.unexpanded.append(
+                UnexpandedMount(node.node_id, UnexpandedReason.NO_BUILDER, reading.carrier)
+            )
 
 
 def _expand(
@@ -191,8 +223,10 @@ def _adopt(
     ``[runtime]`` table is the top level's. A ``runtime`` that would hold none of the three is
     not written (DEC-48 §3.5).
 
-    Its ``with_config`` binding, its handler map and its folded defaults go into the level's own
-    provenance record, which every level taken in has, whatever the reads find (DEC-48 §3.2).
+    Its ``with_config`` binding, its handler map, its folded defaults and the parents its own
+    discovery found go into the level's own provenance record, which every level taken in has,
+    whatever the reads find (DEC-48 §3.2, §3.6); the discovery is made last, and a parent it
+    found that is no direct mount of the level is disclosed ``reached-from-body``.
     """
     node_ids = tuple(sorted(node.node_id for node in child.nodes))
     interrupts, gate_warnings = _read_interrupts(mounted, node_ids, child.prefix)
@@ -205,12 +239,24 @@ def _adopt(
         else Runtime(recursion_limit=limit, interrupts=interrupts, checkpointer=checkpointer.member)
     )
     reading.subgraphs[carrier] = child.subgraph(runtime)
+    folded = _folded_defaults(builder, child.prefix)
+    handlers = _error_handlers(mounted, child.prefix)
+    discovery = _discover_subgraphs(mounted, carrier)
     reading.child_levels[carrier] = CompiledSurfaces(
-        folded_defaults=_folded_defaults(builder, child.prefix),
-        error_handlers=_error_handlers(mounted, child.prefix),
+        subgraphs=discovery.parents,
+        folded_defaults=folded,
+        error_handlers=handlers,
         recursion_limit_binding=binding.record,
     )
     reading.child_levels.update(child.child_levels)
+    reading.levels[carrier] = LevelReads(
+        performed=(DIRECT_MOUNT_READ, *discovery.reads),
+        discovered=frozenset(discovery.parents),
+        discovered_by=discovery.read,
+        unseen=discovery.unseen,
+    )
+    reading.levels.update(child.levels)
+    found = _found_in_bodies(discovery.parents, child.subgraphs, child.unexpanded, carrier)
     reading.warnings.extend(
         (
             *checkpointer.warnings,
@@ -221,7 +267,7 @@ def _adopt(
         )
     )
     reading.disclosures.extend((*binding.disclosures, *child.disclosures))
-    reading.unexpanded.extend(child.unexpanded)
+    reading.unexpanded.extend((*child.unexpanded, *found))
     reading.router_codomains.extend(child.router_codomains)
 
 

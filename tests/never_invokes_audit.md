@@ -29,7 +29,7 @@ nothing.
 |---|---|---|---|
 | `dispatch.py` — object-family dispatch + boundary errors | §2 | `tests/extraction/test_dispatch.py` | socket/name-resolution/`compile` raisers |
 | `builder.py` — `StateGraph` (§3) extraction | §3 | `tests/extraction/test_builder.py`; the direct-mount read behind the child expansion and the subgraph disclosure also `tests/extraction/test_disclosures.py` | `compile` replaced by a raiser before first extract; the disclosure child also arms `Pregel.invoke`/`stream` |
-| `children.py` — a mounted compiled graph, expanded (§3 row (iv)), and its level's binding and provenance record (DEC-48 §3.2) | §3/§4.1 | `tests/extraction/test_child_tripwires.py`; what the binding and provenance reads reach, `tests/extraction/test_child_provenance_tripwires.py` | each recorder fired by the barred read, made by the test; a guarded child arms sockets, `compile`, `Pregel.invoke`/`stream`/`get_graph`/`with_config` and `Runnable.invoke`, nothing allow-listed (§4's EX-21 and EX-45 entries) |
+| `children.py` — a mounted compiled graph, expanded (§3 row (iv)), its level's binding and provenance record (DEC-48 §3.2), and its level's own subgraph discovery (DEC-48 §3.6) | §3/§4.1 | `tests/extraction/test_child_tripwires.py`; what the binding and provenance reads reach, `tests/extraction/test_child_provenance_tripwires.py`; the discovery, a protocol mount and the routes one and two levels down, `tests/extraction/test_child_discovery.py` | each recorder fired by the barred read, made by the test; a guarded child arms sockets, `compile`, `Pregel.invoke`/`stream`/`get_graph`/`with_config` and `Runnable.invoke`, nothing allow-listed (§4's EX-21 and EX-45 entries; EX-22's vectors run in process, §4's EX-22 entry) |
 | `routing.py` — §6 edge classification (reads return hints) | §6 | `tests/extraction/test_routing.py` | router/node bodies record before they raise (`TRIPPED`) |
 | `state.py` — Σ (state-schema) projection | §3 | `tests/extraction/test_state.py` | pydantic validators, `__init_subclass__`, `ValueType`, reducers armed |
 | `contracts.py` — §3/§6 precedence + §6 wrapper walk | §3/§6 | `tests/extraction/test_contracts.py` | `StateNodeSpec.runnable` wrapper-chain reads armed (`TRIPPED`/`PROBED`) |
@@ -2708,8 +2708,9 @@ key — differs only when two router sources share one text, which no fixture bu
 `extraction/children.py` is a new path, with a §1 row. It runs after every level's §3 reading —
 the top level's, and each expanded child's — so on the builder path and, through it, on the
 builder-primary compiled path; the compiled-only and LCEL paths do not reach it. This path never
-runs, draws or compiles a mounted graph, or asks one for its subgraphs. (A cross-check the caller
-asks for is another path's, unchanged: where the gate admits the drawing, LangGraph draws with the
+runs, draws or compiles a mounted graph; since EX-22 it asks one for its subgraphs, and only as
+that card's entry (step 9) says. (A cross-check the caller asks for is another path's, unchanged:
+where the gate admits the drawing, LangGraph draws with the
 rest, and asks for its subgraphs, each mounted graph its own discovery finds, which one compiled
 with `checkpointer=False` is not.)
 
@@ -2889,6 +2890,89 @@ places, each with its armed control in the same test:
   absent what the read passes — and three maps the read cannot take.
 
 EX-21's own module gains the reads in its ledgers, above.
+
+### EX-22 — a mounted graph's own subgraph discovery, a protocol mount, and the cross-check per level
+
+No path is added. Three reads are, each where an existing path stands:
+
+9. **a child level's discovery** — `extraction/children.py` makes it of every level a document
+   carries beneath its top one, last of that level's reads, by the function that makes the top
+   level's (`compiled._discover_subgraphs`), on the builder path and, through it, the
+   builder-primary compiled path. Its order is INTROSPECTION-SPEC §1 rule 3's (EX-31's entry): the
+   level keyed by its type, by `is` against LangGraph's two graph classes, and its instance
+   dictionary through the owner-checked descriptor; each node's `subgraphs` out of the node's own
+   instance dictionary; each first child keyed the same way; and only where all of them pass,
+   LangGraph's own `get_subgraphs()` on that level, whose truth test of each first child runs on a
+   child the key has admitted. Where the getter is withheld, the order's own read of each node's
+   `subgraphs` (`node-subgraphs`), which tests no child for truth; at a level the key refuses by
+   its type — a user subclass — neither, and the discovery reads nothing of it but its type. What the getter raises
+   (`Exception`) is caught there, as at the top level, and the level's discovery is recorded as
+   unreadable; anything else propagates. On a builder handed in this is the first call of a getter
+   the extraction makes, and it is made of a mounted level only;
+10. **the direct-mount read's protocol form** (`builder._mounts_protocol`) — `isinstance` against
+    `PregelProtocol`, asked of a node's bound object that `isinstance` against `Pregel` did not
+    admit: a mount that is a protocol implementation and no `Pregel` is `no-builder`, on both
+    paths, and this read takes nothing more of it — no `builder` or `checkpointer` is looked for; of
+    the object, extraction reads only what it reads of every node's bound object (EX-20's entry),
+    the protocol form's own `__class__` added (`tests/extraction/test_child_tripwires.py`'s
+    protocol-mount ledger). Its residual is the `Pregel` check's (EX-20's entry): the object's
+    `__class__`, read through its own attribute access, and on a check of a type `abc`'s caches do
+    not hold, the `abc` hooks of the protocol's subclass tree and registry and the hashing and
+    comparison of the type (`tests/extraction/test_disclosures.py` pins the hooks and the type's
+    `__hash__`; not pinned: `__eq__` on the type's next check, as EX-20's entry says of the first
+    form) — one more such check of every
+    node's bound object that is no `Pregel`;
+11. **the cross-check per level** — asked for, the one drawing is compared with each expanded
+    level, from the drawn ids beneath that level's carrier (`compiled._drawn_level_topology`): the
+    drawing's `nodes` and `edges` read as the top level's comparison reads them (each id through
+    `issubclass(type(x), str)` and `"".join`), then split and escaped as built-in strings. No other
+    drawing is taken, so what the gate keyed and tested before that one drawing — every level
+    `xray` reaches, at its own level and every level below it — is what each comparison reads.
+
+**What may run an author's code**: of step 9, nothing an author's object brings at a level the key
+admits — the getter is the one `Pregel`'s namespace holds — LangGraph's own, unless something in
+the process replaced it, which INTROSPECTION-SPEC §1's residual puts outside the key
+(`test_a_child_levels_getter_that_raises_is_recorded_unreadable` replaces it on purpose) — on a
+stock level whose every first child is stock, but what LangGraph's getter itself reads of the
+objects the key admitted; of step 10, its residual
+above; of step 11, nothing the top level's comparison does not already read.
+
+**The vectors** are `tests/extraction/test_child_discovery.py`'s, at EX-21's four places where a
+place applies, each with its armed control in the same test:
+
+- *a protocol implementation mounted directly* — every method its classes define, and its truth,
+  length, iteration, comparison, hashing, rendering, calling and indexing hooks, recording and
+  raising while armed: disclosed `no-builder` and recording nothing on either path, asked for the
+  cross-check or not; each method recording when the test calls it; and, in
+  `test_child_tripwires.py`, one whose every attribute read records, its whole ledger pinned at
+  the four places, asked or not — what every node's bound object is read for and the protocol
+  form's `__class__` — its control a read the test makes;
+- *the protocol form's `abc` half* (`test_disclosures.py`): a protocol class's `__subclasshook__`
+  and a registered class's metaclass `__subclasscheck__` run on a check of a type the caches do not
+  hold, and neither on the repeat; and the type's metaclass `__hash__` runs at its check;
+- *a foreign child level* (DEC-48 §4): a subclass of LangGraph's compiled graph whose
+  `get_subgraphs`, `get_graph` and `__bool__` record, and one whose `__len__` records and that
+  defines no `__bool__`: expanded, its discovery made with no call — asked for the cross-check
+  on the compiled path, the one drawing declined at that level with no call either — and a mount
+  inside it naming the read withheld; the truth hook shown armed by `bool()`, each getter by the
+  test's own call of the recording stub, which records and does nothing else;
+- *a child level holding a foreign graph in a node's body*: the getter withheld there, the order's
+  read made, nothing recorded, the foreign graph's recorders shown armed by the test's own calls;
+- *EX-13's routes 1–6 one and two levels down* — a channel class, a saver, a cache key function, a
+  write mapper, a `__root__` value type and a protocol implementation, each mounted under a stock
+  graph: the asked-for drawing declined, naming the level, with each level's record declined; no
+  default extraction, on either path, reaching any of them (`sentinel_compiled.TRIPPED`, empty).
+  The armed control is in the same test: the drawing the gate declined, made by the test itself,
+  reaches each route's object one and two levels down, and each of the protocol implementation's
+  methods records when the test calls it;
+- *a child level's getter that raises*: caught inside the read, the level's discovery recorded as
+  unreadable.
+
+**What moved with it.** `tests/extraction/test_gate_key.py`'s two keying tests (DEC-47 §4 item (l))
+are re-pinned to DEC-48 §3.6: a default extraction keys the levels §4.1's getters reach — at the top
+and, now, at each expanded level — and a graph held in a node's body is no level, so what is below
+it is keyed only by an asked-for drawing. EX-21's group (3) ledger is unchanged: its child is a user
+subclass, refused by the key before any attribute of it is read.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

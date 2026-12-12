@@ -46,11 +46,10 @@ from gebra.extraction import (
 )
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
+    DIRECT_MOUNT_REASONS,
     GET_SUBGRAPHS_READ,
-    GETTER_NOT_READ_IN_A_CHILD,
     LOWER_BOUND,
     NO_GETTER_ON_A_BUILDER,
-    UnexpandedReason,
 )
 from gebra.ir.canonical import canonical_bytes
 from gebra.ir.models import Compensation, Node, Subgraph, WorkflowIR, down_project
@@ -1261,7 +1260,8 @@ def test_a_refused_childs_checkpointer_is_warned_by_nothing(path: str) -> None:
 @BOTH_PATHS
 def test_a_refusal_two_levels_down_is_the_inner_carriers(path: str) -> None:
     """The outer child still expands; the record stands at the mount that refused, at its full
-    path, and names the read made at that level alone."""
+    path, and names the reads made at that level: the direct-mount read, and that level's own
+    discovery, its getter, which finds the same mount (DEC-48 §3.6)."""
     middle = _around(_refusing_label(), "leg", Leg)
     envelope = _extract(_around(middle.compile()), path)
     record = _unexpanded(envelope)
@@ -1269,8 +1269,9 @@ def test_a_refusal_two_levels_down_is_the_inner_carriers(path: str) -> None:
     assert [node.id for node in _child(envelope, "sub").nodes] == ["sub/leg", "sub/plan"]
     assert record.node == "sub/leg"
     assert record.detail["construct"] == "sub/leg/a"
-    assert record.detail["reads_performed"] == record.detail["seen_by"] == (DIRECT_MOUNT_READ,)
-    assert record.message.endswith(GETTER_NOT_READ_IN_A_CHILD)
+    both = (DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ)
+    assert record.detail["reads_performed"] == record.detail["seen_by"] == both
+    assert record.message.endswith(LOWER_BOUND)
 
 
 def test_the_record_names_the_reads_that_saw_the_mount() -> None:
@@ -1303,7 +1304,7 @@ def test_an_expanded_mount_is_disclosed_by_nothing(path: str) -> None:
 
 def test_a_graph_reached_from_a_body_is_not_expanded() -> None:
     """A graph a node body holds is no mount: the builder path's reads see nothing, and the
-    compiled path's getter finds it and discloses it as 1.0/1.1 output did."""
+    compiled path's getter finds it and discloses it with its reason (DEC-39 §3.4)."""
     inner = _leg().compile()
 
     def calls(state: Any) -> Any:
@@ -1317,12 +1318,14 @@ def test_a_graph_reached_from_a_body_is_not_expanded() -> None:
     assert envelope.ir.ir_version == "1.0"
     record = _unexpanded(envelope)
     assert record.detail["seen_by"] == (GET_SUBGRAPHS_READ,)
-    assert "child_expansion" in record.detail and "reason" not in record.detail
+    assert record.detail["reason"] == "reached-from-body"
+    assert "child_expansion" not in record.detail
 
 
-def test_the_reasons_are_the_direct_mounts_four() -> None:
-    """INTROSPECTION-SPEC §4.1's list is closed at six; the two others are the discovery's."""
-    assert {reason.value for reason in UnexpandedReason} == {
+def test_the_direct_mounts_reasons_are_four_of_the_six() -> None:
+    """INTROSPECTION-SPEC §4.1's list is closed at six; the two others are a discovery's
+    (``test_child_discovery.py``)."""
+    assert {reason.value for reason in DIRECT_MOUNT_REASONS} == {
         "no-builder",
         "re-entered",
         "checkpointer-unreadable",

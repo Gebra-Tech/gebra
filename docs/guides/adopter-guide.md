@@ -530,14 +530,20 @@ carries it whole in `extraction_notes` (`code`, `message`, `node`, `detail`); `-
 carries it as a tool notification at level `note`; and the pytest plugin's closing report prints
 it — the [CI-gating guide](pytest-plugin-and-ci-gating.md#assert-against-the-extracted-graph-yourself)
 shows where `gebra_verification.extraction_notes` sits.
-`detail.reason` is why a graph mounted directly was not expanded: `no-builder`, as here;
-`re-entered`, for a graph that mounts itself, at whatever distance; `child-refused`, for one that
-extraction refuses, whose refusal the record carries; or `checkpointer-unreadable`. A graph that
-only LangGraph's own discovery found carries no `reason`.
+`detail.reason` is why the graph was not expanded: `no-builder`, as here, and for a mounted
+object that implements LangGraph's Pregel protocol without being one of its graphs (a
+`RemoteGraph`, say); `re-entered`, for a graph that mounts itself, at whatever distance;
+`child-refused`, for one that extraction refuses, whose refusal the record carries;
+`checkpointer-unreadable`; `reached-from-body`, for one only LangGraph's own discovery found, held
+inside a node rather than mounted as it; and `compiled-only`, for every graph that discovery
+finds in a compiled graph with no builder, where nothing is expanded.
 `detail.seen_by` names the reads that found the node: on a builder, the check of each node's
 bound object (`direct-mount`); on a compiled graph with a builder, also LangGraph's own subgraph
-discovery (`get-subgraphs`) when that finds it. gebra calls that discovery only when the graph,
-and each graph LangGraph's discovery holds under its nodes — mounted directly or reached from
+discovery (`get-subgraphs`) when that finds it; and inside an expanded graph, which is a compiled
+graph whichever object you hand in, either or both, that graph's discovery being its own. gebra
+calls that
+discovery only when the graph, and each graph LangGraph's discovery holds under its nodes —
+mounted directly or reached from
 inside a node body, never one compiled with `checkpointer=False` — is a stock LangGraph object.
 Otherwise, on a graph whose type is still `Pregel` or `CompiledStateGraph` itself — one with a
 method set on its instance, say, or one whose nodes mount or reach a subclass of either — gebra
@@ -563,9 +569,9 @@ part of the report says it.
   `gebra.extract()`), and its own loops, reads and effects are checked at its own level.
 * **Read the list as a lower bound.** The disclosed set is the nodes extraction found and left as
   one node, never a census. A graph compiled with `checkpointer=False` and reached only from
-  inside a node body is found by neither read; on a builder handed in uncompiled only a node
-  whose bound object *is* a compiled graph is found, and the same holds inside an expanded
-  graph. An empty notes block is not evidence that no graph is mounted — an
+  inside a node body is found by neither read; and at the top of a builder handed in uncompiled
+  only a node whose bound object *is* a compiled graph, or another implementation of LangGraph's
+  Pregel protocol, is found, there being no discovery to ask. An empty notes block is not evidence that no graph is mounted — an
   expanded one is in the document rather than in the notes, and the
   [extraction tutorial's subgraph box](../tutorials/extract-your-first-ir.md#what-a-builder-cannot-know-and-one-thing-nothing-can)
   lists each read and what it misses.

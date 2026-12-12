@@ -171,8 +171,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `no-builder`, `re-entered`, `checkpointer-unreadable` or `child-refused`, the last with the
     refusal's own code, message and place — where it carried `child_expansion`. A graph only
     LangGraph's own discovery finds, one a node reaches through a sequence or a closure, say, is
-    disclosed as before at the top level; inside a mounted graph that discovery is not asked, so
-    a graph only it would find there is neither written nor disclosed.
+    disclosed with a reason of its own, at the top of a compiled graph and at each expanded
+    level whose discovery is made (the entry below).
   - *No property checks a mounted graph's level, and no report says so.* The five validators read a
     document's top level, where the mounted graph is one node, and an expanded one is no longer
     disclosed, so a pass says nothing about what is inside it, and a report line such as "no node
@@ -210,6 +210,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests/extraction/golden/conformance/` gains `builder-subgraph` and `builder-subgraph-nested`. One
   drift golden moves, `drawable-fidelity`, whose fixture mounts a compiled graph; the drawing
   committed beside it does not.
+- **Each expanded level of a document has its own subgraph discovery where LangGraph's own
+  classes allow it, every record of a graph left as one node says why, and an asked-for
+  cross-check compares the expanded levels the drawing shows** (card EX-22; ratified DEC-39,
+  DEC-48). No document moves, and no digest; what moves is in the envelope.
+  - *A reason on every record.* A graph only LangGraph's own discovery finds is disclosed as
+    `subgraph-read-as-one-node` with `reason` `reached-from-body` — held inside a node, in its body,
+    a sequence step or a lambda, rather than mounted as it — and, on a compiled graph with no
+    builder, every graph that discovery finds with `compiled-only`. No record this release writes
+    carries `child_expansion`: each carries one of the six reasons of INTROSPECTION-SPEC §4.1. A
+    record `0.2.0` wrote, which carries `child_expansion` and no reason, still validates.
+  - *A mounted graph's own discovery.* A mounted graph that is expanded is a compiled graph,
+    whether a builder or a compiled graph was handed in, so the same discovery is made of it, under
+    the same order and the same key — its getter called only where it and every graph it would
+    reach are LangGraph's own stock objects, and the discovery calls nothing of a subclass of
+    LangGraph's graph classes. What it finds is in that level's `child_levels` record
+    (`subgraphs`, by full path), and a graph it finds that is held inside a node of that level is
+    disclosed there; a record of a mount inside a mounted graph names the reads made at that level.
+    On a builder handed in, this is the first call of LangGraph's `get_subgraphs()` the extraction
+    makes, and it is made only of an expanded level.
+  - *A mount that implements LangGraph's Pregel protocol and is no graph of LangGraph's* — a
+    `RemoteGraph`, say — is disclosed `no-builder` on a builder too, where before only a compiled
+    graph's discovery could find it. It is never expanded, and none of the protocol's methods —
+    `invoke`, `stream`, `get_graph`, `get_state` and the rest — is called. Of the object,
+    extraction reads what it reads of every node's bound object: its `__class__` for each class
+    check, its `__dict__` for a carried contract, and the attributes the contract walk follows
+    (`__wrapped__`, `func`, `afunc`, `coroutine`, `bound`), each through the object's own attribute
+    access, so a `__getattr__`, `__getattribute__` or property its class defines runs for those
+    names.
+  - *The cross-check, per level.* Asked for (`cross_check=True`) on a compiled graph, the one
+    drawing it takes is also compared, level by level, with each expanded level, from the part
+    of the drawing that shows that level's inside. A difference is one `builder-compiled-divergence`
+    naming the level in `detail.level`; each level's `child_levels` record gains a `cross_check`,
+    which says the comparison was made, or why not: the drawing was not taken, it does not show that
+    level (a graph compiled with `checkpointer=False`, which LangGraph does not draw inside its
+    parent), or the level has an edge of kind `dynamic`. A level's entry or finish is not compared
+    where the drawing does not keep that level's own start or end. Not asked for, every level's
+    record says so. A source that had no divergence warning can have one now.
+  - *More of the graph is keyed before any getter is called*: by default, beside the levels the
+    top level's getter would reach, each expanded level and those its getter would reach.
 - **A mounted graph's own recursion-limit binding, error handlers and folded node defaults are
   recorded for its level** (card EX-45; ratified DEC-48): at each level the entry above writes,
   from a builder and from a compiled graph alike. No document moves, and no digest. Reading a

@@ -30,6 +30,7 @@ from gebra.annotations import RUNTIME_ATTRIBUTE
 from gebra.extraction import (
     BindingOutcome,
     CompiledSurfaces,
+    CrossCheck,
     ExtractedFrom,
     ExtractionDisclosure,
     ExtractionDisclosureCode,
@@ -374,6 +375,7 @@ def _as_a_level(held: CompiledSurfaces) -> dict[str, Any]:
     """What the top level's record holds that a child level's does, under ``sub``'s path."""
     handlers = held.error_handlers.items()
     return {
+        "subgraphs": [f"sub/{parent}" for parent in held.subgraphs],
         "error_handlers": {f"sub/{node}": f"sub/{handler}" for node, handler in handlers},
         "folded_defaults": [(f"sub/{entry.node}", entry.member) for entry in held.folded_defaults],
         "binding": held.recursion_limit_binding,
@@ -381,8 +383,8 @@ def _as_a_level(held: CompiledSurfaces) -> dict[str, Any]:
 
 
 def _facts(held: CompiledSurfaces) -> dict[str, Any]:
-    assert (held.subgraphs, held.cross_check) == ((), None)
     return {
+        "subgraphs": list(held.subgraphs),
         "error_handlers": held.error_handlers,
         "folded_defaults": [(entry.node, entry.member) for entry in held.folded_defaults],
         "binding": held.recursion_limit_binding,
@@ -398,7 +400,8 @@ def test_a_level_records_what_the_same_graph_records_alone(
 ) -> None:
     """DEC-48 §3.2: "a mounted level records, under full-path ids, what the same child extracted
     alone records" — over the cross-check census's sample graphs, and the levels they mount. Its
-    discovered parents and its cross-check are another card's, and empty until it lands."""
+    discovered parents are its own discovery's (DEC-48 §3.6), and its cross-check record is the
+    compiled path's, not requested here; a builder handed in has none at any level."""
     made: Any = samples[name]()
     child = made.compile() if isinstance(made, StateGraph) else made
 
@@ -408,6 +411,8 @@ def test_a_level_records_what_the_same_graph_records_alone(
     own = {"": alone.extracted_from.compiled, **_records(alone)}
     expected = {f"sub/{at}".rstrip("/"): _as_a_level(held) for at, held in own.items()}
     assert {at: _facts(held) for at, held in _records(mounted).items()} == expected
+    checks = {held.cross_check for held in _records(mounted).values()}
+    assert checks == ({None} if path == "builder" else {alone.extracted_from.compiled.cross_check})
 
     def said(envelope: ExtractionEnvelope, prefix: str) -> list[tuple[str, str]]:
         """What the envelope says of a binding, and of which level."""
@@ -498,7 +503,9 @@ def test_each_level_carried_has_a_record_and_no_other_mount_has(path: str) -> No
     carried = ["deep", "deep/leg", "plain"]
     assert list(_carriers(envelope.ir.nodes)) == carried
     assert list(_records(envelope)) == carried
-    assert _records(envelope)["plain"] == CompiledSurfaces()
+    # Since EX-22 a compiled graph's level records its cross-check — here, not requested.
+    check = None if path == "builder" else CrossCheck(requested=False, performed=False)
+    assert _records(envelope)["plain"] == CompiledSurfaces(cross_check=check)
     assert [(record.code, record.node) for record in envelope.disclosures] == [
         (BOUND_ALONE, None),
         (SUBGRAPH, "opaque"),

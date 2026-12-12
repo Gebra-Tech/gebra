@@ -661,21 +661,25 @@ specification names and accepts rather than papers over.
     that its interior was not read. The two reads (INTROSPECTION-SPEC §3, §4.1):
 
     - on any graph with a builder — the one you hand in, or a compiled graph's own — a node
-      whose bound object is itself a compiled graph;
+      whose bound object is itself a compiled graph, or another implementation of LangGraph's
+      Pregel protocol (a `RemoteGraph`, say), which is never expanded;
     - on a compiled graph, LangGraph's own subgraph discovery, which also finds a subgraph a
       node reaches through a sequence, a lambda or a closure, and **skips every subgraph
       compiled with `checkpointer=False`** (citing the pinned LangGraph introspection
       survey). What it found is also recorded as provenance, `extracted_from.compiled.subgraphs`.
+      An expanded graph is a compiled graph whichever object you hand in, so the same discovery
+      is made inside it, and recorded under its node in `extracted_from.child_levels`.
 
     Two consequences, and they are worth stating plainly:
 
     - The disclosed set is a **lower bound**, not a census. A subgraph compiled with
       `checkpointer=False` and reached only from inside a node body is seen by neither read;
       handed an uncompiled builder, which has no discovery to ask, extraction sees no subgraph
-      that is not itself a node's bound object; on a compiled graph with no builder it sees
-      no `checkpointer=False` subgraph at all; and inside an expanded graph only the first read
-      is made, so a subgraph one of its nodes reaches any other way is not seen. A node with
-      no record may still hold a subgraph.
+      at its top level that is not itself a node's bound object; on a compiled graph with no
+      builder it sees no `checkpointer=False` subgraph at all; and in a graph whose discovery
+      cannot be made — one whose class is a subclass of LangGraph's own graph classes, for one —
+      nothing is found that is not itself a node's bound object. A node with no record may
+      still hold a subgraph.
     - **Nothing is said about the ones that are missed.** Extraction cannot disclose what it
       cannot see, so this paragraph is the disclosure. Do not read an empty or short list as
       evidence that there are none.

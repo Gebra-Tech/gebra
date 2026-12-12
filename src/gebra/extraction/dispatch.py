@@ -254,9 +254,11 @@ def extract(
             findings ride the returned envelope and extraction stays total.
         cross_check: ``True`` asks for the §4.3 rule-2 cross-check of a compiled graph with a
             builder: LangGraph's ``get_graph(xray=True)`` drawing, taken behind the hazard gate,
-            which may decline it, and compared with the builder reading — or, where it cannot
-            be compared, declined, the record saying which; a divergence is warned
-            ``builder-compiled-divergence`` and the document is unchanged (DEC-47).
+            which may decline it, and compared with the builder reading — at the top level, and
+            at each expanded level from the part of that one drawing that shows it — or, where
+            it cannot be compared, declined, the record saying which; a divergence is warned
+            ``builder-compiled-divergence``, an expanded level's naming that level, and the
+            document is unchanged (DEC-47; DEC-39 §3.4).
             ``False``, the default, takes no drawing on that path and records the cross-check
             as not requested. It has no effect on a builder, an LCEL fragment or a compiled
             object with no builder. Carried to the compiled path as

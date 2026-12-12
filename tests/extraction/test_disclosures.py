@@ -34,6 +34,7 @@ from typing import Any
 import pytest
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.pregel import Pregel
+from langgraph.pregel.protocol import PregelProtocol
 from pydantic import ValidationError
 
 from gebra.extraction import (
@@ -51,9 +52,8 @@ from gebra.extraction import (
     to_data,
     to_json,
 )
-from gebra.extraction.builder import _mounts_compiled_graph
+from gebra.extraction.builder import _mounts_compiled_graph, _mounts_protocol
 from gebra.extraction.disclosures import (
-    CHILD_EXPANSION,
     DIRECT_MOUNT_READ,
     GET_SUBGRAPHS_READ,
     GETTER_UNREADABLE,
@@ -63,10 +63,13 @@ from gebra.extraction.disclosures import (
     NO_GETTER_ON_A_BUILDER,
     NODE_SUBGRAPHS_READ,
     SUBGRAPH_READS,
+    LevelReads,
+    UnexpandedMount,
+    UnexpandedReason,
     in_disclosure_order,
     node_id_order,
     recursion_limit_binding_disclosure,
-    subgraph_disclosures,
+    unexpanded_mount_disclosures,
 )
 from gebra.ir import WorkflowIR, graph_version
 from tests.sample_workflows import sentinel_compiled as sc
@@ -87,8 +90,8 @@ RATIFIED_DISCLOSURE_ROWS = {
     "barrier-read-per-edge",
 }
 
-#: The ruled wording's load-bearing clauses (INTROSPECTION-SPEC §8; DEC-36 §3.6 for the pointer
-#: to child expansion, which the record of a node only the getter saw still carries).
+#: The ruled wording's load-bearing clauses (INTROSPECTION-SPEC §8), and DEC-36 §3.6's pointer to
+#: child expansion, which only 1.0/1.1 output's records carried (DEC-48 §3.4).
 CARRIED_AS_ONE_NODE = "mounts or reaches a compiled subgraph that this document carries as one node"
 INTERIOR_CLAUSE = "its interior (child nodes, edges, entry, finish and state) was not read"
 CHILD_EXPANSION_CLAUSE = "child expansion is the named ir 1.x feature of DEC-19's design register"
@@ -133,9 +136,9 @@ def _record(**overrides: Any) -> ExtractionDisclosure:
         "node": "legs",
         "detail": {
             "seen_by": (DIRECT_MOUNT_READ,),
+            "reason": "no-builder",
             "interior_not_read": INTERIOR_NOT_READ,
             "lower_bound": LOWER_BOUND,
-            "child_expansion": CHILD_EXPANSION,
         },
     }
     fields.update(overrides)
@@ -210,9 +213,7 @@ def test_the_subgraph_record_names_its_node() -> None:
         _record(node=None)
 
 
-@pytest.mark.parametrize(
-    "missing", ["seen_by", "interior_not_read", "lower_bound", "child_expansion"]
-)
+@pytest.mark.parametrize("missing", ["seen_by", "interior_not_read", "lower_bound"])
 def test_the_subgraph_record_carries_every_member_its_row_names(missing: str) -> None:
     detail = dict(_record().detail)
     del detail[missing]
@@ -620,22 +621,21 @@ def test_every_record_says_the_set_is_a_lower_bound_in_the_ruled_words() -> None
     assert records, "the fixtures disclose something, or this test checks nothing"
     for record in records:
         assert record.detail["lower_bound"] == LOWER_BOUND
-        # The two forms of the record: a mount this extraction left unexpanded says why; a node
-        # only the getter saw points at the expansion, as every 1.0/1.1 record did.
+        # Every record says why its mount was left unexpanded (DEC-48 §3.4): a mount the direct-mount
+        # read found, for a reason of its own; one only a discovery found, for the discovery's.
+        assert "child_expansion" not in record.detail
         if DIRECT_MOUNT_READ in record.detail["seen_by"]:
             assert record.detail["reason"] == "no-builder"
-            assert "child_expansion" not in record.detail
         else:
-            assert record.detail["child_expansion"] == CHILD_EXPANSION
-            assert "reason" not in record.detail
+            assert record.detail["reason"] in {"reached-from-body", "compiled-only"}
         assert LOWER_BOUND in record.message
         assert "lower bound, not a census" in record.message
         assert "complete" not in record.message
 
 
 def test_the_message_is_the_ruled_wording() -> None:
-    """§8's ruled wording, its ``(<reason>)`` clause in the record of a mount left unexpanded and
-    absent — as in 1.0/1.1 output — from that of a node only the getter saw."""
+    """§8's ruled wording, its ``(<reason>)`` clause in the record of every mount left unexpanded —
+    a node only the getter saw included, with no pointer to child expansion (DEC-48 §3.4)."""
     (unexpanded,) = extract(ss.build_builderless_mount_parent().compile()).disclosures
     (reached,) = extract(ss.build_reached_mount_parent().compile()).disclosures
 
@@ -643,8 +643,11 @@ def test_the_message_is_the_ruled_wording() -> None:
         f"node `legs` {CARRIED_AS_ONE_NODE} (no-builder); it is not expanded under this node — "
         f"{INTERIOR_CLAUSE}. {LOWER_BOUND}"
     )
-    assert reached.message.startswith(f"node `legs` {CARRIED_AS_ONE_NODE}; {INTERIOR_CLAUSE}")
-    assert CHILD_EXPANSION_CLAUSE in reached.message
+    assert reached.message.startswith(
+        f"node `legs` {CARRIED_AS_ONE_NODE} (reached-from-body); it is not expanded under this "
+        f"node — {INTERIOR_CLAUSE}. {LOWER_BOUND}"
+    )
+    assert CHILD_EXPANSION_CLAUSE not in reached.message
     assert CHILD_EXPANSION_CLAUSE not in unexpanded.message
     for record in (unexpanded, reached):
         assert record.detail["interior_not_read"] == INTERIOR_NOT_READ
@@ -664,29 +667,29 @@ def test_only_a_path_without_the_getter_says_what_that_path_cannot_see() -> None
     assert GETTER_UNREADABLE not in on_compiled.message
 
 
+def _reads(
+    performed: tuple[str, ...], discovered: tuple[str, ...] = (), by: str | None = None
+) -> LevelReads:
+    return LevelReads(performed=performed, discovered=frozenset(discovered), discovered_by=by)
+
+
 def test_the_record_builder_refuses_an_inconsistent_emitter() -> None:
     """A node attributed to a read the extraction did not run is an emitter bug, named."""
     with pytest.raises(ValueError, match="did not run"):
-        subgraph_disclosures(
-            discovered=("legs",),
-            discovered_by=GET_SUBGRAPHS_READ,
-            reads_performed=(DIRECT_MOUNT_READ,),
+        unexpanded_mount_disclosures(
+            (), top=_reads((DIRECT_MOUNT_READ,), ("legs",), GET_SUBGRAPHS_READ)
         )
     with pytest.raises(ValueError, match="did not run"):
-        subgraph_disclosures(
-            discovered=("legs",),
-            discovered_by=NODE_SUBGRAPHS_READ,
-            reads_performed=(DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ),
-        )
+        unexpanded_mount_disclosures((), top=_reads(BOTH_READS, ("legs",), NODE_SUBGRAPHS_READ))
     with pytest.raises(ValueError, match="no subgraph read"):
-        subgraph_disclosures(reads_performed=("xray",))
+        unexpanded_mount_disclosures((), top=_reads(("xray",)))
     with pytest.raises(ValueError, match="not a compiled-level read"):
-        subgraph_disclosures(discovered_by=DIRECT_MOUNT_READ, reads_performed=BOTH_READS)
+        unexpanded_mount_disclosures((), top=_reads(BOTH_READS, (), DIRECT_MOUNT_READ))
     # The read that found the nodes is named by the caller, never assumed (DEC-44 §3.1: the
     # order's read is never recorded as the getter).
     with pytest.raises(ValueError, match="no compiled-level read"):
-        subgraph_disclosures(discovered=("legs",), reads_performed=BOTH_READS)
-    assert subgraph_disclosures(reads_performed=BOTH_READS) == ()
+        unexpanded_mount_disclosures((), top=_reads(BOTH_READS, ("legs",)))
+    assert unexpanded_mount_disclosures((), top=_reads(BOTH_READS)) == ()
 
 
 def test_the_three_reads_are_spelled_as_ruled() -> None:
@@ -694,11 +697,9 @@ def test_the_three_reads_are_spelled_as_ruled() -> None:
     ``get-subgraphs`` and the direct-mount read's ``direct-mount`` — the order INTROSPECTION-SPEC
     §8's row names them in — and the record names it, never as the getter."""
     assert SUBGRAPH_READS == ("direct-mount", "get-subgraphs", "node-subgraphs")
-    (record,) = subgraph_disclosures(
-        direct=("legs",),
-        discovered=("legs",),
-        discovered_by=NODE_SUBGRAPHS_READ,
-        reads_performed=(DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ),
+    (record,) = unexpanded_mount_disclosures(
+        (UnexpandedMount("legs", UnexpandedReason.NO_BUILDER),),
+        top=_reads((DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ), ("legs",), NODE_SUBGRAPHS_READ),
     )
     assert record.detail["seen_by"] == ("direct-mount", "node-subgraphs")
 
@@ -825,6 +826,59 @@ def test_the_abc_half_of_the_residual_reaches_author_hooks_outside_the_object() 
         assert "__hash__" in calls
     finally:
         del AuthorsPregel, Registered, RecordingMeta, HashingMeta, HashedType, Elsewhere
+        gc.collect()
+
+
+def test_the_protocol_forms_abc_half_reaches_hooks_of_the_protocols_tree() -> None:
+    """``_mounts_protocol``'s residual, measured the way the first form's is: ``PregelProtocol``
+    is an ``abc`` class, so a check of a type its caches do not hold runs the ``__subclasshook__``
+    of a protocol class outside ``Pregel``'s tree and the metaclass ``__subclasscheck__`` of a
+    class registered with ``PregelProtocol.register`` — and neither on the repeat — and hashes the
+    type through its metaclass; its ``__eq__``, on the type's next check, is not pinned, as for the
+    first form. Every class here is the test's own, and is collected when it ends."""
+    calls: list[str] = []
+
+    class RecordingMeta(ABCMeta):
+        def __subclasscheck__(cls, subclass: type) -> bool:
+            calls.append(f"__subclasscheck__({subclass.__name__})")
+            return super().__subclasscheck__(subclass)
+
+    class AuthorsProtocol(PregelProtocol):  # type: ignore[type-arg, misc, unused-ignore]
+        @classmethod
+        def __subclasshook__(cls, subclass: type) -> Any:
+            calls.append(f"__subclasshook__({subclass.__name__})")
+            return NotImplemented
+
+    class Registered(metaclass=RecordingMeta):
+        pass
+
+    class NeverCheckedBefore:
+        pass
+
+    class HashingMeta(type):
+        def __hash__(cls) -> int:
+            calls.append("__hash__")
+            return type.__hash__(cls)
+
+    class HashedType(metaclass=HashingMeta):
+        pass
+
+    PregelProtocol.register(Registered)
+    try:
+        hooks = ["__subclasscheck__(NeverCheckedBefore)", "__subclasshook__(NeverCheckedBefore)"]
+        calls.clear()
+        assert _mounts_protocol(NeverCheckedBefore()) is False
+        assert sorted(calls) == sorted(hooks)
+
+        calls.clear()
+        assert _mounts_protocol(NeverCheckedBefore()) is False
+        assert calls == []
+
+        calls.clear()
+        assert _mounts_protocol(HashedType()) is False
+        assert "__hash__" in calls
+    finally:
+        del AuthorsProtocol, Registered, RecordingMeta, HashingMeta, HashedType
         gc.collect()
 
 

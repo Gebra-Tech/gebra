@@ -112,6 +112,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple, NoReturn, Typ
 
 from langgraph.graph import END, START
 from langgraph.pregel import Pregel
+from langgraph.pregel.protocol import PregelProtocol
 from langgraph.types import RetryPolicy as SubstrateRetryPolicy
 
 from gebra.annotations.contract import NodeContract
@@ -124,6 +125,7 @@ from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     NO_GETTER_ON_A_BUILDER,
     ExtractionDisclosure,
+    LevelReads,
     UnexpandedMount,
     in_disclosure_order,
     node_id_order,
@@ -214,10 +216,11 @@ def extract_builder(
         reading, an expanded child's own warnings follow its parent's. The disclosures are, in the
         §8 order, one ``recursion-limit-bound-without-justification`` record per expanded child
         that binds a limit its own builder does not declare (DEC-48 §3.2), and one
-        ``subgraph-read-as-one-node`` record per directly mounted subgraph left unexpanded, at
-        any level (DEC-39) — the direct-mount read is this path's only subgraph read, since an
-        uncompiled builder has no ``get_subgraphs()`` to ask. ``runtime`` carries
-        ``recursion_limit`` alone when a declaration resolves, and is absent otherwise.
+        ``subgraph-read-as-one-node`` record per mount left unexpanded, at any level (DEC-39) —
+        at the top level the direct-mount read is the only subgraph read, since an uncompiled
+        builder has no ``get_subgraphs()`` to ask, and at each expanded child level, a compiled
+        object, that level's own discovery is made beside it (DEC-48 §3.6). ``runtime``
+        carries ``recursion_limit`` alone when a declaration resolves, and is absent otherwise.
 
     Raises:
         ExtractionError: at the object boundary — a node name or a routing target with no
@@ -240,13 +243,17 @@ class BuilderExtraction:
             contradicts the declaration names it (ANNOTATION-API-SPEC §3) — and reading the
             builder's dictionary a second time to learn it would also report its findings
             twice.
-        unexpanded: The direct mounts left unexpanded, at every level. The compiled path
-            discloses them itself, since its own read may have seen the same nodes.
+        unexpanded: The mounts left unexpanded, at every level — the direct mounts, and a child
+            level's mounts only that level's discovery found. The compiled path discloses them
+            itself, since its own read of the top level may have seen the same nodes.
+        levels: The subgraph reads each expanded child level made, by its carrier's id — the
+            direct-mount read and the level's own discovery (DEC-48 §3.6).
     """
 
     envelope: ExtractionEnvelope
     declared: DeclaredLimit | None
     unexpanded: tuple[UnexpandedMount, ...] = ()
+    levels: dict[str, LevelReads] = field(default_factory=dict)
 
 
 def read_builder(
@@ -271,6 +278,9 @@ def read_builder(
     _read(builder, reading, workflow=dispatch.workflow, sidecar=annotations)
     expand_mounts(reading, sidecar=annotations, path=((builder, None),))
     declaration = read_builder_declaration(builder, annotations)
+    # The top level handed in as a builder has no getter of its own; each expanded child level's
+    # reads are its own (DEC-48 §3.6).
+    top = LevelReads(performed=(DIRECT_MOUNT_READ,), unseen=NO_GETTER_ON_A_BUILDER)
     ir = reading.ir(
         None
         if declaration.declared is None
@@ -295,11 +305,7 @@ def read_builder(
         disclosures=in_disclosure_order(
             (
                 *reading.disclosures,
-                *unexpanded_mount_disclosures(
-                    reading.unexpanded,
-                    reads_performed=(DIRECT_MOUNT_READ,),
-                    unseen=NO_GETTER_ON_A_BUILDER,
-                ),
+                *unexpanded_mount_disclosures(reading.unexpanded, top=top, children=reading.levels),
             )
         ),
     )
@@ -307,6 +313,7 @@ def read_builder(
         envelope=envelope,
         declared=declaration.declared,
         unexpanded=tuple(reading.unexpanded),
+        levels=dict(reading.levels),
     )
 
 
@@ -399,7 +406,11 @@ class _Reading:
     """The binding disclosures of those children — each about a level, which it names."""
 
     unexpanded: list[UnexpandedMount] = field(default_factory=list)
-    """The direct mounts left unexpanded, here and beneath — §3 row (iv), disclosed."""
+    """The mounts left unexpanded, here and beneath — §3 row (iv) and each child level's
+    discovery (§4.1), disclosed."""
+
+    levels: dict[str, LevelReads] = field(default_factory=dict)
+    """The subgraph reads of each expanded child level beneath this one, by carrier id."""
 
     at: str | None = None
     """The node whose routing is being read, so a refusal raised meanwhile can be placed."""
@@ -674,10 +685,11 @@ def _mounts_compiled_graph(bound: object) -> bool:
     the §4.3 drawing gate admits and the substrate's own ``checkpointer=False`` exclusion is
     keyed on, so it classifies what compile-time discovery treats as a stock subgraph —
     a virtual subclass registered with ``Pregel.register``, or an object whose ``__class__``
-    answers ``Pregel``, included. Every stock compiled graph is one. A non-``Pregel``
-    implementation of the Pregel protocol (``RemoteGraph``) is not, and is left to the compiled
-    path's discovery. What this read admits is expanded, or disclosed as left unexpanded, by
-    :func:`~gebra.extraction.children.expand_mounts`.
+    answers ``Pregel``, included. Every stock compiled graph is one. What this read admits is
+    expanded, or disclosed as left unexpanded, by
+    :func:`~gebra.extraction.children.expand_mounts`. A non-``Pregel`` implementation of the Pregel
+    protocol (``RemoteGraph``) is not one; the read's protocol form, :func:`_mounts_protocol`,
+    finds it next, for disclosure alone (DEC-39 §3.4).
 
     Of the object itself it reads one attribute, ``__class__``, and calls nothing beyond that
     attribute access. **Its residual, measured** (``tests/extraction/test_disclosures.py`` pins
@@ -700,6 +712,26 @@ def _mounts_compiled_graph(bound: object) -> bool:
     (:mod:`gebra.extraction.contracts`), and they run first.
     """
     return isinstance(bound, Pregel)
+
+
+def _mounts_protocol(bound: object) -> bool:
+    """Whether ``bound``, which is no ``Pregel`` instance, is a ``PregelProtocol`` one — the
+    direct-mount read's protocol form (INTROSPECTION-SPEC §3 row (iv); DEC-39 §3.4).
+
+    DEC-36 §3.6's concrete-class read widened to the protocol for the disclosure alone: such a
+    mount — a ``RemoteGraph``, another implementation of the protocol — is never expanded, so it
+    is carried as its one node and disclosed ``no-builder`` on both paths, where before only the
+    compiled path's discovery could find it. It is asked only of an object the concrete read
+    did not admit. Of the object itself it reads one attribute, ``__class__``, through the
+    object's own attribute access, and calls nothing beyond that access; as an ``isinstance``
+    against an ``abc`` class it also carries the other half of :func:`_mounts_compiled_graph`'s
+    residual — on a check of a type ``abc``'s caches do not hold, the ``abc`` hooks of the
+    classes in the protocol's subclass tree and registry, and the hashing and comparison of the
+    object's type through its metaclass (``tests/extraction/test_child_tripwires.py`` pins the
+    ``__class__`` read, and ``tests/extraction/test_disclosures.py`` the two hooks and the type's
+    ``__hash__``; its ``__eq__``, on the type's next check, is not pinned, as for the first form).
+    """
+    return isinstance(bound, PregelProtocol)
 
 
 def _read_state(builder: StateGraph[Any], reading: _Reading) -> None:

@@ -574,6 +574,13 @@ def is_integer_compatible(declared: str | StateField | None) -> bool:
     Fail-closed by construction: an unrecognized type expression — including ``None``, a
     widened spelling like ``"Optional[int]"``, or a differently-cased ``"Int"`` — is not
     integer-compatible, so the guard contributes no witness.
+
+    A ``managed: true`` member (ir ≥ 1.2 — DEC-40) is likewise irrelevant: §2.1 reads
+    "``{type: int, managed: true}`` qualifies by its ``type`` member exactly as ``{type: int}``
+    does", so a managed ``int`` under a recognized guard with a wired exit is a form-(a) source
+    as any Σ ``int`` is, while the flag alone contributes no witness — this function reads
+    ``type`` and never the flag. No extraction in this release writes the flag; this is the
+    reading of a document that carries it.
     """
     if isinstance(declared, StateField):
         return declared.type == _INTEGER_TYPE

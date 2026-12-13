@@ -1,0 +1,688 @@
+# Expected reports of the five wedge validators over the IR-10 ir 1.2 conformance vectors.
+#
+# One entry per accepted vector under tests/ir/golden/ir-1.2/ (the eighteen accepted triples;
+# the three refused vectors have no document to read, and the two `.older` companions are not
+# vectors), and per property: the expected block in the corpus fixture shape — a
+# PropertyReport without its `property` member, composed by the corpus loading rule
+# (PROPERTY-CATALOG-SPEC §0.3 "Fixture loading"):
+#     PropertyReport.model_validate({"property": <slug>, **block})
+#
+# Written from the ruling, before the validators that read ir 1.2 levels ran over any of
+# these vectors: PROPERTY-CATALOG-SPEC §0.3's subgraph-levels convention (DEC-39 §3.6),
+# its barriers, codomain and managed-value conventions (DEC-40 §3.1-§3.4), the per-property
+# sections P-01 §1.4, P-02 §2.3-§2.4, P-04 §4.2-§4.4, P-06 §6.4 and P-08 §8.4, and
+# TERMINATION-WITNESS-SPEC §2.2 and §6.2. Each level is read as a document is read; the
+# deterministic orders inside one level (the ledger §6 UTF-16 comparator, the certificate's
+# Kahn order) are the ones the pre-1.2 validators already produce. The blocks were derived
+# twice, independently and by hand, and the two derivations agreed on all ninety.
+#
+# Readings these blocks rest on, each from the ruling's own text:
+# - Levels in evaluation order: the top level first, then each subdocument recursively,
+#   depth first, sibling carriers in the ledger §6 order of their ids (vector 03).
+# - P-02's certificate over more than one level is "START" first, each level's residual in its
+#   own order, levels in evaluation order, "END" last (§0.3); a one-level document keeps the
+#   certificate the pre-1.2 validator gives it, sentinels where Kahn's order puts them
+#   (vector 12, whose empty `finish` leaves END with no in-edge, and vectors 19-20, whose
+#   contained ids sort before START).
+# - A child level's START-written set is its own state's `optional` and `managed` flags
+#   (§0.3: "a level is read as a separately extracted child is read today — its `state` with
+#   its own `optional` flags"). Vectors 01 and 04 author their children's keys with no flag,
+#   so the child's first reader fails P-04 at its own level, as a child extracted alone with
+#   that Σ would.
+# - `barriers`, `codomain`, `join_key` and `projection` are read by none of the five
+#   (§0.3): vectors 07, 08, 12-15 and 17-18 read as the same documents without them would.
+# - A `managed` Σ key is in P-04's START-written set (vector 16: `satisfied_by: [START]`).
+#
+# This file is test data, not a WA-05 golden: it changes when the ruling changes, never to
+# follow a validator's output.
+01-subgraph-own-wiring:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [book, book/confirm, book/search, plan]
+      terminal_nodes: [book, book/confirm]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, plan, book, book/search, book/confirm, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: fail
+    failure:
+      property_condition: read-key-never-written-on-path
+      location:
+        kind: state-key
+        key: query
+        node: book/search
+        path: [START, book/search]
+      severity: fatal
+      claim_class: defensible-a
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+02-two-level-nesting:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [plan, trip, trip/flights, trip/flights/pick, trip/flights/search, trip/review]
+      terminal_nodes: [trip, trip/flights/pick, trip/review]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, plan, trip, trip/flights, trip/review, trip/flights/search, trip/flights/pick,
+        END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+03-sibling-subgraphs:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [flights, flights/book, flights/search, hotels, hotels/book, hotels/search,
+        summarize]
+      terminal_nodes: [flights/book, hotels/book, summarize]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, flights, hotels, summarize, flights/search, flights/book, hotels/search, hotels/book,
+        END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+04-projection:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [book, book/search, plan]
+      terminal_nodes: [book, book/search]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, plan, book, book/search, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: fail
+    failure:
+      property_condition: read-key-never-written-on-path
+      location:
+        kind: state-key
+        node: book/search
+        key: city
+        path: [START, book/search]
+      severity: fatal
+      claim_class: defensible-a
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+05-dynamic-edge-in-child:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [dispatch, dispatch/flights, dispatch/hotels, dispatch/route, intake]
+      terminal_nodes: [dispatch, dispatch/flights, dispatch/hotels]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, intake, dispatch, dispatch/route, dispatch/flights, dispatch/hotels, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+07-barriers-two-groups:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [cars, confirm, flights, hotels]
+      terminal_nodes: [confirm]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, cars, flights, hotels, confirm, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+08-barrier-beside-plain-edge:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [draft, publish, research, review]
+      terminal_nodes: [publish]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, draft, research, review, publish, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+09-one-member-list-no-entry:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [draft, publish, review]
+      terminal_nodes: [publish]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, draft, review, publish, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+12-barriers-down-project:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [fetch_docs, fetch_web, merge]
+      terminal_nodes: []
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [END, START, fetch_docs, fetch_web, merge]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+13-barrier-comparators:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [t, "\U0001F600", "\uE000", "\uE001"]
+      terminal_nodes: [t]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, "\U0001F600", "\uE000", "\uE001", t, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+14-codomain-distinct:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [book, triage]
+      terminal_nodes: [book, triage]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, triage, book, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+15-codomain-agreeing:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [book, triage]
+      terminal_nodes: [book, triage]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, triage, book, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+16-managed-entry:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [agent, tools]
+      terminal_nodes: [tools]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, agent, tools, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage:
+      - node: agent
+        key: remaining_steps
+        satisfied_by: [START]
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+17-join-key-scalar:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [flights, hotels, merge]
+      terminal_nodes: [merge]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, flights, hotels, merge, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+18-join-key-list:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: [flights, hotels, merge]
+      terminal_nodes: [merge]
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, flights, hotels, merge, END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+19-assign-frame:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: ['%seq[0]', '%seq[1]']
+      terminal_nodes: ['%seq[1]']
+      orphan_nodes: []
+      unresolved_targets: []
+      contained_nodes: ['%seq[0]/%assign[answer]', '%seq[0]/%assign[answer]/%seq[0]', '%seq[0]/%assign[answer]/%seq[1]']
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: ['%seq[0]/%assign[answer]', '%seq[0]/%assign[answer]/%seq[0]', '%seq[0]/%assign[answer]/%seq[1]',
+        START, '%seq[0]', '%seq[1]', END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+20-each-frame:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: ['%seq[0]', '%seq[1]']
+      terminal_nodes: ['%seq[1]']
+      orphan_nodes: []
+      unresolved_targets: []
+      contained_nodes: ['%seq[1]/%each[0]', '%seq[1]/%each[0]/%bind[0]']
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: ['%seq[1]/%each[0]', '%seq[1]/%each[0]/%bind[0]', START, '%seq[0]', '%seq[1]', END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic
+21-leaf-root:
+  graph-well-formed:
+    result: pass
+    witness:
+      kind: well-formedness
+      reachable_from_start: ['%leaf[0]']
+      terminal_nodes: ['%leaf[0]']
+      orphan_nodes: []
+      unresolved_targets: []
+  termination-witness:
+    result: pass
+    witness:
+      kind: termination
+      inventory: []
+      certificate: [START, '%leaf[0]', END]
+      cycles:
+        exhaustive: true
+        cycles: []
+  dataflow-completeness:
+    result: pass
+    witness:
+      kind: dataflow
+      coverage: []
+  effect-safety:
+    result: pass
+    witness:
+      kind: effect-safety
+      cycles: []
+      effects: []
+  determinism-replay:
+    result: pass
+    witness:
+      kind: determinism
+      claims: []
+      claim_class: heuristic

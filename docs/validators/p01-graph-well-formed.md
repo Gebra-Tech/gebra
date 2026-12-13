@@ -6,6 +6,9 @@ top-level node reachable from `START`, every top-level node with nowhere left to
 exists. "Top-level" is doing real work in three of those four: a node whose id sits under
 another node's id path is that node's constituent, not a vertex of its own, and
 [its own section](#a-contained-node-is-answered-by-its-root) below says what follows from that.
+A graph mounted as a node whose own nodes and edges the document carries (`ir_version` 1.2)
+is a level of its own, and P-01 asks the same four questions there
+([its own section](#a-mounted-graph-is-a-level-of-its-own)).
 
 It is the property with the narrowest claim and the sharpest consequence. Every P-01 finding is
 **FATAL** and **DEFENSIBLE**: fatal because a dangling target or an unwired sink strands
@@ -23,15 +26,17 @@ checks, what each field of its witness and its failure record means, and where t
 
 !!! note "Following along"
 
-    Five of the seven examples here run over the vendored property-fixture corpus in this
+    Most of the nine examples here run over the vendored property-fixture corpus in this
     repository, `tests/fixtures/properties/` — one YAML document per fixture, carrying an IR
     and the verdict the specification expects for it; one writes a one-node IR document by
-    hand, and one reads a committed extractor-conformance golden,
+    hand, one reads a committed extractor-conformance golden,
     `tests/extraction/golden/conformance/lcel-composite.canonical.json` — the canonical
-    serialization of an extracted LCEL fragment, read here as data. To run them yourself, clone
-    the repository and put its root on `PYTHONPATH` — both directories are located from
-    `tests.__file__`, so an example works from any directory. Nothing here builds, compiles or
-    invokes a LangGraph graph or an LCEL runnable: a fixture and a golden are data, and the
+    serialization of an extracted LCEL fragment — and one reads a hand-authored `ir_version`
+    1.2 conformance vector from `tests/ir/golden/ir-1.2/`, each read here as data. To run them
+    yourself, clone the repository and put its root on `PYTHONPATH` — every directory is
+    located from `tests.__file__`, so an example works from any directory. Nothing here builds,
+    compiles or invokes a LangGraph graph or an LCEL runnable: a fixture, a golden and a vector
+    are data, and the
     illustrative builder code some fixtures carry is an inert string that is never compiled or
     run.
 
@@ -48,12 +53,13 @@ which are the catalog's, numbered as it numbers them:
 | **(i)** | every top-level node is reachable from `START` | `node-unreachable-from-start` | the node |
 | **(ii)** | every top-level node has somewhere to go — an outgoing edge, or membership in `finish` | `dead-end-node-not-wired-to-end` | the node |
 | **(iii)** | every top-level node participates in at least one edge | `orphan-node` | the node |
-| **(iv)** | every reference names a node that exists | `path-map-target-undefined` for a `path_map` value; `edge-target-undefined` for an `entry` id, a `finish` id, an edge's `from`, or a `normal`/`send` edge's `to` | the edge |
+| **(iv)** | every reference names a node that exists in its own level | `path-map-target-undefined` for a `path_map` value; `edge-target-undefined` for an `entry` id, a `finish` id, an edge's `from`, or a `normal`/`send` edge's `to` | the edge |
 
 Conditions (i)–(iii) quantify over the document's **top-level** nodes — everything not nested
 under another node's id path, the projection the specification calls $V_{top}$ — and condition
 (iv) over every reference in the document's own `entry`, `finish` and `edges`, resolved against
-its own `nodes` (§0.3's containment convention; DEC-33). On the corpus fixtures the distinction is invisible, because no fixture
+its own `nodes` (§0.3's containment convention; DEC-33). In a document that carries a mounted
+graph's level, each level is read the same way over its own `nodes` (DEC-39). On the corpus fixtures the distinction is invisible, because no fixture
 nests one id under another; [the section on contained
 nodes](#a-contained-node-is-answered-by-its-root) is where it shows.
 
@@ -124,7 +130,9 @@ the sentinel wiring adds two more; the witness is what the check over that graph
 property, and every consumer reads `kind` before anything else (§0.3).
 
 **`reachable_from_start`** is the top-level nodes the declared edges reach from `START` — the
-static closure, restricted to the nodes condition (i) quantifies over (§1.4 Step 5; DEC-33). On
+static closure, restricted to the nodes condition (i) quantifies over (§1.4 Step 5; DEC-33),
+each mounted graph's level read from its own `START` where the document carries one
+([below](#a-mounted-graph-is-a-level-of-its-own)). On
 a flat document with no `dynamic` edge, like this one, that is every node in the document, and
 on a pass it always is — that is what condition (i) means there. Of the nodes in the document's
 own `nodes`, a pass lists fewer in exactly two cases, a `dynamic` edge ([below](#what-a-pass-does-not-claim)) and a contained node
@@ -134,7 +142,8 @@ the nodes it left out. The list is sorted in the IR's own UTF-16 code-unit order
 This is the re-checkable half of the witness: walk the document's edges yourself and compare.
 
 **`terminal_nodes`** names the predecessors of `END` in the augmented graph: the nodes listed in
-`finish`, plus any router with a `path_map` label valued `"END"` (§1.4). No fixture on this page
+`finish`, plus any router with a `path_map` label valued `"END"` (§1.4) — at each level, its
+own `finish` and its own `END`. No fixture on this page
 routes a label to `END`, so here the list is exactly the `finish` node, `send_reply`.
 
 **`orphan_nodes` and `unresolved_targets` are empty by construction.** A non-empty one would
@@ -149,8 +158,10 @@ which is why this fixture's witness is the five-key form byte for byte. `dynamic
 appears when a `dynamic` edge silences condition (i) for some top-level nodes, and
 `contained_nodes` when the document nests one node's id under another's. On any pass the three
 node lists — `reachable_from_start`, `dynamic_dependent`, `contained_nodes` — are pairwise
-disjoint and together are exactly the ids in the document's own `nodes` (§1.3; DEC-33); in this
-release a mounted graph's level is in none of them. Both keys have their own sections below.
+disjoint and together are exactly the ids in the document's `nodes` (§1.3; DEC-33) — every
+level's, when the document carries a mounted graph's level, each node listed for its own level
+(DEC-39; [below](#a-mounted-graph-is-a-level-of-its-own)). Both keys have their own sections
+below.
 
 **The last line is the corpus's own claim, re-run.** `models_equivalent` is §0.3's comparison —
 model equality, with multiset comparison on the fields the specification marks order-free. The
@@ -236,7 +247,9 @@ on rather than parsing prose. It is a registry entry, frozen verbatim (§0.4).
 node, edge, cycle, SCC, state-key, path — and P-01 uses two of them. Here it is the **edge**
 anchor: `source` is the router you would edit and `label` says which `path_map` entry, both
 §0.3's own fields, plus P-01's one addition, `undefined_target` — the string that resolved to
-nothing. The anchor's `target` field is deliberately *absent*: there is no node to point at, and
+no node of its level (in a document carrying a mounted graph's level, it may name a node of
+another level). The anchor's `target` field is deliberately *absent*: there is no node of the
+level to point at, and
 §0.3 has a dangling reference omit it rather than invent one. A location never names a vertex the
 document does not carry.
 
@@ -425,8 +438,9 @@ replacement"). Read as flat vertices, every such child has no edge of its own, s
 node conditions would fire on all of them at once — twenty-seven findings on the fragment below,
 none of them about a defect anyone could fix.
 
-The catalog's rule is the one it already had for a mounted subgraph: a mounted composite is
-**one opaque vertex** here, and a fragment's interior is P-10's territory. A node whose id has a proper
+The catalog's rule is the one it has for a mounted graph that the document carries as one node:
+a mounted composite is **one opaque vertex** here, and a fragment's interior is P-10's territory.
+A node whose id has a proper
 path prefix that is itself a node is **contained**; its **containment root** is the shortest
 such prefix; and conditions (i)–(iii) quantify over the **top-level** nodes only — a contained
 node's structural position is answered by its root (§0.3's containment convention, ratified as
@@ -522,7 +536,7 @@ Two consequences are worth stating, because the convention changes the quantific
 nothing else. **The graph is untouched.** A contained node's own edges still enter the graph —
 the sibling edge a `seq` frame emits between `n/%seq[0]` and `n/%seq[1]` resolves exactly as it
 did, so it is not a condition-(iv) finding — and a reference *to* a contained id resolves against
-every node. A dangling reference sourced *at* a contained node is still `edge-target-undefined`,
+every node of its level. A dangling reference sourced *at* a contained node is still `edge-target-undefined`,
 anchored at that edge: condition (iv) quantifies over references, not nodes. **And a hand-written
 document can lean on the rule.** Nothing stops you declaring `plan`, wiring it, and then
 declaring `plan/x` and `plan/y` with no edges at all; P-01 passes and names both under
@@ -532,12 +546,88 @@ reading reaches P-04: a contained node outside the reachable graph raises no dat
 and if it declares a read, P-04's report names it under `contained_readers` so that gap is never
 silent either ([P-04's page](p04-dataflow-completeness.md#what-a-pass-does-not-claim)).
 
+## A mounted graph is a level of its own
+
+From `ir_version` 1.2 a node that mounts a compiled graph may carry that graph's own nodes and
+edges in a `subgraph` member — its own `entry` and `finish`, so its own `START` and `END`, and its
+own `nodes` and `edges` (IR-SPEC §3.8). The specification calls that a **level**, and P-01 checks every
+level the way it checks a document: the top level first, then each mounted graph's level, the
+mounting node one vertex of its own level whose inside never enters that level's graph (§0.3's
+subgraph-levels convention, ratified as DEC-39). Every reference a level writes resolves against
+that level's own `nodes`, so an edge inside a mounted graph that names a node of the level above
+is that level's `edge-target-undefined`. The levels still make one report: the findings of every
+level are merged and ordered by the rule above — conditions (iv), (iii), (i), (ii), each block
+in its own order: the edit site for (iv), the node id for the rest — and on a pass each node
+list is the union of the levels' own, every node id written as its full path, which says which
+level the node belongs to. `extract()` writes such a level for a graph mounted
+directly as a node (see the extraction tutorial). The document below is a hand-authored
+conformance vector, read as data:
+
+<!-- gebra:example id=a-mounted-graph-is-a-level-of-its-own -->
+```python
+import json
+from pathlib import Path
+
+import tests
+from gebra.ir import WorkflowIR, load_json
+from gebra.verify import run_property, to_data, verify
+
+VECTORS = Path(tests.__file__).parent / "ir" / "golden" / "ir-1.2"
+text = (VECTORS / "02-two-level-nesting.canonical.json").read_text(encoding="utf-8")
+ir = load_json(WorkflowIR, text)
+
+for node in ir.nodes:
+    if node.subgraph is not None:
+        mounted = [child.id for child in node.subgraph.nodes]
+        print(f"level under {node.id}: {mounted}")
+
+witness = to_data(run_property("graph-well-formed", ir).witness)
+print(f"reachable_from_start  {witness['reachable_from_start']}")
+print(f"terminal_nodes        {witness['terminal_nodes']}")
+
+data = json.loads(text)
+trip = next(node for node in data["nodes"] if node["id"] == "trip")
+trip["subgraph"]["nodes"].append({"id": "trip/stray"})
+broken = WorkflowIR.model_validate_json(json.dumps(data))
+report = run_property("graph-well-formed", broken)
+failure = to_data(report.failure)
+print(f"with trip/stray       {report.result}: {failure['property_condition']}")
+print(f"  at {failure['location']['node']}, then {len(failure['co_failures'])} more")
+print(f"verify                exit {verify(broken).gate.exit_code}")
+```
+
+<!-- gebra:output id=a-mounted-graph-is-a-level-of-its-own -->
+```text
+level under trip: ['trip/flights', 'trip/review']
+reachable_from_start  ['plan', 'trip', 'trip/flights', 'trip/flights/pick', 'trip/flights/search', 'trip/review']
+terminal_nodes        ['trip', 'trip/flights/pick', 'trip/review']
+with trip/stray       fail: orphan-node
+  at trip/stray, then 2 more
+verify                exit 1
+```
+
+Read the witness level by level. `trip/flights/search` and `trip/flights/pick` are reachable from
+**their own level's** `START`, and `trip/review` and `trip/flights/pick` are listed in
+`terminal_nodes` because each is a predecessor of **its own level's** `END`; a node's membership
+says nothing about where its level's mounting node stands in the level above. The partition holds
+level by level and over the union: the three lists together are every id of every level. A node
+added inside the mounted graph with no edge is that level's orphan, unreachable node and dead
+end, reported under its full path, and the run exits `1` — where, read as one node, the mounting
+graph would have passed with the stray node unread. What crosses between the two levels — which
+keys the mounted graph receives and returns — is P-10's question, which no validator in this
+release answers.
+
 ## What P-01 reads
 
 P-01 is topology-only. It reads `entry`, `finish`, `nodes[].id` and each edge's
-`from`/`to`/`kind`/`path_map`, and it reads nothing else — not the state schema, not node
-annotations, not the runtime block, not the router's condition string (§1.3). That is a claim
-about the code, so it is worth checking rather than believing:
+`from`/`to`/`kind`/`path_map` — at every level, following a node's `subgraph` only to find the
+levels — and it reads nothing else — not the state schema, not node annotations, not the
+runtime block, not the router's condition string (§1.3), and not a node's `barriers` (§0.3,
+DEC-40; no extraction in this release writes that member, so this is the reading of a document
+that carries it). The example below removes the state schema, every node's annotations and
+the router's condition string from a flat corpus document, and the report is the same value;
+the level walk and the unread `barriers` are pinned by the test suite
+(`tests/verify/test_subgraph_levels.py`):
 
 <!-- gebra:example id=topology-only -->
 ```python
@@ -646,11 +736,13 @@ condition read literally, and the wider reading was considered and left out so t
 cycle-adjacent defects stay P-02's — one root cause, one report. The limit is recorded as an
 open item in the specification (§1.7), not closed quietly here.
 
-**A mounted graph is one opaque node, and so is a mounted fragment.** `positive-03` in the
-sweep above passes on its parent topology. Where extraction wrote a mounted graph's own nodes and
-edges into the document, under that node, no validator in this release reads them and no report
-says so: check that graph as a subject of its own. An LCEL fragment's children are the same relation
-carried in the id path rather than in a compiled object, which is what
+**A mounted graph the document carries as one node is one opaque node, and so is a mounted
+fragment.** `positive-03` in the sweep above passes on its parent topology: it is a 1.0
+document, and nothing of the mounted graph's inside is in it to read. Where the document carries
+the mounted graph's own nodes and edges, P-01 checks them as a level of its own
+([below](#a-mounted-graph-is-a-level-of-its-own)); what crosses between the two levels is
+P-10's question, which no validator in this release answers. An LCEL fragment's children are
+the same relation carried in the id path rather than in a compiled object, which is what
 [the contained-node section](#a-contained-node-is-answered-by-its-root) above is about.
 
 **A `dynamic` edge makes condition (i) stand down, and the witness says which nodes that
@@ -663,7 +755,7 @@ of a router and of a node that returns a `Command`, an over-approximation for a 
 returns none (DEC-45 §3.3). The one genuinely new rule is condition (i)'s. When such an edge's
 source is itself reachable from `START`, the document does not bound which nodes it reaches at
 runtime, so "unreachable" stops being a claim the definition
-supports, and P-01 does not report `node-unreachable-from-start` for any node of that document — the
+supports, and P-01 does not report `node-unreachable-from-start` for any node of that level — the
 false FATAL the ruling exists to forbid. The price is stated on the witness rather than hidden: a
 pass on such a document carries the optional key `dynamic_dependent`, the sorted top-level nodes
 that no declared edge reaches from `START` and that were not flagged only because the `dynamic`

@@ -9,8 +9,9 @@ write.
    P-02 asks every loop for a declared bound, and the limit a run is given is not in the
    definition until you declare it, with the reason for the number.
 2. [A compiled graph mounted as a node](#a-compiled-graph-mounted-as-a-node) — its nodes and
-   edges are written into the document under that node, where no property checks them; one that
-   extraction leaves as a single node is named in the run report's extraction notes.
+   edges are written into the document under that node, and every property checks them as a
+   level of their own; one that extraction leaves as a single node is named in the run report's
+   extraction notes when one of extraction's two reads finds it — a lower bound, not a census.
 3. [A key a `Send` hands its target](#a-key-a-send-hands-its-target) — P-04 does not decide a read
    that arrives in a payload and names the reader instead of failing it, once the router's
    declared targets and its `Send` return hint make the fan-out a `send` edge.
@@ -358,7 +359,8 @@ compiled graph records it — without filling the slot, because a binding carrie
 Beside a declaration with the same value it corroborates it; beside a different one the
 declaration is kept and `annotation-conflict` names both values; with no declaration at all it is
 recorded as the `recursion-limit-bound-without-justification` extraction disclosure and P-02
-fails as before. The examples here hand gebra the builder, which has no binding, so this is
+fails as before (a mounted graph's loops may still pass on a justified declaration made on a
+graph above it, as the next section says). The examples here hand gebra the builder, which has no binding, so this is
 described rather than shown — `tests/extraction/test_runtime.py` holds each of the three outcomes.
 A graph [mounted as a node](#a-compiled-graph-mounted-as-a-node) that extraction expands is
 compiled whichever object you hand over, so a limit bound on it is read too, and compared with the
@@ -381,9 +383,18 @@ A LangGraph agent can mount another compiled graph as one of its nodes — a sea
 flow built and tested on its own. Extraction **expands** a compiled `StateGraph` mounted this way:
 the document carries that graph's nodes, edges, entry, finish and state under the node that mounts
 it — a node `rank` of a graph mounted as `search` is `search/rank` — and is stamped `ir_version`
-1.2. **No property checks them.** The validators read the document's top level, where the mounted
-graph is one node, and no part of the report says the level beneath it went unread: a pass over
-the mounting graph is no evidence about the mounted one.
+1.2. **Every property checks them as a level of their own.** The level has its own entry and
+finish, edges, state and `runtime`, and each property reads there what it reads of any graph
+and reports a finding there under the node's full path, such as `search/rank`, while the node
+that mounts it stays one node of its own level, checked by its own declarations. For a loop
+inside the mounted graph, P-02 reads a justified `recursion_limit` declared on that graph's own
+builder as its form-(b) witness or, where it declares none, the nearest one declared on a graph
+above it, with the same warning-grade note — a statement about what the definition declares,
+never about the limit a run is given. What crosses between the two levels — which keys the
+mounted graph receives and returns — is P-10's question, which no validator in this release
+answers, and the costs of reading each level on its own are stated on the
+[P-04](../validators/p04-dataflow-completeness.md#what-a-pass-does-not-claim) and
+[P-06](../validators/p06-effect-safety.md#what-a-pass-does-not-claim) pages.
 
 A mounted graph that extraction cannot expand, like the one below, stays **that one node**, and
 extraction says so: the node gets a `subgraph-read-as-one-node` **disclosure** with the reason, and
@@ -556,8 +567,9 @@ builder, the compiled-level reads alone.
 promotes it — the two exit codes above are equal. That is deliberate (decision record DEC-36): a
 mounted graph is a construct LangGraph supports, not a defect. The price is stated rather than
 left to be inferred: **a strict run does not fail because a mounted graph's interior was not
-checked.** The notes are where you are told of a graph left as one node; of an expanded one, no
-part of the report says it.
+checked.** The notes are where you are told of a graph left as one node; an expanded one is
+checked level by level and carries no note; what crosses between its level and the one above
+is not checked, and no note says so.
 
 **What to do with it.** Three things, each available in this release:
 

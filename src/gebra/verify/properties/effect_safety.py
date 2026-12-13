@@ -11,7 +11,8 @@ obligation — they ride the ``effect`` tuples as evidence context only. Two pro
 discharge the obligation, and both are checked for **binding** rather than presence: a keyed
 ``idempotent`` whose key is among the node's declared ``input`` (the ledger §3 side condition —
 ``mixed/06``'s key is the node's own output, so it is not protection), and a
-``compensation: {hook}`` naming an existing node (DEC-05 D7, restated normatively at §6.1). The
+``compensation: {hook}`` naming an existing node of the node's own level (DEC-05 D7, restated
+normatively at §6.1; a level's ids resolve within it — §0.3, DEC-39). The
 honest-claims boundary is §6.2's own: these annotations are **declared**, and their truthfulness
 is trusted like a type annotation. P-06 records protection *declaration presence and binding* —
 never provider dedup behaviour, never that a compensation hook undoes anything, never a runtime
@@ -35,6 +36,28 @@ region here, with ``none_required``, and the edge's source is simply a node with
 out-edge. Static cycles and retry regions beside such an
 edge are unchanged. The ``fanout`` evidence reads ``send`` in-edges only, which a ``dynamic`` edge
 never is.
+
+**Every level is checked as a document of its own** (ir 1.2 — §0.3's subgraph-levels convention;
+ratified DEC-39, 2026-11-03). A carrier that expands a mounted graph (``nodes[].subgraph``) is one
+vertex of its own level, and its subdocument is a level with its own nodes, edges, components and
+retry regions: Phases 1–4 run at every level exactly as over a document
+(:func:`~gebra.verify.graph.document_levels`), so a trigger-tagged child is classified by the
+child level's cycles and retry regions and protected by the child's own declarations, a
+``compensation.hook`` resolving against the child level's ``nodes[]``. One property is still one
+report: every level's findings are merged and Phase 5's ordering applied once, and on a pass
+``cycles`` and ``effects`` are the union over levels under the section's comparators. A level's
+P-01-clean precondition is its own (§0.3): where P-01 fails at some level, this report is a
+best-effort diagnostic, and the run report's ``best_effort``, keyed on P-01's one outcome over
+every level, does not say which level. One coverage cost is recorded in §0.3 and not surfaced, as
+the ruling directs: a carrier's own retry or cycle region re-runs its whole interior, which no
+level's P-06 attributes to the child's nodes — the carrier is classified by its own annotations
+and its own level's regions, and its children by theirs.
+
+**A barrier target is read per in-edge, as before** (ir 1.2 — §0.3; ratified DEC-40, 2026-11-10).
+``nodes[].barriers`` contributes no member to $G$: the edges into a barrier target are the
+``normal`` edges the document already carries, so the target's components, regions, anchor and
+``fanout`` evidence are what they are without the member. No extraction in this build writes it;
+a document that carries it is read so.
 
 **Where §6.4's Phase 0 and the shared model differ in spelling, on P-01-clean topology, never in
 answer.** Two of the differences are pure spelling. Phase 0 builds a sentinel-free graph and
@@ -73,7 +96,8 @@ so a later reader does not take the divergence for an oversight.
 Nothing here executes a node, calls a model, or opens a network connection (WA-07): the input is
 a validated :class:`~gebra.ir.WorkflowIR` and the output is structured values. P-06 reads
 ``nodes[].id``, five annotation slots (``effect``, ``idempotent``, ``compensation``,
-``retry_policy``, ``input``) and ``edges[].{from, to, kind, path_map}`` — all of the last through
+``retry_policy``, ``input``) and ``edges[].{from, to, kind, path_map}`` at every level, a node's
+``subgraph`` followed only to find the levels — all of the last through
 the shared model. $\\Sigma$ is never read, and neither is ``annotations.pure``, delisted as a
 P-06 reader by DEC-13. A router's declared ``condition`` string is never read, let alone
 evaluated: Phase 3 keys on edge **kind**, not on what the guard says.
@@ -88,7 +112,13 @@ from gebra.ir import Annotations, IdempotentKey, Node, WorkflowIR
 from gebra.ir.identity import is_valid_node_id
 from gebra.verify.base import ConditionId, PropertySlug
 from gebra.verify.conditions import condition, emit_co_failure, emit_failure
-from gebra.verify.graph import GraphModel, build_graph_model, ledger_sort_key
+from gebra.verify.graph import (
+    GraphModel,
+    LevelDocument,
+    build_graph_model,
+    document_levels,
+    ledger_sort_key,
+)
 from gebra.verify.locations import P06NodeLocation
 from gebra.verify.registry import register_validator
 from gebra.verify.report import CoFailure, PropertyReport
@@ -144,12 +174,12 @@ def check_effect_safety(ir: WorkflowIR, *, model: GraphModel | None = None) -> P
     Args:
         ir: A validated workflow IR. ``state`` is never read (§6.3); nor is
             ``annotations.pure``, delisted as a P-06 reader by DEC-13.
-        model: A pre-built model of the *same* ``ir``, when a caller already has one —
-            ``verify()`` builds one model and hands it to every topology-facing validator, and
-            two builds of one IR are equal values, so sharing changes no result. It must be
-            built with ``carry_unresolved_references=False``, which is P-06's own §0.3
+        model: A pre-built model of the *same* ``ir``'s top level, when a caller already has
+            one — two builds of one IR are equal values, so sharing changes no result. It must
+            be built with ``carry_unresolved_references=False``, which is P-06's own §0.3
             degradation convention ("P-06 skips the edge"); a model carrying phantoms is P-02's
-            or P-04's and is refused rather than silently mis-analysed.
+            or P-04's and is refused rather than silently mis-analysed. Every other level's
+            model is built here, under the same convention.
 
     Returns:
         One :class:`~gebra.verify.report.PropertyReport`: ``pass`` with an
@@ -160,8 +190,61 @@ def check_effect_safety(ir: WorkflowIR, *, model: GraphModel | None = None) -> P
     Raises:
         ValueError: if ``model`` carries phantom vertices for unresolved references.
     """
-    graph = _model_for(ir, model)
+    levels = document_levels(ir)
+    failures: list[_Finding] = []
+    cycles: list[tuple[str, ...]] = []
+    records: list[P06EffectRecord] = []
+    for position, level in enumerate(levels):
+        graph = (
+            _model_for(ir, model)
+            if position == 0
+            else build_graph_model(level.document, carry_unresolved_references=False)
+        )
+        level_failures, level_records = _evaluate_level(level.document, graph)
+        failures.extend(level_failures)
+        records.extend(level_records)
+        cycles.extend(_cycle_inventory(graph))
 
+    # §0.3 (DEC-39): one property, one report — every level's findings merged and Phase 5's
+    # ordering applied once over the merged list (full-path ids make the node comparator total
+    # across levels); ``cycles`` and ``effects`` the union over levels under the section's own
+    # comparators — a cycle by its least id, which its canonical rotation puts first, and a
+    # record by its node. On one level each sort reproduces the order the level emitted.
+    if failures:  # Phase 5
+        (primary, location), *rest = sorted(failures, key=_phase_five_key)
+        co_failures: tuple[CoFailure, ...] = tuple(
+            emit_co_failure(PROPERTY_SLUG, other, other_location) for other, other_location in rest
+        )
+        return PropertyReport.failing(
+            PROPERTY_SLUG,
+            emit_failure(PROPERTY_SLUG, primary, location, co_failures=co_failures or None),
+        )
+
+    return PropertyReport.passing(
+        PROPERTY_SLUG,
+        EffectSafetyWitness(
+            kind="effect-safety",
+            cycles=tuple(sorted(cycles, key=lambda cycle: ledger_sort_key(cycle[0]))),
+            effects=tuple(sorted(records, key=lambda record: ledger_sort_key(record.node))),
+        ),
+    )
+
+
+def _evaluate_level(
+    ir: LevelDocument, graph: GraphModel
+) -> tuple[list[_Finding], list[P06EffectRecord]]:
+    """Phases 1–4 over one level, as over a document — the pre-1.2 check, verbatim (§6.4).
+
+    The level is read as a separately extracted child is read (§0.3 — DEC-39): its own nodes'
+    annotations, its own components and retry regions, and a declared ``compensation.hook``
+    resolved against **this level's** ``nodes[]`` — §0.3: "every id reference written in a
+    level … a ``compensation.hook`` — resolves against that level's ``nodes[]``", extraction
+    writing a child's hook under the carrier prefix, so a hook declared in a child's own code
+    resolves alike extracted alone or mounted. A hook naming a node of another level binds no
+    protection here and rides as ``dangling_compensation_hook`` evidence, as any hook naming no
+    node of the level does. Returns the level's findings (not yet ordered across levels) and its
+    pass records.
+    """
     failures: list[_Finding] = _fatal_findings(ir)  # Phase 1
     fatal_nodes = frozenset(location.node for _, location in failures)
 
@@ -239,31 +322,15 @@ def check_effect_safety(ir: WorkflowIR, *, model: GraphModel | None = None) -> P
                 )
             )
 
-    if failures:  # Phase 5
-        (primary, location), *rest = sorted(failures, key=_phase_five_key)
-        co_failures: tuple[CoFailure, ...] = tuple(
-            emit_co_failure(PROPERTY_SLUG, other, other_location) for other, other_location in rest
-        )
-        return PropertyReport.failing(
-            PROPERTY_SLUG,
-            emit_failure(PROPERTY_SLUG, primary, location, co_failures=co_failures or None),
-        )
-
-    return PropertyReport.passing(
-        PROPERTY_SLUG,
-        EffectSafetyWitness(
-            kind="effect-safety",
-            cycles=_cycle_inventory(graph),
-            effects=tuple(records),
-        ),
-    )
+    return failures, records
 
 
 def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
-    """The graph P-06 runs on — §6.4 Phase 0, with §0.3's local degradation convention.
+    """The top level's graph P-06 runs on — §6.4 Phase 0, with §0.3's degradation convention.
 
     Building it here rather than taking one is the default because a validator handed no model
-    must still work; taking one is what lets ``verify()`` pay for the build once.
+    must still work; taking one lets a caller that already built the top level's model pay for
+    the build once.
     """
     if model is None:
         return build_graph_model(ir, carry_unresolved_references=False)
@@ -282,7 +349,7 @@ def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
 # ── Phase 1 — the FATAL scan, cycle-independent ──────────────────────────────────────────
 
 
-def _fatal_findings(ir: WorkflowIR) -> list[_Finding]:
+def _fatal_findings(ir: LevelDocument) -> list[_Finding]:
     """The D-012 forbidden combination: ``irreversible`` + keyless ``idempotent`` (§6.4).
 
     **Cycle-independent by design**, which is why this runs before any graph analysis and why

@@ -242,3 +242,16 @@ def test_the_extraction_notes_amendment_is_recorded_with_its_r05_route() -> None
     assert "are unchanged" in entry
     assert "`report_format` stays `1.4`" in entry
     assert "no property moved off `DeferredToPhase1`" in entry
+
+
+def test_the_levels_amendment_is_recorded_with_its_r05_route() -> None:
+    """VAL-18's entry: DEC-39 and DEC-40 as the R-05-routed decisions, what the validators read
+    of an ir 1.2 document, and — asserted rather than assumed — that no member moved."""
+    entry = " ".join(_amendment("VAL-18").split())
+    assert "DEC-39" in entry and "DEC-40" in entry
+    assert "no `report_format` row (asserted, not assumed)" in entry
+    assert "`report_format` stays `1.4`" in entry
+    assert "CLI-25" in entry
+    assert "no property moved off `DeferredToPhase1`" in entry
+    for name in ("`Level`", "`LevelDocument`", "`document_levels`", "`build_graph_model`"):
+        assert name in entry, name

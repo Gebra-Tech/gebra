@@ -1583,7 +1583,8 @@ def _witness_summary(witness: Witness | None) -> str:
         forms = f" (form {forms})" if forms else ""
         if witness.cycles is None:
             # §4.3: an aborted census is "never rendered as 'no cycles'". Whether one was
-            # aborted is the `cycle-census-capped` note's to say, and it is rendered as a note.
+            # aborted — or, over a nested document's levels, their total passed the cap — is the
+            # `cycle-census-capped` note's to say, and it is rendered as a note.
             census = " · no census carried"
         else:
             census = f" · census exhaustive under the cap: {len(witness.cycles.cycles)} cycles"

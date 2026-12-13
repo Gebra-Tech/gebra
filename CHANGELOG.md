@@ -21,9 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   OPTIONAL and omit-normalized. IR-SPEC §8 rests the invariance of every 1.0 and 1.1 document's
   canonical bytes and `graph_version` on §6.3's corollary for the members and, for the tokens, on
   no earlier document being able to carry one; it is measured here over the vendored corpus and
-  every committed golden, each pinned unchanged. What this release does with the members is carry
-  them: `gebra.extract()` writes one, `subgraph` (card EX-21, under Changed), and no validator
-  reads any.
+  every committed golden, each pinned unchanged. What this release does with the members:
+  `gebra.extract()` writes one, `subgraph` (card EX-21, under Changed); the validators read two —
+  every `subgraph` level, and a `managed` key (card VAL-18, under Changed) — and carry
+  `barriers`, `codomain`, `projection` and `join_key` unread; no extraction writes `managed`,
+  `barriers` or `codomain`, so those readings are of a document that carries the member.
 - **`gebra.ir.down_project`**, the format-migration down-projection IR-SPEC §8 defines: the
   document with every extraction-populated construct above a given minor removed — `subgraph`,
   `barriers`, `codomain`, `managed` entries (the key with them) and the nodes beneath an
@@ -152,6 +154,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The five validators read a document carrying `ir_version` 1.2 members, level by level** (card
+  VAL-18; ratified DEC-39 and DEC-40 — PROPERTY-CATALOG-SPEC §0.3's subgraph-levels, barriers,
+  `codomain` and managed-value conventions). Where a node carries a mounted graph's level
+  (`subgraph`), every property checks that level as it checks a graph — the level has its own
+  `entry` and `finish`, so its own `START` and `END`, its own nodes, edges, state schema and
+  `runtime`, and each property reads there what it reads of any graph — and the node that mounts
+  it stays one node of its own level, checked by its own declarations and never by what is inside
+  it. One property is still one report: the findings of every level are merged and ordered once
+  by the property's own rule, each node-quantified list in a passing witness is the union of the
+  levels' own, and a node is named by its full path. A reference a level writes resolves against
+  that level's nodes alone, and a key of one level's state is not a key of another's, even under
+  the same name. P-02 composes the levels by rule: the certificate is written once, `START` first
+  and `END` last, with each level's own order between them, and the cycle census is kept only
+  while every level's is complete and their total is within the cap of 16; a level that declares
+  no `runtime.recursion_limit` of its own reads the nearest one declared above it as its witness,
+  a loop that budget alone covers passing with the same warning-grade note under its full-path
+  ids and the declaration listed once, where it is declared. So a mounting graph that passed
+  before can fail now: a mounted graph whose loop declares no bound at any level fails P-02 at
+  its own level, and one holding a node no edge reaches fails P-01, where `gebra verify` passed
+  both with the mounted graph unread. A `managed` state key is written at `START` for P-04
+  (beside any upstream node declaring it among its outputs), and to P-02 it is a state key like
+  any other — a recognized guard over a managed `int` with a wired exit is a witness, the flag
+  alone is none. A node's `barriers`, an edge's `codomain` and the `projection` and `join_key`
+  slots are read by none of the five, so a barrier target's reads are decided one in-edge at a
+  time, as before. No extraction in this build writes `managed`, `barriers` or `codomain`; those
+  readings are of a document that carries the member. Every 1.0 and 1.1 document is read exactly
+  as before — every 1.0 and 1.1 corpus document and committed golden keeps its reports byte for
+  byte (the three committed 1.2 goldens now report their mounted levels), and
+  `tools/golden_harness.py --report` and `tools/corpus_green.py --strict` print what they printed.
+  No condition ID, report member or `report_format` moves (`1.4`). Two costs of reading each
+  level on its own are stated on the P-04 and P-06 pages: where a mounted graph's level flags a
+  key only it declares, as extraction does for every key of a single-schema builder, a read of
+  that key before any node of the level writes it is reported by no level; and a run that
+  repeats a mounting node repeats the graph it mounts without that repetition being attributed to
+  the mounted graph's nodes. What crosses between two levels is P-10's question, which no
+  validator in this release answers. On a nested document two strings the run report renders
+  can be untrue: `edge-target-undefined`'s rule copy, "Edge endpoint names a node that does
+  not exist", for a reference naming a node of another level, and the census note's
+  "enumeration stopped at the cap" where every level's census completed and only their total
+  passed 16; and "the graph-level recursion_limit" does not say which level declared it. This
+  build's human, SARIF and display renderings word none of these per level. `gebra.verify.graph` gains `document_levels`, the one
+  enumeration of a document's levels, and `build_graph_model` accepts a level's document.
 - **A compiled graph mounted as a node is extracted, and re-extracting an unchanged source that
   mounts one moves its digest** (card EX-21; ratified DEC-39, DEC-48, DEC-49). A compiled
   `StateGraph` that is a node's own bound object is written under that node as its `subgraph`:
@@ -173,11 +217,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     LangGraph's own discovery finds, one a node reaches through a sequence or a closure, say, is
     disclosed with a reason of its own, at the top of a compiled graph and at each expanded
     level whose discovery is made (the entry below).
-  - *No property checks a mounted graph's level, and no report says so.* The five validators read a
-    document's top level, where the mounted graph is one node, and an expanded one is no longer
-    disclosed, so a pass says nothing about what is inside it, and a report line such as "no node
-    declares a trigger effect tag" is said of the top level alone. Hand that graph's builder to
-    `gebra verify` to check it. `gebra display` draws it as one node.
+  - *Each property checks a mounted graph's level as a graph of its own* (card VAL-18, the entry
+    above): a finding inside an expanded one names the node by its full path, and it carries no
+    disclosure; what crosses between its level and the one above is P-10's question, which no
+    validator in this release answers, and no report says so. `gebra display` draws it as one
+    node.
   - *Stored snapshots.* What this adds to the re-extraction of an unchanged source is a format
     migration (IR-SPEC §8). Where it is all that differs from a stored 1.0 or 1.1 snapshot — a
     source can also hold, at its top level, a routing declaration of card EX-37's, whose edge is a

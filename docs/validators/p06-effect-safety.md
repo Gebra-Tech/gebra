@@ -66,7 +66,8 @@ at all.
 
 **Protection is checked for binding, not for presence.** A keyed `idempotent` declaration is
 protection only when its key is among the node's declared `input`; a `compensation` hook is
-protection only when it names a node that exists. Both halves are checked, both have a corpus
+protection only when it names a node that exists in the node's own level (in a document
+carrying a mounted graph's level, a node of another level is not one). Both halves are checked, both have a corpus
 fixture, and [both have their own section](#protection-has-to-bind).
 
 **One combination is refused without reference to the graph.** `irreversible` plus a boolean,
@@ -79,7 +80,7 @@ Three things, then, that P-06 can say:
 
 | Condition | What it requires | Condition ID | Anchor |
 |---|---|---|---|
-| **no unprotected effect where the lap returns as-is** | a `billable` or `irreversible` node in a retry region declares a binding idempotency key or an existing compensation hook | `unprotected-effect-in-retry-region` | the node, with its declared effect set and the anchor cycle when there is one |
+| **no unprotected effect where the lap returns as-is** | a `billable` or `irreversible` node in a retry region declares a binding idempotency key or a compensation hook naming a node of its level | `unprotected-effect-in-retry-region` | the node, with its declared effect set and the anchor cycle when there is one |
 | **no unprotected effect on a loop** | the same, for a node inside a plain cycle | `unprotected-effect-in-cycle` | the node, its declared effect set and the anchor cycle |
 | **no irreversible effect claiming keyless idempotence** | a node tagged `irreversible` does not also declare a bare boolean `idempotent` — checked with no reference to the graph | `irreversible-with-keyless-idempotent` | the node, with `idempotent: keyless` as evidence |
 
@@ -297,7 +298,8 @@ edge, cycle, SCC, state-key and path — and P-06 uses the **node** anchor, so `
 `node` names the node. Five evidence members ride on top of it. `effect` is always there: the full
 declared set, set-compared, exactly as on a witness record. The other four appear only when they
 have something to say — `cycle` is the anchor when the node lies on one, `idempotent` is the keyless
-marker on the FATAL, `dangling_compensation_hook` carries a hook that names nothing, and `fanout` is
+marker on the FATAL, `dangling_compensation_hook` carries a hook that names no node of the
+node's level, and `fanout` is
 set to `"send"` when the node is the target of a `send` edge, the kind that instantiates a node once
 per dispatched payload. `mixed/09` is the fixture that pins the last of those.
 
@@ -321,7 +323,7 @@ in the same shape of loop and both declare `billable` — `book_flight` declares
 which changes what is at stake but not which check runs. One of them declares a key it also declares
 it reads; the other declares neither key nor hook. That is what the two verdicts turn on. If you are
 holding a P-06 finding, the repair is one of exactly three things: declare a key you actually read,
-declare a hook that exists, or move the call out of the region.
+declare a hook that names a node of the same level, or move the call out of the region.
 
 ## Every fixture in the corpus
 
@@ -1011,9 +1013,13 @@ consumer that waits for one.
 ## What P-06 reads
 
 `nodes[].id`; five annotation slots — `effect`, `idempotent`, `compensation`, `retry_policy` and
-`input` (for the key side condition); and each edge's `from`/`to`/`kind`/`path_map`. That is the
+`input` (for the key side condition); and each edge's `from`/`to`/`kind`/`path_map` — at every
+level of the document, a node's `subgraph` followed only to find the levels. That is the
 whole list. In particular the state schema is **not** read at all, and neither is
-`annotations.pure`, which was delisted as a P-06 reader by decision record DEC-13.
+`annotations.pure`, which was delisted as a P-06 reader by decision record DEC-13, nor a node's
+`barriers` (`ir_version` 1.2; DEC-40): a barrier target's cycles, regions and `fanout` evidence
+are what they would be without the member. No extraction in this release writes it, so that is
+the reading of a document that carries it.
 
 One difference between that list and the specification's is worth naming rather than leaving for a
 reader to trip over: §6.3's field enumeration also includes each edge's `condition`, and **no phase
@@ -1147,8 +1153,16 @@ of that line.
   rule do not agree about a node like `positive-03`'s (decision record DEC-05 D7). Nothing about a
   run today turns on it, and the disagreement is filed rather than resolved.
 
-In this release a graph mounted as a node is one node to this check: the level the document may
-carry under that node — its nodes, edges, state and `runtime` — is not read.
+**A mounted graph's level is checked as a graph of its own.** Where the document carries a
+mounted graph's own nodes and edges (`ir_version` 1.2), each of that level's trigger-tagged
+nodes is placed by that level's cycles and retry regions and protected by its own declarations,
+and a `compensation` hook names a node of its own level — a hook naming a node of the level
+above binds no protection, and where the node needs one, its finding carries that name as
+`dangling_compensation_hook`, as for any hook naming no node of its level (§0.3's
+subgraph-levels convention; DEC-39). One cost follows, and the ruling records it rather than
+reporting it: when the mounting node itself sits in a retry region or a cycle, a run repeats the
+whole mounted graph, and no level attributes that repetition to the mounted graph's nodes — each
+of them is placed by its own level only.
 
 So the reading of a P-06 pass is "every declared effect this graph can reach again carries a
 protection declaration that binds", and the reading of a failure is "here is a node this graph can

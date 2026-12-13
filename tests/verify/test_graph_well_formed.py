@@ -901,7 +901,9 @@ def test_a_trap_component_is_deliberately_not_flagged() -> None:
 def test_an_opaque_subgraph_node_is_one_vertex_and_its_interior_is_not_read() -> None:
     """§1.2/§1.7: a compiled subgraph mounted as a node is one vertex (``positive-03``).
 
-    Interior well-formedness is P-10's territory. The IR carries no interior to read, so the
+    A carrier that does not expand — a 1.0 document — is one opaque vertex whose interior no
+    section reads (§1.2 as amended at DEC-39; an expanded interior is P-01's at its own level,
+    ``tests/verify/test_subgraph_levels.py``). The IR carries no interior to read, so the
     assertion that matters is that P-01 treats the node like any other — which the fixture's
     pass demonstrates, and its node count pins.
     """

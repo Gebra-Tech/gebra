@@ -251,9 +251,9 @@ section of the catalog states them:
 
 | Property | What it decides | Claim class | Severity |
 |---|---|---|---|
-| P-01 `graph-well-formed` | Every node reachable from `START`; no dead ends; no orphan nodes; every edge target and every `path_map` value names a node that exists (§P-01). | DEFENSIBLE | FATAL |
+| P-01 `graph-well-formed` | Every node reachable from `START`; no dead ends; no orphan nodes; every edge target and every `path_map` value names a node that exists in its own level (§P-01). | DEFENSIBLE | FATAL |
 | P-02 `termination-witness` | Every cycle carries a declared termination witness — a bounded counter with a conditional exit, a justified `recursion_limit`, or an annotated loop variant (§P-02). | DEFENSIBLE (witness presence) | FATAL |
-| P-04 `dataflow-completeness` | For every key a node reads, some predecessor writes it on **every** path from `START` to that node — or the key is a declared graph input, treated as written at `START` (§P-04). Unreachable nodes raise no obligation here; P-01 owns them (§P-04 Scope). | DEFENSIBLE-A | FATAL |
+| P-04 `dataflow-completeness` | For every key a node reads, some predecessor writes it on **every** path from `START` to that node — or the key is a declared graph input, or a value the runtime computes for every task (a state key flagged `managed`, which no extraction in this release writes), treated as written at `START` (§P-04). Unreachable nodes raise no obligation here; P-01 owns them (§P-04 Scope). | DEFENSIBLE-A | FATAL |
 | P-06 `effect-safety` | No node tagged `irreversible` or `billable` sits in a cycle or retry region without an idempotency key or compensation hook; `irreversible` + keyless `idempotent` is a design error outright (§P-06). | DEFENSIBLE-A | FATAL for the irreversible + keyless-idempotent contradiction; ERROR for an unprotected irreversible/billable effect in a cycle or retry region |
 | P-08 `determinism-replay` | A node declaring `@gebra.deterministic(seed=…)` around an LLM call pins both `seed` and `temperature` (§P-08). | HEURISTIC | WARNING |
 
@@ -285,10 +285,14 @@ conservative default and records a `contract-defaulted` warning (ANNOTATION-API-
 part of such a pass is a statement about a default rather than about a declaration, and the
 warning is what keeps that visible.
 
-**A graph mounted as a node is one node to every check.** Where extraction wrote the mounted
-graph's own nodes and edges into the document, under that node, no property in this release reads
-them, and no report says so: a report line such as *no node declares a trigger effect tag* is
-said of the nodes outside that level alone. Check the mounted graph as a subject of its own.
+**A mounted graph the document carries is a level of its own to every check.** Where extraction
+wrote the mounted graph's own nodes and edges into the document, under that node, each property
+checks that level as it checks a graph, and a finding there names the node by its full path; a
+report line such as *no node declares a trigger effect tag* is said of every level. What
+crosses between the two levels is P-10's question, which no validator in this release answers.
+Where extraction left a mounted graph as one node, its inside was not read; the extraction
+notes name each such graph one of extraction's two reads finds, and that list is a lower
+bound — a node with no note may still hold one. Check such a graph as a subject of its own.
 
 **Some passes are vacuous, and that is worth reading.** An acyclic graph passes
 `termination-witness` because there was no cycle for a bound to be declared on, not because a

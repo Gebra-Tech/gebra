@@ -41,6 +41,34 @@ the whole of $V$. P-04 reads the same split for its ``contained_readers`` diagno
 $V_{top}$ restriction of ``outside_static_coverage`` (§4.4 Step 2). On a flat document — every
 corpus fixture — both sets are what they always were: $V_{top} = V$ and nothing is contained.
 
+**Subgraph levels (ir 1.2 — ratified DEC-39, 2026-11-03) are enumerated here once, for all five.**
+§0.3's third "one convention for every graph builder": a carrier's ``subgraph`` subdocument is a
+document of its own level — its own ``entry``/``finish`` (its own START and END), its own Σ, its
+own ``nodes[]`` as $V$ and ``edges[]`` as $E$, its own ``runtime`` — and "every section evaluates
+every level as it evaluates a document: the top level first, then each subdocument recursively".
+:func:`document_levels` is that enumeration and the one place its order is fixed;
+:func:`build_graph_model` takes any level's document and builds that level's model from that
+level's members alone, so the carrier stays one vertex of its own level and **its interior never
+enters that level's $G$** — a child's nodes are members of the subdocument's ``nodes[]`` and of no
+other level's, and no edge of any level joins two levels (IR-SPEC §3.8, §4.2). What a section does
+with its levels — which lists it unions, how it orders the merged findings, P-02's certificate,
+census and form-(b) inheritance — is each validator's, read off §0.3's subgraph-levels convention;
+this module hands back the levels and each level's graph, and the containment convention above is
+then read within each level over that level's own $V$ (a child of a ``subgraph`` is not a member
+of the enclosing level's $V$, so it is never *contained* in that level's sense). A document
+carrying no ``subgraph`` member — every 1.0 and 1.1 document among them — has exactly one level,
+and the model built for it is the model it always had.
+
+**A barrier (ir 1.2 — ratified DEC-40, 2026-11-10) is not read here, nor anywhere in the wedge.**
+§0.3: "a node's ``barriers`` member contributes **no member to $G$** for any wedge section — the
+edges into a barrier target are the ordinary ``normal`` edges the document already carries, one
+per member". So the model is built from ``edges[]`` exactly as for a 1.1 document, no
+:data:`EdgeKind` widens, and every section's $G$ over a 1.2 document is the 1.1 $G$; a barrier
+target's in-edges are read one by one, as the flattened form always was. Nor does a ``conditional``
+edge's ``codomain`` (DEC-40) add or narrow anything: label expansion runs over ``path_map`` alone.
+No extraction in this release writes ``barriers`` or ``codomain``; these are the readings of a
+document that carries the member.
+
 **The P-01-clean precondition, which is why "one shared graph" is not "one shared answer".**
 §0.3: topology-consuming validators "have results **normatively defined only over P-01-clean
 topology**", and each section documents its own local degradation convention — P-01 drops
@@ -83,7 +111,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Final, Literal, TypeAlias
 
-from gebra.ir import ConditionalEdge, DynamicEdge, WorkflowIR
+from gebra.ir import ConditionalEdge, DynamicEdge, Subgraph, WorkflowIR
 
 __all__ = [
     "END_VERTEX",
@@ -95,10 +123,13 @@ __all__ = [
     "EdgeOrigin",
     "ExpandedEdge",
     "GraphModel",
+    "Level",
+    "LevelDocument",
     "ReferenceRole",
     "UnresolvedReference",
     "build_graph_model",
     "canonical_rotation",
+    "document_levels",
     "ledger_sort_key",
 ]
 
@@ -181,6 +212,96 @@ def canonical_rotation(cycle: tuple[str, ...]) -> tuple[str, ...]:
         return cycle
     pivot = min(range(len(cycle)), key=lambda index: ledger_sort_key(cycle[index]))
     return cycle[pivot:] + cycle[:pivot]
+
+
+# ── Subgraph levels (ir 1.2 — ratified DEC-39, 2026-11-03) ───────────────────────────────
+
+#: A document **of its own level** (IR-SPEC §3.8, §4.2; PROPERTY-CATALOG-SPEC §0.3's
+#: subgraph-levels convention): the top-level :class:`~gebra.ir.WorkflowIR`, or a carrier's
+#: :class:`~gebra.ir.Subgraph` — the six members ``entry``, ``finish``, ``state``, ``nodes``,
+#: ``edges`` and ``runtime`` with the same shapes and the same meaning at its own level. Every
+#: section reads a level through exactly those members, which is why one type serves both (the
+#: canonicalizer's level walk takes the same union).
+LevelDocument: TypeAlias = WorkflowIR | Subgraph
+
+
+@dataclass(frozen=True, eq=False)
+class Level:
+    """One level of a document, as §0.3's subgraph-levels convention evaluates it (DEC-39 §3.6).
+
+    Not hashable and compared by identity (``eq=False``): a level's document carries a ``dict``
+    Σ, so it has no value hash, and two levels are never compared — a section reads them in the
+    order :func:`document_levels` returns.
+
+    Attributes:
+        document: The level's own members — the top-level document, or the carrier's
+            ``subgraph``. Its ``nodes[]`` is the level's $V$; a node of it that carries a
+            ``subgraph`` of its own is one vertex here and the owner of the next level down.
+        carrier: The id of the node whose ``subgraph`` this level is; ``None`` for the top
+            level. Ids are full §5 paths at every level (IR-SPEC §3.8), so the carrier's id is a
+            proper segment-prefix of every id in this level's ``nodes[]``.
+        enclosing: The enclosing levels' documents, outermost first — the top-level document
+            first and this level's parent last; empty for the top level. P-02's form-(b)
+            declaration-scope rule reads it ("a level that declares no ``runtime.recursion_limit``
+            of its own reads the nearest enclosing level's declaration", §0.3), and nothing else
+            in the wedge needs to know which level encloses which.
+    """
+
+    document: LevelDocument
+    carrier: str | None
+    enclosing: tuple[LevelDocument, ...]
+
+
+def document_levels(ir: WorkflowIR) -> tuple[Level, ...]:
+    """Every level of ``ir``, in **evaluation order** — §0.3's subgraph-levels convention.
+
+    §0.3: "every section evaluates every level as it evaluates a document: the top level first,
+    then each subdocument recursively (each section reads ``nodes[].subgraph``, recursively, to
+    enumerate its levels)". The order is that sentence read as a depth-first pre-order walk —
+    a level, then each of its carriers' subdocuments with everything beneath it, before the next
+    sibling carrier — with sibling carriers taken in the ledger §6 order of their ids
+    (:func:`ledger_sort_key`), so the order is a function of the document's canonical form and
+    never of the order ``nodes[]`` happens to be authored in. It is the order in which P-02's
+    composed certificate lists the levels' residuals (§0.3: "levels in evaluation order"), and
+    the order P-02's notes and, within each form, its inventory entries keep across levels (a
+    reading recorded beside the ruling); every other composition a section makes over its levels
+    is a union or a merge it re-sorts by its own comparator.
+
+    A document carrying no ``subgraph`` member — every 1.0 and 1.1 document, and a 1.2 document
+    stamped for another construct — has exactly one level, the document itself, so the level walk
+    adds nothing to how a section evaluates it (a ``managed`` flag is P-04's own reading, not
+    the walk's).
+
+    Iterative, with an explicit stack: the format bounds nesting depth by nothing (IR-SPEC
+    §3.8), and every traversal in this module is iterative for the reason the module docstring
+    gives. $O(L \\log L)$ over the $L$ carriers for the sibling sorts, and the levels' members are
+    read, never copied.
+
+    Args:
+        ir: A validated workflow IR at any admitted ``ir_version``.
+
+    Returns:
+        The levels, the top level first. Each child level names its carrier and its enclosing
+        documents (:class:`Level`).
+    """
+    levels: list[Level] = []
+    stack: list[Level] = [Level(document=ir, carrier=None, enclosing=())]
+    while stack:
+        level = stack.pop()
+        levels.append(level)
+        enclosing = (*level.enclosing, level.document)
+        carriers = sorted(
+            (
+                (node.id, node.subgraph)
+                for node in level.document.nodes
+                if node.subgraph is not None
+            ),
+            key=lambda pair: ledger_sort_key(pair[0]),
+        )
+        # Pushed in reverse so the ledger-least carrier is popped — and so evaluated — first.
+        for carrier, subgraph in reversed(carriers):
+            stack.append(Level(document=subgraph, carrier=carrier, enclosing=enclosing))
+    return tuple(levels)
 
 
 # ── Expanded edges and unresolved references ─────────────────────────────────────────────
@@ -811,8 +932,20 @@ def _is_contained(node_id: str, declared: frozenset[str]) -> bool:
     return any("/".join(segments[:depth]) in declared for depth in range(1, len(segments)))
 
 
-def build_graph_model(ir: WorkflowIR, *, carry_unresolved_references: bool = False) -> GraphModel:
-    """Build the sentinel-augmented, label-expanded model of ``ir`` — IR-SPEC §4.2 (m1)–(m5).
+def build_graph_model(
+    ir: LevelDocument, *, carry_unresolved_references: bool = False
+) -> GraphModel:
+    """Build the sentinel-augmented, label-expanded model of one level — IR-SPEC §4.2 (m1)–(m5).
+
+    ``ir`` is a document of its own level (:data:`LevelDocument`): the top-level document, or a
+    carrier's ``subgraph`` (ir 1.2 — DEC-39). Only that level's ``entry``, ``finish``,
+    ``nodes[].id`` and ``edges[]`` are read, so the model is the level's own $G$ with its own
+    ``__start__`` and ``__end__``: a node carrying a ``subgraph`` is one vertex here, whose
+    interior — a member of the subdocument's ``nodes[]`` and of no other level's — never enters
+    it, and no edge joins two levels (§0.3's subgraph-levels convention; IR-SPEC §3.8). A
+    reference naming an id outside this level's ``nodes[]`` is this level's unresolved reference,
+    a child's id included (P-01 condition (iv), read per level). ``nodes[].barriers`` (DEC-40) is
+    not read: a barrier target's in-edges are the ``normal`` edges ``edges[]`` already carries.
 
     The five equivalences, each realized here:
 
@@ -859,7 +992,8 @@ def build_graph_model(ir: WorkflowIR, *, carry_unresolved_references: bool = Fal
     authored at. On an ir 1.0 document the set is empty and every result is what it was.
 
     Args:
-        ir: A validated workflow at any admitted ``ir_version``.
+        ir: One level of a validated workflow at any admitted ``ir_version`` — the document
+            itself, or a :class:`~gebra.ir.Subgraph` taken from it (:func:`document_levels`).
         carry_unresolved_references: Materialize each unresolved reference as a vertex and
             insert the incidence anyway, the way an ``nx`` ``add_edge`` auto-vivifies.
 

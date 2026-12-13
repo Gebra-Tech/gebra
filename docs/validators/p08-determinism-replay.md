@@ -858,7 +858,8 @@ walks the whole rendering.
 ## What P-08 reads
 
 `nodes[].id`, `nodes[].annotations.deterministic` and `nodes[].annotations.effect`. That is the
-whole list — three fields, all on nodes. `edges[]`, `state` and `runtime` are not read, and neither
+whole list — three fields, all on nodes, at every level of the document (a node's `subgraph`
+is followed only to find the levels). `edges[]`, `state` and `runtime` are not read, and neither
 is any other annotation slot. The specification says so as a negative requirement rather than as a
 description (§8.3, §8.7), and the check below is that requirement executed.
 
@@ -1042,7 +1043,7 @@ slots, and about nothing else. Six things stay firmly on the far side of that li
   recorded as `pure-local-computation`, and P-08 raises nothing — which makes the accuracy of your
   effect tags part of what this pass rests on.
 * **An empty ledger is not a clean bill of health.** The vacuous pass says that no node in the
-  document's own `nodes` declared determinism, and that is all it says. A workflow full of unclaimed model calls passes P-08
+  document's `nodes` — at any level — declared determinism, and that is all it says. A workflow full of unclaimed model calls passes P-08
   trivially, because P-08 checks claims.
 * **The claim class is HEURISTIC, and that is not a hedge.** It is the honest label for an advisory
   lint with no proof obligation behind it. Every finding carries it, every co-finding carries it,
@@ -1052,11 +1053,13 @@ slots, and about nothing else. Six things stay firmly on the far side of that li
   observing a running agent is a different tool's job, and the specification says so rather than
   leaving the gap implied.
 
-In this release a graph mounted as a node is one node to this check: the level the document may
-carry under that node — its nodes, edges, state and `runtime` — is not read.
+**A mounted graph's nodes are checked like any others.** Where the document carries a mounted
+graph's own nodes (`ir_version` 1.2), a determinism claim declared on one of them is checked as
+a claim on any node is, and its finding names the node by its full path (§0.3's
+subgraph-levels convention; DEC-39).
 
-So the reading of a P-08 pass is "every determinism claim in the document's own `nodes` pins what a
-claim of that kind has to pin", and the reading of a failure is "here is a claim that does not, and here is the
+So the reading of a P-08 pass is "every determinism claim in the document's `nodes`, at every
+level, pins what a claim of that kind has to pin", and the reading of a failure is "here is a claim that does not, and here is the
 half that is missing" — a statement about the declarations in front of you, not a prediction about a
 run. That is still worth having: an unpinned determinism claim on a model call is a promise nothing
 in the definition backs, and a document is a much cheaper place to notice that than a replay that

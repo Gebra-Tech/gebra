@@ -12,7 +12,8 @@ at ``START`` (the boundary set $I_0$).
 
 **The interpretation rules, all §4.2's.** Conditional edges are label-expanded and *every*
 labelled successor is admitted, because which label fires at runtime is P-05's business
-(VAL-03 does the expansion). A key with ``optional: true`` in ``state`` is in $I_0$.
+(VAL-03 does the expansion). A key with ``optional: true`` in ``state`` is in $I_0$, and from ir
+1.2 so is a key flagged ``managed: true`` (DEC-40; see below).
 First-arrival semantics: ``IN[v]`` is the state *before* $v$ runs, so a node's own write never
 satisfies its own read — which is the runtime fact that the first iteration of an
 entry-at-reader loop sees the key unwritten.
@@ -74,6 +75,37 @@ fan-out extracted as ``kind: send`` only — a ``Send`` router with no return hi
 label-expanded ``conditional`` edge, whose target has no send arm and is decided as a state
 reader (DEC-37 §3.4).
 
+**Every level is decided as a document of its own** (ir 1.2 — §0.3's subgraph-levels convention;
+ratified DEC-39, 2026-11-03). A carrier that expands a mounted graph (``nodes[].subgraph``) is one
+vertex of its own level — a reader and writer by its own declared contract, never by its interior
+— and its subdocument is a level with its own START, paths, Σ and boundary set: Steps 0–4 run at
+every level exactly as over a document (:func:`~gebra.verify.graph.document_levels`). A child
+level's $I_0$ is its own ``optional`` and ``managed`` flags as written for that level, and nothing
+is inferred across levels: a key of the enclosing level's Σ is not a key of the child's, two Σ
+entries of one name at two levels are two keys, and what the mount carries across — the carrier's
+declared ``projection`` against the two Σ — is P-10's to read, never this section's. One property
+is still one report: every level's findings are merged and Step 4's order applied once, and
+``coverage`` and the three coverage-cost diagnostics are the union over levels. A level's
+P-01-clean precondition is its own (§0.3): where P-01 fails at some level, this report is a
+best-effort diagnostic, and the run report's ``best_effort``, keyed on P-01's one outcome over
+every level, does not say which level. One coverage cost is recorded in §0.3 and not surfaced, as
+the ruling directs: a child level's START-written set is its own flags — for a child extracted
+from a single-schema builder, every key of its Σ — while a mount supplies only the enclosing
+level's same-named keys, so a child-only key reads as written at its level's START and a read of
+it before its first writer is reported by no level.
+
+**A managed key is written at START** (ir 1.2 — §4.2 "Graph inputs and managed keys", §4.4 Step 1;
+ratified DEC-40, 2026-11-10). A ``state`` entry flagged ``managed: true`` — a value the substrate
+computes for every task — is a member of $I_0$ whatever the declared ``output`` lists say, so its
+reads are covered on every path and ``satisfied_by`` carries ``START`` for it, beside any declared
+upstream writer of the key, exactly as for a graph input (whether such a declared write is sound
+is P-03's). **A barrier target is quantified per in-edge, as before** (§4.2 "Barrier targets";
+§0.3 — DEC-40): ``nodes[].barriers`` contributes no member to $G$ and is not read, so a read of a
+key written by only some members of a group is reported as it always was — a precision cost the
+ruling names and does not price; no section in this release reads the all-of semantics. No
+extraction in this build writes ``managed`` or ``barriers``; a document that carries either is
+read so.
+
 **The algorithm is the MFP fixpoint** of §4.4 Step 3 — the gen-only, ⊤-initialized,
 ∩-meet forward framework of §4.1, whose iterative solution equals the meet-over-all-paths
 solution because the framework is distributive (A8 T1), and whose walk-quantification
@@ -123,7 +155,9 @@ way rather than analysing it silently.
 Nothing here executes a node, calls a model, or opens a network connection (WA-07): the input
 is a validated :class:`~gebra.ir.WorkflowIR` and the output is structured values. P-04 reads
 ``entry``, ``finish``, ``state``, ``nodes[].id``, ``nodes[].annotations.input``/``output`` and
-``edges[].{from,to,kind,path_map}`` (§4.3) and nothing else. A fixture's illustrative builder
+``edges[].{from,to,kind,path_map}`` (§4.3) at every level, and ``nodes[].subgraph`` only to
+enumerate the levels — nothing else: not ``nodes[].barriers``, an edge's ``codomain``, or the
+``projection`` and ``join_key`` slots (§0.3 — DEC-39, DEC-40). A fixture's illustrative builder
 snippet is never read, let alone run; a router's declared guard string is P-05's and P-02's,
 never this module's; and ``runtime`` is P-02's.
 """
@@ -142,7 +176,9 @@ from gebra.verify.graph import (
     SENTINEL_VERTICES,
     START_VERTEX,
     GraphModel,
+    LevelDocument,
     build_graph_model,
+    document_levels,
     ledger_sort_key,
 )
 from gebra.verify.locations import DataflowLocation
@@ -183,8 +219,9 @@ class _Contracts:
             $\\Sigma$, which is the ``k ∉ K: continue`` test of §4.4 Step 4 ("Σ-membership is
             P-03's finding", never P-04's).
         universe: $\\top = \\Sigma$ — the ⊤-initialization value, and the empty meet.
-        boundary: $I_0$ — the keys ``state`` declares ``optional: true`` (§4.2 "Graph
-            inputs"), treated as written at ``START``.
+        boundary: $I_0$ — the keys ``state`` declares ``optional: true`` or, from ir 1.2,
+            ``managed: true`` (§4.2 "Graph inputs and managed keys" — DEC-40), treated as
+            written at ``START``.
         reads: Vertex → its declared reads, deduplicated and ordered. Sentinels and carried
             phantoms are absent, which is their empty contract.
         writes: Vertex → its declared writes as a bitset, $\\Sigma$-restricted. ``__start__``
@@ -202,8 +239,8 @@ class _Contracts:
     writers: Mapping[str, frozenset[str]]
 
 
-def _contracts(ir: WorkflowIR, graph: GraphModel) -> _Contracts:
-    """Read §4.4 Step 1 off the IR (ledger §2–§3).
+def _contracts(ir: LevelDocument, graph: GraphModel) -> _Contracts:
+    """Read §4.4 Step 1 off one level of the IR (ledger §2–§3).
 
     ``reads(v) := set(v.annotations.input or [])`` and the same for ``output`` — "absent ≡ ∅
     (omit-normalized)", so a node with no annotations at all has an empty contract rather than
@@ -211,6 +248,16 @@ def _contracts(ir: WorkflowIR, graph: GraphModel) -> _Contracts:
     finding: it is kept in :attr:`_Contracts.reads` so §4.4 Step 4's ``continue`` is a visible
     step rather than a silent filter, and it is dropped from the write bitsets, where it could
     only ever be a bit with no key.
+
+    The boundary is §4.4 Step 1's ``I0 := {k ∈ K : ir.state[k].optional == true or
+    ir.state[k].managed == true}`` — a key flagged ``managed: true`` (ir ≥ 1.2 — DEC-40: a value
+    the substrate computes for every task) is treated as written at ``START`` "whatever the
+    declared ``output`` lists say" (§4.2). Nothing else of Step 1 moves: ``writes(v)`` reads the
+    declared ``output`` as declared, so a declared upstream writer of a managed key is in $W_k$
+    and rides ``satisfied_by`` beside ``START``, exactly as an upstream writer of a graph input
+    does (whether such a write is sound is P-03's to judge). No extraction in this build writes
+    the flag; a document that carries it is read so. ``ir`` is one level (§0.3 — DEC-39): its
+    own Σ is $K$ and its own flags are $I_0$.
     """
     declared = ir.state or {}
     keys = tuple(sorted(declared, key=ledger_sort_key))
@@ -218,7 +265,7 @@ def _contracts(ir: WorkflowIR, graph: GraphModel) -> _Contracts:
     universe = (1 << len(keys)) - 1
     boundary = 0
     for key, field in declared.items():
-        if not isinstance(field, str) and field.optional:
+        if not isinstance(field, str) and (field.optional or field.managed):
             boundary |= bit[key]
 
     reads: dict[str, tuple[str, ...]] = {}
@@ -275,12 +322,12 @@ def check_dataflow_completeness(
 
     Args:
         ir: A validated workflow IR. Only the fields §4.3 lists are read.
-        model: A pre-built model of the *same* ``ir``, when a caller already has one —
-            ``verify()`` builds one model per convention and hands it to every topology-facing
-            validator, and two builds of one IR are equal values, so sharing changes no result.
-            It must be built with ``carry_unresolved_references=True``, which is P-04's own
-            §0.3 degradation convention; a model built the other way is P-01's or P-06's and is
-            refused rather than silently mis-analysed.
+        model: A pre-built model of the *same* ``ir``'s top level, when a caller already has
+            one — two builds of one IR are equal values, so sharing changes no result. It must
+            be built with ``carry_unresolved_references=True``, which is P-04's own §0.3
+            degradation convention; a model built the other way is P-01's or P-06's and is
+            refused rather than silently mis-analysed. Every other level's model is built
+            here, under the same convention.
 
     Returns:
         One :class:`~gebra.verify.report.PropertyReport`: ``pass`` with a
@@ -297,18 +344,33 @@ def check_dataflow_completeness(
     Raises:
         ValueError: if ``model`` was built without P-04's degradation convention.
     """
-    graph = _model_for(ir, model)
-    contracts = _contracts(ir, graph)
+    levels = document_levels(ir)
+    outcomes = [
+        _evaluate_level(
+            level.document,
+            _model_for(ir, model)
+            if position == 0
+            else build_graph_model(level.document, carry_unresolved_references=True),
+        )
+        for position, level in enumerate(levels)
+    ]
 
-    # Step 2 — D2 scope. The union is not decoration: `descendants` excludes its own source
-    # (VAL-03 mirrors `nx.descendants` there), and START is a member of its own closure here.
-    reach = graph.descendants(START_VERTEX) | {START_VERTEX}
-    outside, contained = _coverage_diagnostics(graph, reach, contracts)
-    arms = _send_arms(graph, reach)
-    payload = _payload_readers(graph, reach, contracts, arms)
-
-    inn = _fixpoint(graph, reach, contracts)
-    coverage, findings = _obligations(graph, reach, contracts, inn, arms)
+    # §0.3 (DEC-39): one property, one report — every level's findings merged and §4.4 Step 4's
+    # order (the reading node under the ledger §6 comparator, then the read key) applied once
+    # over the merged list, full-path ids making it total across levels; every node-quantified
+    # list — ``coverage`` and the three coverage-cost diagnostics — the union over levels under
+    # the same comparator. On one level each sort reproduces the order the level emitted.
+    findings = sorted(
+        (finding for outcome in outcomes for finding in outcome.findings),
+        key=lambda finding: _obligation_key(finding.location.node, finding.location.key),
+    )
+    coverage = sorted(
+        (entry for outcome in outcomes for entry in outcome.coverage),
+        key=lambda entry: _obligation_key(entry.node, entry.key),
+    )
+    outside = _union(outcome.outside for outcome in outcomes)
+    contained = _union(outcome.contained for outcome in outcomes)
+    payload = _union(outcome.payload for outcome in outcomes)
 
     if findings:
         primary, *rest = findings
@@ -348,6 +410,74 @@ def check_dataflow_completeness(
             payload_readers=payload or None,
         ),
     )
+
+
+# ── Per level (§0.3's subgraph-levels convention — ratified DEC-39, 2026-11-03) ──────────
+
+
+@dataclass(frozen=True)
+class _LevelOutcome:
+    """One level's Steps 1–4, ready to compose: its coverage, findings and three diagnostics.
+
+    Attributes:
+        coverage: The level's decided (reachable reader, read key) entries, in Step 4's order.
+        findings: The level's violated obligations, in Step 4's order, not yet packaged.
+        outside: The level's ``outside_static_coverage`` members (ledger order, display).
+        contained: The level's ``contained_readers`` members (ledger order, display).
+        payload: The level's ``payload_readers`` members (ledger order, display).
+    """
+
+    coverage: tuple[DataflowCoverage, ...]
+    findings: tuple[_Finding, ...]
+    outside: tuple[str, ...]
+    contained: tuple[str, ...]
+    payload: tuple[str, ...]
+
+
+def _evaluate_level(document: LevelDocument, graph: GraphModel) -> _LevelOutcome:
+    """§4.4 Steps 1–4 over one level, as over a document — the pre-1.2 analysis, with managed
+    keys added to $I_0$.
+
+    The level is read as a separately extracted child is read (§0.3): its own Σ as $K$, its own
+    ``optional`` and (ir ≥ 1.2 — DEC-40) ``managed`` flags as $I_0$, its own nodes' declared
+    reads and writes, its own START and paths. So a child's reader is decided over the child's
+    START-paths and the child's writers alone; a key of the enclosing level's Σ is no key here,
+    and two Σ entries of one name at two levels are two keys. What flows between levels is P-10's
+    to read, never this section's.
+    """
+    contracts = _contracts(document, graph)
+
+    # Step 2 — D2 scope. The union is not decoration: `descendants` excludes its own source
+    # (VAL-03 mirrors `nx.descendants` there), and START is a member of its own closure here.
+    reach = graph.descendants(START_VERTEX) | {START_VERTEX}
+    outside, contained = _coverage_diagnostics(graph, reach, contracts)
+    arms = _send_arms(graph, reach)
+    payload = _payload_readers(graph, reach, contracts, arms)
+
+    inn = _fixpoint(graph, reach, contracts)
+    coverage, findings = _obligations(graph, reach, contracts, inn, arms)
+    return _LevelOutcome(
+        coverage=tuple(coverage),
+        findings=tuple(findings),
+        outside=outside,
+        contained=contained,
+        payload=payload,
+    )
+
+
+def _obligation_key(node: str, key: str) -> tuple[bytes, bytes]:
+    """§4.4 Step 4's order for one (reader, key) obligation — the ledger §6 comparator on both.
+
+    The outer loop of :func:`_obligations` is the readers in ledger §6 order and the inner one
+    ``sorted(reads(v))`` under the same comparator, so this key reproduces a level's own order
+    and orders the merged list of every level's obligations once (§0.3 — DEC-39).
+    """
+    return ledger_sort_key(node), ledger_sort_key(key)
+
+
+def _union(lists: Iterable[tuple[str, ...]]) -> tuple[str, ...]:
+    """A union of levels' node lists, in ledger §6 order — §0.3's set-valued composition."""
+    return tuple(sorted({member for group in lists for member in group}, key=ledger_sort_key))
 
 
 def _coverage_diagnostics(
@@ -493,10 +623,11 @@ def _payload_readers(
 
 
 def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
-    """The graph P-04 runs on — §4.4 Step 0, with §0.3's local degradation convention.
+    """The top level's graph P-04 runs on — §4.4 Step 0, with §0.3's degradation convention.
 
     Building it here rather than taking one is the default because a validator handed no model
-    must still work; taking one is what lets ``verify()`` pay for the build once.
+    must still work; taking one lets a caller that already built the top level's model pay for
+    the build once.
 
     The guard is the mirror of P-01's and is deliberately stated as a question about the
     *references*, not about :attr:`~gebra.verify.graph.GraphModel.carried`: on clean topology

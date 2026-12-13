@@ -87,7 +87,7 @@ tests.
 
 | Capability | Status | Notes |
 |---|---|---|
-| `gebra.extract()` over a `StateGraph`, a compiled graph or an LCEL `Runnable` | available | `ir_version` 1.0; a router whose targets are decided at run time makes the document 1.1, which this build extracts, verifies, snapshots, diffs and draws — the `dynamic` edge, read on every surface since `0.1.0`; a compiled `StateGraph` mounted as a node makes it 1.2, that graph's nodes and edges written under the node, where no property check, diff or diagram reads them |
+| `gebra.extract()` over a `StateGraph`, a compiled graph or an LCEL `Runnable` | available | `ir_version` 1.0; a router whose targets are decided at run time makes the document 1.1, which this build extracts, verifies, snapshots, diffs and draws — the `dynamic` edge, read on every surface since `0.1.0`; a compiled `StateGraph` mounted as a node makes it 1.2, that graph's nodes and edges written under the node, which every property check reads as a level of its own and no diff or diagram reads |
 | The IR models, canonical serialization and the `graph_version` digest | available | documents at `ir_version` 1.0, 1.1 and 1.2 load, canonicalize and digest — 1.2 adds subgraph levels, barriers and the catalog slots; of those, `gebra.extract()` writes the subgraph levels alone (the row above); surface frozen, 1.2 an additive minor — [IR-MODELS-FREEZE.md](docs/governance/IR-MODELS-FREEZE.md) |
 | Node contracts: `@gebra.contract`, the `gebra.toml` sidecar, inference and their precedence | available | every inferred or defaulted slot carries a warning saying so |
 | The property validators — P-01, P-02, P-04, P-06, P-08 — and `verify()` | available | surface frozen — [VALIDATOR-API-FREEZE.md](docs/governance/VALIDATOR-API-FREEZE.md) |
@@ -398,7 +398,7 @@ the repository documents worth reading beside them:
 - [Adopter guide](docs/guides/adopter-guide.md) — five shapes an existing agent uses and what
   to write for each: a loop bounded only by the recursion limit (`gebra.recursion_limit` and the
   sidecar's `[runtime]` table), a compiled graph mounted as a node (what the document
-  carries of it, and that no property checks it), a key a `Send` hands its target (P-04's `payload_readers`), a
+  carries of it, and how each property checks its level), a key a `Send` hands its target (P-04's `payload_readers`), a
   router keyed by an `Enum`, and an approval gate whose bypass a P-04 token turns into a
   finding — with what that pass does not show.
 - [CLI reference](docs/reference/cli.md) — the five verbs, every flag each one takes, how an

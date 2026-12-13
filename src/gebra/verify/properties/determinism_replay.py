@@ -9,11 +9,21 @@ and carries the mandatory provider caveat, and a fail is an advisory diagnostic,
 to a gate failure only under ``--gebra-strict`` (§0.2).
 
 The check is C(n)-local by construction (§8.3 "Fields read"): ``nodes[].id``,
-``nodes[].annotations.deterministic`` and ``nodes[].annotations.effect``, and nothing else.
+``nodes[].annotations.deterministic`` and ``nodes[].annotations.effect`` at every level — a
+node's ``subgraph`` followed only to find the levels — and nothing else.
 ``edges[]``, ``state`` and ``runtime`` are never read — §8.7 states the negative deliberately
-("the validator must not couple to topology"), which is why this module imports no graph
-machinery at all and why P-08 needs none of VAL-03's. Complexity is O(|V| log |V|), the log
-factor coming from the defensive canonical sort alone (§8.5).
+("the validator must not couple to topology"), which is why this module builds no graph and
+needs none of VAL-03's analyses. Complexity is O(|V| log |V|), the log factor coming from the
+defensive canonical sort alone (§8.5).
+
+**Every level is read, and only its nodes matter** (ir 1.2 — §0.3's subgraph-levels convention;
+ratified DEC-39, 2026-11-03). Every section evaluates every level as it evaluates a document, and
+a C(n)-local check evaluates a level by visiting that level's nodes; so a determinism claim
+declared on a node of a mounted graph's level is checked like any other, the levels enumerated by
+the shared :func:`~gebra.verify.graph.document_levels` and nothing of the topology read. One
+property is still one report: the findings and claims of every level are ordered once, by the
+canonical node order, over the merged list. A document with no ``subgraph`` member has one level,
+and nothing here moves.
 
 The coherence conditions are Appendix B §B.2, in the order §8.4 evaluates them:
 
@@ -43,6 +53,7 @@ from typing import Final
 from gebra.ir import Node, WorkflowIR
 from gebra.verify.base import ConditionId, PropertySlug
 from gebra.verify.conditions import emit_co_failure, emit_failure
+from gebra.verify.graph import document_levels
 from gebra.verify.locations import DeterminismNodeLocation
 from gebra.verify.registry import register_validator
 from gebra.verify.report import CoFailure, PropertyReport
@@ -87,7 +98,8 @@ def check_determinism_replay(ir: WorkflowIR) -> PropertyReport:
     carries no claim and therefore no obligation — it is skipped, not recorded.
 
     Args:
-        ir: A validated workflow IR. Only ``nodes[]`` is read.
+        ir: A validated workflow IR. Only ``nodes[]`` is read — every level's, a carrier's
+            ``subgraph`` followed only to enumerate the levels (§0.3 — DEC-39).
 
     Returns:
         One :class:`~gebra.verify.report.PropertyReport`: ``pass`` with a
@@ -99,7 +111,12 @@ def check_determinism_replay(ir: WorkflowIR) -> PropertyReport:
     claims: list[DeterminismClaim] = []
     findings: list[tuple[ConditionId, DeterminismNodeLocation]] = []
 
-    for node in _canonical_order(ir.nodes):
+    # §0.3 (DEC-39): every level is read as a document, and the check is C(n)-local, so a level
+    # contributes exactly its own nodes; one canonical sort over the nodes of every level is
+    # both each level's order and the once-applied order over the merged findings and claims
+    # (full-path ids make it total across levels). One level: exactly the pre-1.2 pass.
+    nodes = [node for level in document_levels(ir) for node in level.document.nodes]
+    for node in _canonical_order(nodes):
         annotations = node.annotations
         declared = annotations.deterministic if annotations is not None else None
         if declared is None or declared is False:

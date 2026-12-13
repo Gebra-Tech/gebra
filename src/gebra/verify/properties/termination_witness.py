@@ -102,6 +102,43 @@ scan below reads ``ConditionalEdge`` instances only, and the multigraph key stay
 authored. A static cycle beside such an edge is still exactly as witnessed or unwitnessed as it
 was: the skip adds no coverage and removes none.
 
+**Every level is checked as a document of its own, and the record composes by rule** (ir 1.2 —
+§0.3's subgraph-levels convention; ratified DEC-39, 2026-11-03). A carrier that expands a mounted
+graph (``nodes[].subgraph``) is one vertex of its own level; its subdocument is a level with its
+own START and END, edges, Σ, ``variant`` declarations and ``runtime``, and Steps 0–5 run at every
+level exactly as over a document (:func:`~gebra.verify.graph.document_levels`: the top level
+first, then each subdocument recursively). No edge joins two levels, so a cycle never crosses one,
+and the carrier's interior never enters the enclosing level's $G$ — a cyclic child is witnessed,
+or not, at its own level, and its carrier's own verdict is what it would be without the interior.
+§0.3 rules the composition member by member: every level's findings merged and §2.3's merged
+ordering rule applied once; the inventory's form-(a) and form-(c) entries the union over levels;
+the ``certificate`` one topological order of the union of the levels' residuals — ``"START"``
+first, each level's residual in its own order, levels in evaluation order, ``"END"`` last; and the
+``cycles`` census present iff every level's census is exhaustive and their total is ≤ $B$, else
+omitted with one ``cycle-census-capped`` note. Where §0.3 names no order this card reads one
+(PD-111; FIDELITY-MATRIX §5): levels in evaluation order are a depth-first pre-order with sibling
+carriers in ledger order; a one-level document keeps the certificate it always had (13 committed
+1.0/1.1 certificates are not ``START…END`` bracketed); the inventory union is ordered by form, (a)
+< (c) < (b), then by level, then by each level's own append order; and the notes compose block by
+block — every level's Step-2 notes in evaluation order, then every level's Step-5 notes sorted
+once by node tuple, so a strict promotion follows the merged finding order. A level's P-01-clean
+precondition is its own (§0.3): where P-01 fails at some level, this report is a best-effort
+diagnostic, and the run report's ``best_effort``, keyed on P-01's one outcome over every level,
+does not say which level. **Form (b) across levels** is §0.3's one stated exception, a
+declaration-scope rule: a level that declares no ``runtime.recursion_limit`` of its own reads the
+nearest enclosing level's declaration as its form-(b) witness (T-W-SPEC §2.2 states the level
+reading of "the graph"), the inventory entry listed once, at the level that declares it, and the
+SCCs it alone covers at a level beneath riding the WARNING-grade note under full-path ids — a
+claim about what the definition carries, never about the budget a run applies.
+
+**A managed key is a Σ key, and the flag is no witness** (ir 1.2 — §2.3's ``state`` row;
+T-W-SPEC §2.1; ratified DEC-40, 2026-11-10). A ``state`` entry flagged ``managed: true`` is a
+candidate counter key (form (a)) and variant key (form (c)) under exactly the tests any Σ key
+meets — a recognized guard over a managed ``int`` key with a wired exit discharges as over any Σ
+``int`` — while the flag itself contributes no witness of any form and is never form (b): a
+managed key that no guard or ``variant`` names leaves its cycle as unwitnessed as any other. No
+extraction in this build writes the flag; a document that carries it is read so.
+
 **The P-01-clean precondition, and the hard model boundary on dirty topology.** §0.3 defines
 P-02 results only over P-01-clean topology; its named degradation convention is "P-02's
 ``resolve`` would carry a dangling vertex", which is ``carry_unresolved_references=True`` —
@@ -120,7 +157,9 @@ is a validated :class:`~gebra.ir.WorkflowIR` and the output is structured values
 ``edges[].{kind, from, condition, path_map}`` (through the shared model and the §3 recognizer —
 a guard string is matched against a grammar, never parsed as Python, never evaluated),
 ``state`` (key membership and declared types), ``runtime.recursion_limit`` and
-``nodes[].annotations.variant`` — §2.3's field list exactly.
+``nodes[].annotations.variant`` — §2.3's field list exactly — at every level, and
+``nodes[].subgraph`` only to enumerate the levels. ``nodes[].barriers`` contributes no member to
+$G$ and an edge's ``codomain`` narrows nothing (§0.3 — DEC-40); neither is read.
 """
 
 from __future__ import annotations
@@ -129,7 +168,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from gebra.ir import ConditionalEdge, WorkflowIR
+from gebra.ir import ConditionalEdge, RecursionLimit, WorkflowIR
 from gebra.verify.base import ConditionId, PropertySlug, to_display
 from gebra.verify.conditions import emit_co_failure, emit_failure, emittable_condition
 from gebra.verify.graph import (
@@ -137,8 +176,11 @@ from gebra.verify.graph import (
     SENTINEL_VERTICES,
     START_VERTEX,
     GraphModel,
+    Level,
+    LevelDocument,
     build_graph_model,
     canonical_rotation,
+    document_levels,
     ledger_sort_key,
 )
 from gebra.verify.guards import CounterQualification, qualify_counter_guard
@@ -209,7 +251,11 @@ def check_termination_witness(ir: WorkflowIR, *, model: GraphModel | None = None
     and run Tarjan pass #2 (Steps 3–4, :func:`_residual`); extract one representative
     witness-free cycle per surviving non-trivial SCC via Lemma 3 (Step 5,
     :func:`_first_back_edge_cycle`), gated by the §2.4 blanket profile; and, on a pass,
-    emit the inventory, the acyclicity certificate and the capped census (Step 6).
+    emit the inventory, the acyclicity certificate and the capped census (Step 6). Steps 0–5
+    run at every level of the document (:func:`_evaluate_level`), and the findings, notes,
+    inventory, certificate and census compose over the levels as §0.3's subgraph-levels
+    convention rules them (DEC-39) and, where it names no order, as PD-111 reads it; a
+    document with no ``subgraph`` member has one level, and its record is exactly what it was.
 
     This is P-02's **record**, and it is the same record under every gate policy: §2.4 takes
     no strict parameter and §0.2 has promotion change the gate, never the record. §6.1's
@@ -218,12 +264,12 @@ def check_termination_witness(ir: WorkflowIR, *, model: GraphModel | None = None
 
     Args:
         ir: A validated workflow IR. Only the fields §2.3 lists are read.
-        model: A pre-built model of the *same* ``ir``, when a caller already has one —
-            ``verify()`` builds one model per convention and hands it to every
-            topology-facing validator, and two builds of one IR are equal values, so sharing
-            changes no result. It must be built with ``carry_unresolved_references=True``,
-            which is P-02's own §0.3 degradation convention; a model built the other way is
-            P-01's or P-06's and is refused rather than silently mis-analysed.
+        model: A pre-built model of the *same* ``ir``'s top level, when a caller already has
+            one — two builds of one IR are equal values, so sharing changes no result. It must
+            be built with ``carry_unresolved_references=True``, which is P-02's own §0.3
+            degradation convention; a model built the other way is P-01's or P-06's and is
+            refused rather than silently mis-analysed. Every other level's model is built
+            here, under the same convention.
 
     Returns:
         One :class:`~gebra.verify.report.PropertyReport`: ``pass`` with a
@@ -236,18 +282,117 @@ def check_termination_witness(ir: WorkflowIR, *, model: GraphModel | None = None
     Raises:
         ValueError: if ``model`` was built without P-02's degradation convention.
     """
-    graph = _model_for(ir, model)
+    levels = document_levels(ir)
+    outcomes = [
+        _evaluate_level(
+            level,
+            _model_for(ir, model)
+            if position == 0
+            else build_graph_model(level.document, carry_unresolved_references=True),
+        )
+        for position, level in enumerate(levels)
+    ]
+
+    # §0.3 (DEC-39): every level's findings merged, and §2.3's merged ordering rule — the
+    # anchor SCC's sorted node tuple, then the condition ID — applied once over the merged list;
+    # full-path ids make the key total across levels. The notes compose block by block, as
+    # P-01's findings do (§0.3 names no order for them; this card's reading): every level's
+    # Step-2 notes in evaluation order, then every level's Step-5 blanket notes merged and
+    # sorted once by their SCC's node tuple — §2.4 Step 5's own order, now over every level, so
+    # a strict gate's promotions follow the order its findings would have. One level: as before.
+    findings: list[_Finding] = [finding for outcome in outcomes for finding in outcome.findings]
+    blanket = sorted(
+        (keyed for outcome in outcomes for keyed in outcome.blanket_notes),
+        key=lambda keyed: keyed[0],
+    )
+    notes: list[WitnessNote] = [
+        *(note for outcome in outcomes for note in outcome.notes),
+        *(note for _, note in blanket),
+    ]
+
+    if findings:
+        findings.sort(key=lambda finding: finding[:2])
+        (_, primary_condition, primary_location), *rest = findings
+        co_failures: tuple[CoFailure, ...] = tuple(
+            emit_co_failure(PROPERTY_SLUG, other_condition, other_location)
+            for _, other_condition, other_location in rest
+        )
+        return PropertyReport.failing(
+            PROPERTY_SLUG,
+            emit_failure(
+                PROPERTY_SLUG,
+                primary_condition,
+                primary_location,
+                co_failures=co_failures or None,
+                notes=tuple(notes) or None,
+            ),
+        )
+
+    census = _composed_census(tuple(outcome.graph for outcome in outcomes))
+    if census is None:
+        notes.append(WitnessNote(kind="cycle-census-capped"))
+    return PropertyReport.passing(
+        PROPERTY_SLUG,
+        TerminationWitness(
+            kind="termination",
+            inventory=_composed_inventory(outcomes),
+            certificate=_composed_certificate(tuple(outcome.residual for outcome in outcomes)),
+            notes=tuple(notes),
+            cycles=census,
+        ),
+    )
+
+
+# ── Per level (§0.3's subgraph-levels convention — ratified DEC-39, 2026-11-03) ──────────
+
+
+@dataclass(frozen=True)
+class _LevelOutcome:
+    """What one level's Steps 0–5 hand the composition: its graph, residual, findings, notes.
+
+    Attributes:
+        graph: The level's own label-expanded model (Step 0) — what its census runs over.
+        residual: The level's element residual $G \\setminus (S_a \\cup S_c)$ (Steps 3–4) — what
+            its share of the certificate is a topological order of.
+        findings: The level's D4 and residual-SCC findings, keyed for §2.3's merged order.
+        notes: The level's Step-2 notes in emission order (qualification near-misses, a
+            variant key outside Σ, an unjustified declaration made at this level).
+        blanket_notes: The level's Step-5 WARNING-grade notes, each keyed by its SCC's sorted
+            node tuple for the merge across levels.
+        inventory: The level's inventory in §2.4's append order: (a), then (c), then the (b)
+            entry of a declaration made at this level (§0.3: "listed once, at the level that
+            declares it").
+    """
+
+    graph: GraphModel
+    residual: GraphModel
+    findings: tuple[_Finding, ...]
+    notes: tuple[WitnessNote, ...]
+    blanket_notes: tuple[tuple[tuple[bytes, ...], WitnessNote], ...]
+    inventory: tuple[WitnessInventoryEntry, ...]
+
+
+def _evaluate_level(level: Level, graph: GraphModel) -> _LevelOutcome:
+    """§2.4 Steps 1–5 over one level, as over a document — the pre-1.2 check, with §0.3's
+    form-(b) declaration-scope rule added.
+
+    The level is read as a separately extracted child is read (§0.3): its own edges and guards,
+    its own Σ for counter-key membership and typing, its own nodes' ``variant`` declarations,
+    its own ``runtime.recursion_limit`` — and, where it declares none, the nearest enclosing
+    level's declaration as its form-(b) witness (:func:`_assemble`). On a one-level document
+    this is exactly the check every 1.0 and 1.1 document has always had.
+    """
     dominators = _dominators(graph)
-    assembly = _assemble(ir, graph, dominators)
+    assembly = _assemble(level, graph, dominators)
 
     residual = _residual(graph, assembly.discharged_edges, assembly.discharged_nodes)
     findings: list[_Finding] = list(assembly.findings)
-    notes = list(assembly.notes)
+    blanket_notes: list[tuple[tuple[bytes, ...], WitnessNote]] = []
 
     d4_sources = {location.guard_edge.source for _, _, location in assembly.findings}
     # §2.4 Step 5: "for K in residual ordered by sorted node tuple" — the iteration order is
-    # normative for the blanket notes (nothing re-sorts them later) and harmless extra
-    # determinism for the findings, which the merged key below orders again.
+    # normative for the blanket notes (the merge over levels keeps that order) and harmless
+    # extra determinism for the findings, which the merged key orders again.
     surviving = sorted(
         (residual.components.members[index] for index in residual.components.nontrivial),
         key=lambda group: tuple(ledger_sort_key(member) for member in group),
@@ -268,52 +413,101 @@ def check_termination_witness(ir: WorkflowIR, *, model: GraphModel | None = None
             # profile's note *and* the strict row's finding are the same $K$), `false` in the
             # third. The `false` is the one spelling not emitted: §2.3's fail shape omits the
             # member, every residual-SCC fixture omits it, and `exclude_none` drops `None`
-            # but not `False` — see P02SccLocation, which rules exactly this.
+            # but not `False` — see P02SccLocation, which rules exactly this. On a level that
+            # reads an enclosing declaration the blanket is that declaration (§0.3), and the
+            # SCC it alone covers rides the WARNING-grade note under its full-path ids.
             blanket_only=True if assembly.blanket else None,
         )
+        key = tuple(ledger_sort_key(member) for member in members)
         if assembly.blanket:
-            notes.append(
-                WitnessNote(
-                    kind="scc-covered-only-by-recursion-limit",
-                    severity="warning",
-                    locations=(location,),
-                )
+            note = WitnessNote(
+                kind="scc-covered-only-by-recursion-limit",
+                severity="warning",
+                locations=(location,),
             )
+            blanket_notes.append((key, note))
         else:
-            key = tuple(ledger_sort_key(member) for member in members)
             findings.append((key, CYCLE_WITHOUT_TERMINATION_WITNESS, location))
 
-    if findings:
-        findings.sort(key=lambda finding: finding[:2])
-        (_, primary_condition, primary_location), *rest = findings
-        co_failures: tuple[CoFailure, ...] = tuple(
-            emit_co_failure(PROPERTY_SLUG, other_condition, other_location)
-            for _, other_condition, other_location in rest
-        )
-        return PropertyReport.failing(
-            PROPERTY_SLUG,
-            emit_failure(
-                PROPERTY_SLUG,
-                primary_condition,
-                primary_location,
-                co_failures=co_failures or None,
-                notes=tuple(notes) or None,
-            ),
-        )
-
-    census = _capped_census(graph, CENSUS_CAP)
-    if census is None:
-        notes.append(WitnessNote(kind="cycle-census-capped"))
-    return PropertyReport.passing(
-        PROPERTY_SLUG,
-        TerminationWitness(
-            kind="termination",
-            inventory=assembly.inventory,
-            certificate=tuple(to_display(vertex) for vertex in residual.worklist_order),
-            notes=tuple(notes),
-            cycles=census,
-        ),
+    return _LevelOutcome(
+        graph=graph,
+        residual=residual,
+        findings=tuple(findings),
+        notes=tuple(assembly.notes),
+        blanket_notes=tuple(blanket_notes),
+        inventory=assembly.inventory,
     )
+
+
+#: §2.4's inventory append order as a sort rank: form (a), then (c), then (b). The union over
+#: levels (§0.3 — DEC-39) is sorted by this one rank, stably, so each form keeps its levels in
+#: evaluation order and each level's entries in the order its own Step 2 appended them.
+_FORM_RANK: Final[Mapping[str, int]] = {"a": 0, "c": 1, "b": 2}
+
+
+def _composed_inventory(outcomes: list[_LevelOutcome]) -> tuple[WitnessInventoryEntry, ...]:
+    """The pass witness's inventory over every level (§0.3; DEC-39).
+
+    Forms (a) and (c) "take the union over levels, each level contributing its own set and the
+    union sorted by the section's own comparator"; P-02's order is §2.4's append order — form
+    (a) entries in authored edge order, then form (c) in authored node order, then the form-(b)
+    blanket — which is what the corpus's ``positive-02`` inventory pins. A form-(b) entry is
+    listed once, at the level that declares it: a level reading an enclosing declaration
+    contributed none (:func:`_assemble`). On one level the sort is the identity.
+    """
+    entries = [entry for outcome in outcomes for entry in outcome.inventory]
+    return tuple(sorted(entries, key=lambda entry: _FORM_RANK[entry.form]))
+
+
+def _composed_certificate(residuals: tuple[GraphModel, ...]) -> tuple[str, ...]:
+    """The acyclicity certificate over every level (§2.4 Step 6; §0.3 — DEC-39).
+
+    One level: the level's own topological order of its residual, sentinels where Kahn's order
+    put them — the certificate every 1.0 and 1.1 document has always carried, so none moves.
+
+    More than one level: §0.3's composition rule verbatim — "one topological order of the union
+    of the levels' residuals $G \\setminus S$ … with the display sentinels written once —
+    ``"START"`` first, each level's residual in its own order with levels in evaluation order,
+    ``"END"`` last". It re-checks in $O(|N|+|E|)$ against that union with the sentinels
+    identified: no edge joins two levels, every edge out of a level's ``__start__`` and into its
+    ``__end__`` points forward once the shared sentinels stand first and last, and each level's
+    own order is a topological order of its residual without its sentinels.
+    """
+    if len(residuals) == 1:
+        return tuple(to_display(vertex) for vertex in residuals[0].worklist_order)
+    interior = tuple(
+        vertex
+        for residual in residuals
+        for vertex in residual.worklist_order
+        if vertex not in SENTINEL_VERTICES
+    )
+    return (
+        to_display(START_VERTEX),
+        *(to_display(vertex) for vertex in interior),
+        to_display(END_VERTEX),
+    )
+
+
+def _composed_census(graphs: tuple[GraphModel, ...]) -> CycleCensus | None:
+    """The optional census over every level (§2.5; T-W-SPEC §6.3; §0.3 — DEC-39).
+
+    §0.3: "the ``cycles`` census is present iff every level's census is exhaustive and their
+    total is ≤ $B$, and is otherwise omitted with one ``cycle-census-capped`` note". Each level
+    is enumerated under its own abort cap $B$ — a level whose count exceeds $B$ already exceeds
+    the total — and the union is ordered as one level's list is: shortest first, ties by the
+    ledger §6 comparator. On one level this is :func:`_capped_census` unchanged.
+    """
+    cycles: list[tuple[str, ...]] = []
+    for graph in graphs:
+        census = _capped_census(graph, CENSUS_CAP)
+        if census is None:
+            return None
+        cycles.extend(census.cycles)
+        if len(cycles) > CENSUS_CAP:
+            return None
+    # Each level's list is already in this order, so on one level the sort is the identity.
+    cycles.sort(key=lambda cycle: (len(cycle), tuple(ledger_sort_key(member) for member in cycle)))
+    return CycleCensus(exhaustive=True, cycles=tuple(cycles))
 
 
 # ── §6.1's third row: what a strict gate promotes, and under which name ──────────────────
@@ -394,10 +588,10 @@ def strict_promotions(report: PropertyReport) -> tuple[StrictPromotion, ...]:
 
     Returns:
         One :class:`StrictPromotion` per promotable location, in the order the record carries
-        them (the notes are emitted in §2.4 Step 5's sorted-node-tuple order, and nothing
-        re-sorts them). Empty whenever no blanket alone covers a cycle — which is every IR
-        with no justified ``recursion_limit``, and every IR whose element witnesses already
-        cover it.
+        them (the notes are emitted in §2.4 Step 5's sorted-node-tuple order — over every level
+        of a nested document, PD-111 — and nothing else re-sorts them). Empty whenever no
+        blanket alone covers a cycle — which is every IR with no justified
+        ``recursion_limit``, and every IR whose element witnesses already cover it.
 
     Raises:
         ValueError: if ``report`` is another property's, if it carries a WARNING-grade note
@@ -472,7 +666,7 @@ def _recorded_notes(report: PropertyReport) -> Iterator[WitnessNote]:
 
 
 def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
-    """The graph P-02 runs on — §2.4 Step 0, with §0.3's local degradation convention.
+    """The top level's graph P-02 runs on — §2.4 Step 0, with §0.3's degradation convention.
 
     The guard is P-04's, verbatim in structure, because the two properties share the carry
     convention: what distinguishes the two builds is a non-sentinel reference that was
@@ -631,13 +825,35 @@ class _Assembly:
         self.blanket: bool = False
 
 
-def _assemble(ir: WorkflowIR, graph: GraphModel, idom: dict[str, str]) -> _Assembly:
-    """Assemble $S$ per the discharge table — forms (a), (c), (b), in §2.4's own order.
+def _assemble(level: Level, graph: GraphModel, idom: dict[str, str]) -> _Assembly:
+    """Assemble one level's $S$ per the discharge table — forms (a), (c), (b), in §2.4's order.
 
     The inventory lists form-(a) entries in authored edge order, then form-(c) entries in
     authored node order, then the form-(b) blanket — the pseudocode's append order, which is
     what the corpus's ``positive-02`` (a) + (b) inventory pins.
+
+    Everything is the level's own (§0.3 — DEC-39): its edges, its Σ (two entries of one name at
+    two levels are two keys), its nodes' ``variant`` declarations. A ``state`` entry flagged
+    ``managed: true`` (ir ≥ 1.2 — DEC-40) is a member of $\\mathrm{keys}(\\Sigma)$ like any
+    other: a recognized guard over a managed ``int`` key with a wired exit is a form-(a) source
+    exactly as over any Σ ``int`` (:func:`~gebra.verify.guards.is_integer_compatible` reads
+    ``type`` and never the flag), and a ``variant`` naming the key is form (c) — while the flag
+    itself contributes no witness of any form and is never form (b) (§2.3's ``state`` row;
+    T-W-SPEC §2.1), so nothing below reads it.
+
+    **Form (b) across levels** — §0.3's one stated exception for the wedge sections, a
+    declaration-scope rule: "a ``runtime.recursion_limit`` declared at a level is declared for
+    that level and for every level beneath it that declares none, so a level that declares no
+    ``runtime.recursion_limit`` of its own reads the nearest enclosing level's declaration as its
+    form-(b) witness" (T-W-SPEC §2.2 states the level reading of "the graph"; §2.3's
+    ``runtime.recursion_limit`` row). A level's own declaration is read first, being the nearer.
+    The inventory entry is listed once, at the level that declares it: a level reading an
+    enclosing declaration adds no entry and no note — the declaration's own entry, or its
+    ``recursion-limit-without-justification`` note, is the declaring level's — and its SCCs that
+    blanket alone covers ride the WARNING-grade note in Step 5. Like every P-02 claim this is a
+    claim about what the definition carries, never about the budget a run applies.
     """
+    ir = level.document
     assembly = _Assembly()
     inventory: list[WitnessInventoryEntry] = []
 
@@ -733,8 +949,13 @@ def _assemble(ir: WorkflowIR, graph: GraphModel, idom: dict[str, str]) -> _Assem
                 WitnessNote(kind="variant-key-not-in-state", node=node.id, key=variant.key)
             )
 
-    limit = ir.runtime.recursion_limit if ir.runtime is not None else None
-    if limit is not None:
+    limit = _declared_limit(ir)
+    if limit is None:
+        # §0.3's declaration-scope rule: the nearest enclosing declaration, if any, is this
+        # level's form-(b) witness when justified — no entry and no note here (see above).
+        inherited = _nearest_enclosing_limit(level)
+        assembly.blanket = inherited is not None and bool(inherited.justification)
+    else:
         if limit.justification:
             assembly.blanket = True
             inventory.append(
@@ -756,6 +977,26 @@ def _assemble(ir: WorkflowIR, graph: GraphModel, idom: dict[str, str]) -> _Assem
 
     assembly.inventory = tuple(inventory)
     return assembly
+
+
+def _declared_limit(document: LevelDocument) -> RecursionLimit | None:
+    """A level's own ``runtime.recursion_limit`` declaration, or ``None`` (§2.3; ledger §1)."""
+    return document.runtime.recursion_limit if document.runtime is not None else None
+
+
+def _nearest_enclosing_limit(level: Level) -> RecursionLimit | None:
+    """The nearest enclosing level's declaration — §0.3's form-(b) declaration-scope rule.
+
+    Walks the enclosing documents innermost first and stops at the first that declares a
+    ``runtime.recursion_limit``, justified or not: that declaration is declared for every level
+    beneath it that declares none, so a farther one is never read past a nearer one. ``None`` at
+    the top level, and wherever no enclosing level declares one.
+    """
+    for document in reversed(level.enclosing):
+        declared = _declared_limit(document)
+        if declared is not None:
+            return declared
+    return None
 
 
 def _resolve(target: str) -> str:

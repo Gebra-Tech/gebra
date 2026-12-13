@@ -204,8 +204,11 @@ class Subject(RunReportModel):
     input_mode: Literal["extracted", "ir-document", "snapshot"]
     source: str
     #: The document's own ``ir_version`` stamp, verbatim — ``"1.0"``, ``"1.1"`` for a
-    #: document carrying a ``dynamic`` edge, or ``"1.2"`` for one carrying a 1.2 member, which no
-    #: validator reads (IR-SPEC §8; DEC-28, DEC-39). It is inside the
+    #: document carrying a ``dynamic`` edge, or ``"1.2"`` for one carrying a 1.2 member — each
+    #: read by the validators as PROPERTY-CATALOG-SPEC §0.3 rules it: every subgraph level
+    #: evaluated as a document of its own, a managed key in P-04's START-written set, the other
+    #: members carried and not read (IR-SPEC §8; DEC-28, DEC-39, DEC-40; no extraction in this
+    #: release writes ``managed``, ``barriers`` or ``codomain``). It is inside the
     #: ``graph_version`` hash scope (IR-SPEC §6.4), so it is part of the identity reported here,
     #: and it is read off the document rather than re-derived from its constructs: the stamp's
     #: relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10),
@@ -966,15 +969,17 @@ def _tool() -> Tool:
 def _subject(ir: WorkflowIR, reference: SubjectRef | None) -> Subject:
     """The §1.2 subject: the caller's label plus the IR's own identity.
 
-    Every admitted ``ir_version`` stamp is verified, a ``"1.2"`` document over its top level
-    alone: §0.3 has every section evaluate every subgraph level (DEC-39), which no validator in
-    this build does, nor does one read another 1.2 member. ``"1.1"`` — the ``dynamic`` edge kind
-    (ratified — DEC-28, 2026-08-09) — is read by every wedge validator under §0.3's one
-    convention (the shared model of :mod:`gebra.verify.graph` inserts no member for such an
-    edge and records its source), so nothing here keys on the stamp: the document's declaration
-    is carried into the report as identity, and what the validators dispatch on is the
-    construct, which is also what :mod:`gebra.snapshot` and :mod:`gebra.audit` key their own
-    declines on — one predicate, not two.
+    Every admitted ``ir_version`` stamp is verified. ``"1.2"`` is read as §0.3 rules it: every
+    section evaluates every subgraph level as a document of its own (DEC-39), P-04 reads a
+    ``managed`` key as written at START, and the other 1.2 members — ``barriers``, ``codomain``,
+    ``projection``, ``join_key`` — are carried and read by none of the five (DEC-39, DEC-40); no
+    extraction in this release writes ``managed``, ``barriers`` or ``codomain``.
+    ``"1.1"`` — the ``dynamic`` edge kind (ratified — DEC-28, 2026-08-09) — is read by every
+    wedge validator under §0.3's one convention (the shared model of :mod:`gebra.verify.graph`
+    inserts no member for such an edge and records its source), so nothing here keys on the
+    stamp: the document's declaration is carried into the report as identity, and what the
+    validators dispatch on is the construct, which is also what :mod:`gebra.snapshot` and
+    :mod:`gebra.audit` key their own declines on — one predicate, not two.
 
     Keying on the construct does not mean the stamp goes unchecked — it means it is checked
     once, earlier, and never here. §2.5 note 7 floors ``ir_version`` at the lowest minor a
@@ -1055,8 +1060,11 @@ def verify(ir: WorkflowIR, policy: RunPolicy | None = None) -> RunReport:
 
     Args:
         ir: A validated workflow IR at any admitted ``ir_version``. Each validator reads only
-            the fields its own §P-nn.3 I/O contract lists, of the document's top level: the
-            members ``"1.2"`` adds, a mounted graph's level among them, are read by none.
+            the fields its own §P-nn.3 I/O contract lists, at every level of the document — a
+            mounted graph's ``subgraph`` level evaluated as a document of its own
+            (PROPERTY-CATALOG-SPEC §0.3; DEC-39) — and of the other members ``"1.2"`` adds, P-04
+            reads ``managed`` (DEC-40) and none of the five reads the rest — readings of a
+            document that carries the member, which no extraction in this release writes.
         policy: The §0.2 strict-mode request and the caller's subject label. ``None`` is
             strict off over an unnamed in-process IR.
 

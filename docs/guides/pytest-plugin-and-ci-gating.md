@@ -804,11 +804,14 @@ and it is not the same answer as "every loop is bounded".
 not-implemented markers, which take no part in the exit code. A green run is green on the
 properties this release checks, and on no others.
 
-**A graph mounted as a node was read as one node.** Where extraction wrote the mounted graph's own
-nodes and edges into the document, no property read them, and nothing pytest prints says so. Give
-that graph's builder a marked function of its own.
+**A graph mounted as a node is read level by level, or not at all.** Where extraction wrote the
+mounted graph's own nodes and edges into the document, each property checks them as a level of
+their own, and a finding there names the node by its full path. Where extraction left the
+mounted graph as one node, its inside was not read; the extraction notes name each such graph
+one of extraction's two reads finds, and that list is a lower bound — a node with no note may
+still hold one. Give such a graph's builder a marked function of its own.
 
-The closing `gebra` section prints all of this but the last — the claim class and a witness summary for each
+The closing `gebra` section prints all of this — the claim class and a witness summary for each
 pass, every record of each failure, the not-checked markers, the strict policy in force with
 whatever it promoted, and the run's counts and exit code — with no flag, on every run, so a
 default `pytest` cannot show a row of green ticks and stay silent about the rest.

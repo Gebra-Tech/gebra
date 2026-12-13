@@ -233,7 +233,8 @@ it has any, and one of its note kinds is promotable at the gate.
 **P-04's coverage is one entry per obligation.** Eighteen `(reader, key)` pairs, each with the
 writers that cover it on every path. `replan reads replan_budget` is `covered by START` because
 `replan_budget` is one of this agent's four declared graph inputs, which §P-04 treats as written
-at the boundary (the IR-level criterion is `state[key].optional == true`, §4.2). Seven of the
+at the boundary (the IR-level criterion is `state[key].optional == true`, §4.2 — or, from
+`ir_version` 1.2, `managed == true`, which no extraction in this release writes). Seven of the
 eighteen rows are covered that way; the other eleven name writer nodes. A pass here is only as
 strong as the reads and writes the contracts declared — that is what DEFENSIBLE-A means, and the
 next section makes it concrete.

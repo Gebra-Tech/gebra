@@ -50,7 +50,7 @@ Over that graph, three kinds of declaration count as a bound (T-W §2):
 | Form | What you declare | Where you declare it | What it covers |
 |---|---|---|---|
 | **(a)** counter guard | a state key of declared type `int`, compared against an integer literal in a conditional edge's `condition`, where the comparison gates the branch that **stays in** the loop and some other label leaves it | `state` + `edges[].condition`/`path_map` | the gated label's edge — so every simple cycle running through that edge |
-| **(b)** justified limit | `runtime.recursion_limit`, whose `value` is the step budget and whose `justification` says why that number | `runtime` | every cycle at once — a blanket over the whole graph |
+| **(b)** justified limit | `runtime.recursion_limit`, whose `value` is the step budget and whose `justification` says why that number | `runtime` | every cycle at once — a blanket over the whole graph, and over each mounted graph's level beneath it that declares none |
 | **(c)** loop variant | a `variant: {key, measure}` annotation whose `key` is in `state` | `nodes[].annotations` | the annotated node — so every simple cycle running through it |
 
 The forms are ranked **(a) > (c) > (b)** by the strength of their evidence (T-W §2.4). Form (a)
@@ -73,7 +73,8 @@ edge for each form (a), a node for each form (c). P-02 deletes them and asks whe
 cyclic survives. Every simple cycle carries one of those **element** witnesses if and only if
 what remains is acyclic (T-W §5, Lemma 1), so the verdict is one pass over the residual graph
 and never an enumeration of cycles. (Form (b) names no element — it is a budget over the whole
-graph, and it is layered on top of that test rather than taking part in it.) Two consequences a reader meets in reports. Granularity is per **simple cycle**, not
+graph, or over a mounted graph's level, and it is layered on top of that test rather than
+taking part in it.) Two consequences a reader meets in reports. Granularity is per **simple cycle**, not
 per strongly connected component: a witnessed outer loop does not cover an unwitnessed inner one
 (DEC-05 D1), because deleting the outer loop's edge leaves the inner cycle standing. And the
 check stays linear on graphs whose cycle count is astronomically large, because it never counts
@@ -208,7 +209,10 @@ made it one.
 witness set is deleted, carrying the display sentinels `START` and `END` like every other path
 list in a report. A consumer verifies the whole verdict without trusting the checker: delete the
 inventory's elements from the document's own graph and confirm the order is topological. If it
-is, nothing cyclic survived, and by Lemma 1 that is exactly the property. Where a justified
+is, nothing cyclic survived, and by Lemma 1 that is exactly the property. Where the document
+carries a mounted graph's level, the graph to check against is every level's graph together,
+with the levels' `START`s read as one and their `END`s as one — the certificate then writes
+`START` first and `END` last, with each level's own order between them. Where a justified
 limit is the only cover for some region, that check reads differently and the note below flags
 exactly those regions: the witness set is then the blanket over every edge, so the graph being
 ordered is edgeless and any order orders it.
@@ -225,7 +229,9 @@ is a guard the grammar rejected outright — that case is silent by rule, and th
 census is present, `exhaustive` is `true` and `cycles` lists every simple cycle in the graph.
 That is the only value `exhaustive` takes: enumeration stops at cycle 17, because the cap is
 16 (DEC-11), and a run that hits the cap omits the list and leaves the `cycle-census-capped`
-note instead. There is no partial census. The census is a convenience for reading a report, not
+note instead. Over a document that carries mounted graphs' levels, the cap applies to the
+total of every level's cycles, so the note can also mean that each level's census completed
+and their sum passed 16. There is no partial census. The census is a convenience for reading a report, not
 part of the verdict — the verdict was already decided by the certificate.
 
 **The last line is the corpus's own claim, re-run.** `models_equivalent` is §0.3's comparison —
@@ -857,7 +863,8 @@ a limit without one does not load in the first place.
 
 ## A justified limit passes, and strict mode is where it bites
 
-Form (b) is a step budget for the whole graph rather than a bound on any particular loop. It is
+Form (b) is a step budget for the whole graph — or, declared on a mounted graph's builder, for
+that graph's level — rather than a bound on any particular loop. It is
 a real declaration — a `recursion_limit` with a justification is a person saying they have
 thought about it — so a region covered by it alone is neither a silent pass nor a failure. It
 passes, with the one WARNING-grade note, and a strict policy is where that becomes a gate
@@ -959,7 +966,14 @@ form (a) is recognized from. The declarations are `state` (whether a counter key
 an `int`, and whether a variant key exists), `runtime.recursion_limit` (form (b)) and
 `nodes[].annotations.variant` (form (c)) — §2.3's list exactly. Of the declared content in a
 document, that is all: effects, idempotency keys, determinism claims, declared inputs and
-outputs and every other annotation are read by other properties and not by this one.
+outputs and every other annotation are read by other properties and not by this one. In a
+document that carries a mounted graph's level (`ir_version` 1.2) the same list is read at
+every level, a node's `subgraph` followed only to find the levels; a node's `barriers` and an
+edge's `codomain` are not read (§0.3, DEC-40). A state key flagged `managed: true` is read as
+any other key — a recognized guard over a managed `int` with a wired exit is a form-(a)
+witness — and the flag itself is no witness of any form (§2.3; DEC-40). No extraction in
+this release writes the flag, a `barriers` member or a `codomain`, so these are the readings
+of a document that carries them.
 
 Two boundaries at the edges of that list. P-02's results are defined over **P-01-clean**
 topology (§0.3): a document with a dangling `path_map` target has a graph P-02 cannot trust, so
@@ -992,8 +1006,20 @@ each is something a passing witness records rather than checks:
 * **Step-budget adequacy.** Form (b)'s justification is human prose. It is recorded, never
   evaluated.
 
-In this release a graph mounted as a node is one node to this check: the level the document may
-carry under that node — its nodes, edges, state and `runtime` — is not read.
+**A mounted graph's level is checked as a graph of its own.** Where the document carries a
+mounted graph's own nodes and edges (`ir_version` 1.2), that level's cycles are found and
+witnessed — or not — at that level, with its own state and `runtime`: no edge joins two
+levels, so no cycle crosses one, and a loop inside a mounted graph that declares no bound
+fails here under its full-path ids (§0.3's subgraph-levels convention; DEC-39). One rule
+crosses levels, and only downward: a level that declares no `runtime.recursion_limit` of its
+own reads the nearest enclosing level's declaration as its form-(b) witness — a budget
+declared at a level is declared for every level beneath it that declares none — so its loops
+that budget alone covers pass with the same WARNING-grade note, under their full-path ids,
+and the inventory lists the declaration once, at the level that declares it (T-W-SPEC §2.2).
+Like every P-02 claim this is about what the definition declares, never about the budget a
+run applies. On such a document the certificate writes `START` first and `END` last with each
+level's own order between them, and the census is kept only while every level's is complete
+and their total is within the cap of 16.
 
 So the reading of a P-02 pass is "every simple cycle carries a declared bound", and the reading
 of a failure is "this cycle carries none" — a statement about the definition in front of you,

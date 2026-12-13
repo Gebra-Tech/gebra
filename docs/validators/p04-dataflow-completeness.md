@@ -5,7 +5,8 @@ whose declared read has never been supplied?**
 
 The quantifier is the whole property. For every node and every key that node declares it reads,
 *every* path from `START` to it must contain a **predecessor** that declares it writes that key — or
-the key must be a declared graph input, which counts as written at `START` (§4). The node's own
+the key must be a declared graph input — or, from `ir_version` 1.2, a key flagged `managed`,
+which no extraction in this release writes — which counts as written at `START` (§4). The node's own
 declaration does not count, and one covered path is not enough. (A path that enters the node through
 a `send` edge is the one exception: along it the node reads the payload that edge hands it rather
 than the graph state, so no write is required there — [a section
@@ -57,8 +58,11 @@ It is a description of the path the finding names.
 
 **Graph inputs are written at `START`.** A state key declared `optional: true` — meaning the key
 is a graph input *or carries a default* (IR-SPEC §2) — is supplied before any node runs, so it is
-treated as written at `START`. A witness row reading `satisfied_by: ["START"]` is that rule, and
-nothing else.
+treated as written at `START`. So is a key flagged `managed: true` (`ir_version` 1.2; DEC-40), a
+value the runtime computes for every task, such as a remaining-step budget, whatever the nodes'
+declared outputs say; no extraction in this release writes the flag, so this is the reading of a
+document that carries it. A witness row reading `satisfied_by: ["START"]` is one of those two
+rules, and nothing else.
 
 **Reads and writes are the declared annotations.** `annotations.input` and `annotations.output`,
 exactly; an absent annotation is an empty set rather than an unknown one.
@@ -89,7 +93,7 @@ P-04 has exactly one thing to say when a document does not satisfy the rule:
 
 | Condition | What it requires | Condition ID | Anchor |
 |---|---|---|---|
-| **write before read, on every path** | for every reachable node and every key it declares it reads, every `START`-path to that node contains a declared writer of the key — unless the key is a graph input; along a `send` edge the node reads its payload instead, and only its other in-edges are held to this | `read-key-never-written-on-path` | the reading node and the key, with one offending path |
+| **write before read, on every path** | for every reachable node and every key it declares it reads, every `START`-path to that node contains a declared writer of the key — unless the key is a graph input or a `managed` key; along a `send` edge the node reads its payload instead, and only its other in-edges are held to this | `read-key-never-written-on-path` | the reading node and the key, with one offending path |
 
 That one string is the whole P-04 vocabulary. It is in the frozen condition-ID registry and
 emittable by this release (§0.4) — a validator may not emit a string the registry does not hold,
@@ -195,13 +199,14 @@ property, and every consumer reads `kind` before anything else (§0.3).
 **`coverage` holds one row per discharged obligation** — per *(reachable reader, read key)* pair,
 not per node and not per key. `reserve_flight` reads two keys and so contributes two rows;
 `request` is read by three nodes and so appears three times. Six rows for a four-node graph is
-what a complete map looks like — but **an absent row is not evidence of anything**. Five
+what a complete map looks like — but **an absent row is not evidence of anything**. Four
 different things put a reader outside the map: it declares no reads, it is
 [not reachable from `START`](#the-p-01-boundary), the key it reads is not in the state schema
-at all, which is P-03's question and never raises a P-04 obligation (§4.4), it is a node of a
-mounted graph, whose level this release does not read ([below](#what-a-pass-does-not-claim)), or
+at all, which is P-03's question and never raises a P-04 obligation (§4.4), or
 it is entered only through a `send` edge, whose reads are payload reads — and that last one is named on
-`payload_readers` ([below](#a-send-target-reads-its-payload)).
+`payload_readers` ([below](#a-send-target-reads-its-payload)). A node of a mounted graph's
+level is not among them: its reads are decided at its own level and its rows are in the same
+map ([below](#what-a-pass-does-not-claim)).
 
 **`node` and `key` are the obligation.** Together they are the question P-04 asked: *when control
 arrives here, has this key been supplied?*
@@ -213,9 +218,11 @@ least one of them, which is precisely the every-path rule discharged. A single n
 means only that there happened to be one such writer, never that the writer dominates by some
 stronger argument.
 
-**`START` in `satisfied_by` means the graph-input rule.** `request` is the one key this fixture
-declares `optional: true`, so it is covered before any node runs. The sentinel is a display
-spelling in the report, never a node id you could route to.
+**`START` in `satisfied_by` means the graph-input rule** — or, for a key flagged `managed`, the
+managed-key rule above, beside any upstream node that declares the key among its outputs.
+`request` is
+the one key this fixture declares `optional: true`, so it is covered before any node runs. The
+sentinel is a display spelling in the report, never a node id you could route to.
 
 **The order of `coverage` is not part of the shape — but the order inside a row is compared.**
 The rows above are sorted; the fixture's own `expected:` block lists `reserve_flight`'s two keys
@@ -996,10 +1003,15 @@ wiring, re-run, and read the report you get then.
 
 ## What P-04 reads
 
-`entry`, `finish`, the **keys** of `state` and each key's `optional` flag, `nodes[].id`, each
-node's `annotations.input` and `annotations.output`, and each edge's `from`/`to`/`kind`/`path_map`
-(§4.3). That is the whole list, and everything else in a document is read by some other property or
-by none. Worth checking rather than believing:
+`entry`, `finish`, the **keys** of `state` and each key's `optional` flag — and, from
+`ir_version` 1.2, its `managed` flag — `nodes[].id`, each node's `annotations.input` and
+`annotations.output`, and each edge's `from`/`to`/`kind`/`path_map` (§4.3), at every level of
+the document, a node's `subgraph` followed only to find the levels. That is the whole list,
+and everything else in a document is read by some other property or by none — a node's
+`barriers` among them (§0.3, DEC-40; no extraction in this release writes `barriers` or
+`managed`, so those are the readings of a document that carries them). The example below
+checks the list on a flat corpus document; the level walk, the `managed` flag and the unread
+`barriers` are pinned by the test suite (`tests/verify/test_subgraph_levels.py`):
 
 <!-- gebra:example id=what-p04-reads -->
 ```python
@@ -1119,8 +1131,27 @@ directions.
   `state` does not carry raises no P-04 obligation; the mismatch is a schema-membership question,
   and P-03 is likewise not implemented in this release.
 
-In this release a graph mounted as a node is one node to this check: the level the document may
-carry under that node — its nodes, edges, state and `runtime` — is not read.
+**A mounted graph's level is decided as a graph of its own.** Where the document carries a
+mounted graph's own nodes and edges (`ir_version` 1.2), each of that level's readers is decided
+over that level's `START`-paths, its own state schema and its own `START`-written keys — its
+keys flagged `optional` or `managed` (no extraction in this release writes `managed`) — while
+the mounting node is a reader and writer of its
+own level by its own declared annotations, never by its inside (§0.3's subgraph-levels
+convention; DEC-39). Nothing is inferred across levels: a key of the level above is not a key of
+the mounted graph's level, even under the same name. One cost follows, and the ruling records
+it rather than reporting it: a mounted graph's `START`-written keys are its own flags — for a
+graph extracted from a single-schema builder, every key of its schema — while the mount
+supplies only the same-named keys of the level above, so where the mounted graph's level flags
+a key only it declares, a read of that key made before any node of that level writes it is
+reported by no level. Which
+keys a mount supplies is P-10's question, which no validator in this release answers.
+
+**A barrier target is read one in-edge at a time.** A node's `barriers` member (`ir_version`
+1.2; DEC-40) records each group of predecessors the builder declared into the node together,
+beside its ordinary in-edges; the document does not say whether the node waits on a group
+alone. P-04 does not read it, so a read of a key that only some members of a group write is reported as it would be
+without the member — a precision cost the ruling names and does not price. No extraction in
+this release writes the member, so this is the reading of a document that carries it.
 
 So the reading of a P-04 pass is "every declared read of the graph state is covered by a declared
 write on every route that can reach it", with the `send`-edge reads `payload_readers` names left

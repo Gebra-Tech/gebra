@@ -260,6 +260,41 @@ move the surface in §1 need no R-05 routing, exactly as before.
   no witness shape, location subtype, validator signature or exit-code rule changes; no property
   moved off `DeferredToPhase1`; and `report_format` stays `1.4` — the member is appended to the
   row VAL-17 opened (DEC-35 §3.3).
+- **VAL-18 (2026-12-12) — DEC-39's subgraph-levels convention and DEC-40's managed reading, with
+  no member moved.** The R-05-routed decisions are DEC-39 (IR-D4, ratified 2026-11-03) and DEC-40
+  (IR-D5, ratified 2026-11-10) — R-06 records whose catalog amendments were ratified under the
+  product owner's R-05 authority as well, vendored in the development-process repository's
+  `docs/decisions/`, PROPERTY-CATALOG-SPEC re-vendored in their commits. The normative text is
+  the catalog's §0.3 conventions "Subgraph levels", "Barriers", `codomain` and "Managed values",
+  P-01 §1.2, P-02 §2.3, P-04 §4.2–§4.4 and TERMINATION-WITNESS-SPEC §2.1–§2.2. DEC-39 §4 assigns
+  this card the levels convention and "no `report_format` row (asserted, not assumed)"; DEC-40
+  §4 assigns it the managed $I_0$ reading, nothing read for a barrier, and "no `report_format`
+  row" — so no PD-057-style latitude record is owed. What moved is what the five validators read
+  of an ir 1.2 document. Every `subgraph` level is evaluated as a document of its own and
+  composed into one report per property: findings merged and ordered once, the node-quantified
+  witness and diagnostic lists the union over levels, P-02's certificate and census composed by
+  rule, and a level declaring no `runtime.recursion_limit` reading the nearest enclosing level's
+  as its form-(b) witness. A `managed` key is in P-04's START-written set. `barriers`,
+  `codomain`, `projection` and `join_key` are read by none of the five. Every 1.0 and 1.1
+  document is read as before — every 1.0 and 1.1 corpus document and committed golden keeps
+  its reports byte for byte — and a 1.2 document's reports move only where it carries a
+  `subgraph` level or a `managed` key (conformance vector 16's P-04 read of a managed key
+  failed before this card and passes now). Nothing on the frozen surface moved. No field was
+  added, removed or retyped on an envelope or run-level model: the JSON schemas of `RunReport`
+  and `PropertyReport`, with every prose `description` set aside, are pinned unchanged by test
+  — the only schema text that moved is the docstrings of five witness models,
+  `WellFormednessWitness`, `TerminationWitness`, `CycleCensus`, `DataflowWitness` and
+  `RecursionLimitDecl`, which a schema carries as descriptions. No condition ID was added,
+  renamed or
+  reclassified; no registered validator's signature changed (`check_graph_well_formed(ir, *,
+  model=None)` and its three topology siblings, whose `model` is the top level's; P-08's
+  `check_determinism_replay(ir)`); no property moved off `DeferredToPhase1`; and
+  `report_format` stays `1.4`. The release's row, for `Subject.ir_version` admitting `"1.2"`
+  (DEC-35 §3.3 — the member moved at IR-09), is CLI-25's. Additive only: `build_graph_model`
+  accepts any level's document (`WorkflowIR | Subgraph`), and `gebra.verify.graph` gains `Level`,
+  `LevelDocument` and `document_levels` — the one enumeration of a document's levels in
+  evaluation order. No extraction in this build writes `managed`, `barriers` or `codomain`, so
+  those readings are of a document that carries the member.
 
 ## 5. D-12 promotion eligibility
 

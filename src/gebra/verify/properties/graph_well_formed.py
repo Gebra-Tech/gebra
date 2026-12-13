@@ -23,13 +23,37 @@ whole of $V$:
   ratified scope. A reference naming a *contained* id resolves like any other, and a dangling
   target sourced at a contained node is still this condition's finding, anchored at that edge.
 
+**Every level is checked as a document of its own** (ir 1.2 — §0.3's subgraph-levels convention;
+§1.2 as amended; ratified — DEC-39, 2026-11-03). A carrier that expands a mounted graph
+(``nodes[].subgraph``) is one vertex of its own level, and its subdocument is a level with its
+own ``entry``/``finish`` — its own START and END — its own $V$ and its own edges: the four
+conditions are evaluated at the top level first and then at each subdocument recursively
+(:func:`~gebra.verify.graph.document_levels`), the carrier's interior never entering the
+enclosing level's $G^*$. So a child's interior well-formedness is P-01's, anchored at the
+children's full-path ids — §1.2: "a carrier that expands it … has its interior well-formedness
+checked as a level of its own", the state crossing between the two levels staying P-10's — and a
+carrier that does not expand (``positive-03``, a 1.0 document) stays one opaque vertex whose
+interior no section reads. Every reference a level writes resolves against that level's own
+``nodes[]``: a child's edge naming a node of another level is that child level's condition-(iv)
+finding. One property is still one report: every level's findings are merged and the
+(iv)→(iii)→(i)→(ii) ordering of Step 5, with each block's comparator, is applied once over the
+merged list — full-path ids make the comparator total across levels — and on a pass each witness
+list is the union of the levels' own, sorted by the ledger §6 comparator, so the partition below
+holds over the union of every level's $V$ and a child's membership states the fact for its own
+level (``reachable_from_start`` means reachable from that level's START). A level's P-01-clean
+precondition is its own; the run report's ``best_effort`` stays keyed on this one outcome over
+every level. On a document with no ``subgraph`` member there is one level and nothing here moves.
+
 **A contained node answers through its containment root** (§0.3; ratified — DEC-33, 2026-09-06;
 PD-058). A node whose id has a proper path prefix, segment-wise over IR-SPEC §5.1's split-safe
 ``/``, that is itself a member of $V$ is a constituent of that root — an LCEL fragment's
-children mount by path containment and never by edge (INTROSPECTION-SPEC §5 rule 4), exactly as
-§1.2 already scopes a mounted subgraph to "one opaque vertex" — so conditions (i)–(iii) quantify
-over $V_{top} = \\{ n \\in V : n \\text{ is not contained} \\}$ and report nothing for a contained
-node, whose interior well-formedness is P-10's territory. The split is the shared model's
+children mount by path containment and never by edge (INTROSPECTION-SPEC §5 rule 4), the same
+relation §1.2 names for a carrier that does not expand — so conditions (i)–(iii) quantify over
+$V_{top} = \\{ n \\in V : n \\text{ is not contained} \\}$ and report nothing for a contained
+node, whose interior well-formedness is P-10's territory. The convention is read **within each
+level** over that level's own $V$: a child of a ``subgraph`` is not a member of the enclosing
+level's $V$ and is never contained in that sense, while an LCEL fragment mounted inside a child is
+contained at the child's level (§0.3; DEC-39). The split is the shared model's
 (:attr:`~gebra.verify.graph.GraphModel.top_level_nodes`), read here and by P-04 alike; $V$, $G^*$
 and Step 1 stay whole, which is why a mounted fragment's own sibling edge is not a condition-(iv)
 finding. The coverage cost is surfaced, never silent: the pass witness's optional
@@ -78,12 +102,14 @@ non-``V`` id can never leak into a passing witness's ``terminal_nodes``. §0.3 i
 that this convention is local — P-02 and P-04 carry the phantom instead — and that
 "cross-validator agreement on ill-formed input is NOT promised".
 
-Nothing here executes a node, calls a model, or opens a network connection (WA-07): the input
-is a validated :class:`~gebra.ir.WorkflowIR` and the output is structured values. P-01 reads
-``entry``, ``finish``, ``nodes[].id`` and ``edges[].{from,to,kind,path_map}`` and nothing else
-(§1.3 "Not read": ``state``, ``annotations``, ``runtime``, and ``condition`` router strings) —
-every one of them through the shared model. A fixture's ``source_snippet`` is never read, let
-alone run.
+Nothing here executes a node, calls a model, or opens a network connection (WA-07): the input is a
+validated :class:`~gebra.ir.WorkflowIR` and the output is structured values. P-01 reads ``entry``,
+``finish``, ``nodes[].id`` and ``edges[].{from,to,kind,path_map}`` at every level, and
+``nodes[].subgraph`` only to enumerate the levels — nothing else (§1.3 "Not read": ``state``,
+``annotations``, ``runtime``, and ``condition`` router strings; nor, from ir 1.2,
+``nodes[].barriers``, which contributes no member to $G^*$, or an edge's ``codomain`` — §0.3,
+DEC-40, members no extraction in this release writes) — every one of them through the shared
+model. A fixture's ``source_snippet`` is never read, let alone run.
 """
 
 from __future__ import annotations
@@ -99,6 +125,7 @@ from gebra.verify.graph import (
     GraphModel,
     UnresolvedReference,
     build_graph_model,
+    document_levels,
     ledger_sort_key,
 )
 from gebra.verify.locations import NodeLocation, P01EdgeLocation
@@ -141,52 +168,92 @@ EDGE_TARGET_UNDEFINED: Final[ConditionId] = "edge-target-undefined"
 #: which one is the primary is decided only after all four blocks are ordered (Step 5).
 _Finding = tuple[ConditionId, P01EdgeLocation | NodeLocation]
 
+#: Step 5's DEC-12 sort key for an F_iv finding: the source's resolvability in its level's
+#: $V \cup \{$``__start__``$\}$ first, then the ledger §6 bytes of ``(source, label ?? "",
+#: undefined_target)``.
+_IvKey = tuple[bool, bytes, bytes, bytes]
+
 
 # ── The check (§1.4) ─────────────────────────────────────────────────────────────────────
 
 
 def check_graph_well_formed(ir: WorkflowIR, *, model: GraphModel | None = None) -> PropertyReport:
-    """Check the four §1 conditions over ``ir``'s sentinel-augmented graph (§1.4).
+    """Check the four §1 conditions over every level's sentinel-augmented graph (§1.4; §0.3).
 
-    The five steps of the pseudocode, in order: build $G^*$ with the labels expanded and
+    The five steps of the pseudocode, in order, at every level of the document (§0.3's
+    subgraph-levels convention — DEC-39): build the level's $G^*$ with the labels expanded and
     condition (iv)'s unresolved references recorded (Step 1, VAL-03's
     :func:`~gebra.verify.graph.build_graph_model`); the condition-(iii) orphan scan under
-    Reading A (Step 2); one forward BFS for condition (i) — or, on a document with a reachable
+    Reading A (Step 2); one forward BFS for condition (i) — or, on a level with a reachable
     ``dynamic`` edge, DEC-28's over-approximation and the witness's ``dynamic_dependent``
     diagnostic (Step 3); one out-degree scan for condition (ii) (Step 4); and the root-cause
-    ordering (iv)→(iii)→(i)→(ii) that names the primary, or the pass witness whose three node
-    lists partition $V$ (Step 5). Steps 2–4 quantify over the shared model's $V_{top}$ (§0.3
-    containment convention — DEC-33); Steps 1 and 5's graph reads are over the whole of $V$.
+    ordering (iv)→(iii)→(i)→(ii) that names the primary, applied **once over the findings of
+    every level merged**, or the pass witness whose three node lists partition the union of
+    every level's $V$ (Step 5). Steps 2–4 quantify over each level's own $V_{top}$ (§0.3
+    containment convention — DEC-33, read within the level); Steps 1 and 5's graph reads are
+    over the whole of the level's $V$. A document with no ``subgraph`` member has one level,
+    and every step is exactly what it was.
 
     Args:
         ir: A validated workflow IR at any admitted ``ir_version``. Only ``entry``,
-            ``finish``, ``nodes[].id`` and ``edges[].{from,to,kind,path_map}`` are read (§1.3);
-            ``edges[].kind`` distinguishes ``dynamic`` (no target fields) from the other three.
-        model: A pre-built model of the *same* ``ir``, when a caller already has one —
-            ``verify()`` builds one model and hands it to every topology-facing validator, and
-            two builds of one IR are equal values, so sharing changes no result. It must be
-            built with ``carry_unresolved_references=False``, which is P-01's own §0.3
+            ``finish``, ``nodes[].id`` and ``edges[].{from,to,kind,path_map}`` are read (§1.3),
+            at every level — ``nodes[].subgraph`` is followed to enumerate the levels, and
+            nothing else of it is read; ``edges[].kind`` distinguishes ``dynamic`` (no target
+            fields) from the other three.
+        model: A pre-built model of the *same* ``ir``'s top level, when a caller already has
+            one — two builds of one IR are equal values, so sharing changes no result. It must
+            be built with ``carry_unresolved_references=False``, which is P-01's own §0.3
             degradation convention; a model carrying phantoms is P-02's or P-04's and is
-            refused rather than silently mis-analysed.
+            refused rather than silently mis-analysed. Every other level's model is built
+            here, under the same convention.
 
     Returns:
-        One :class:`~gebra.verify.report.PropertyReport`: ``pass`` with the 5-key
-        :class:`~gebra.verify.witnesses.WellFormednessWitness` plus its two optional members
-        when they are non-empty, or ``fail`` with the root-cause-ordered primary finding and
-        every further finding as a same-property ``co_failure`` (§0.3 packaging; findings are
-        never dropped).
+        One :class:`~gebra.verify.report.PropertyReport` over every level: ``pass`` with the
+        5-key :class:`~gebra.verify.witnesses.WellFormednessWitness` plus its two optional
+        members when they are non-empty, or ``fail`` with the root-cause-ordered primary
+        finding and every further finding as a same-property ``co_failure`` (§0.3 packaging;
+        findings are never dropped).
 
     Raises:
         ValueError: if ``model`` carries phantom vertices for unresolved references.
     """
-    graph = _model_for(ir, model)
-    unreachable, dynamic_dependent = _condition_i(graph)
+    levels = document_levels(ir)
+    graphs = [_model_for(ir, model)] + [
+        build_graph_model(level.document, carry_unresolved_references=False) for level in levels[1:]
+    ]
+
+    # §0.3 (DEC-39): "a section's findings over every level are merged into one list and its
+    # own ordering rule — condition grouping, severity key and id comparator alike — is applied
+    # once over that merged list, full-path ids making the comparator total across levels, never
+    # level by level". P-01's rule is the (iv)→(iii)→(i)→(ii) grouping of Step 5 with each
+    # block's own comparator, so each block is gathered over every level and sorted once.
+    # On one level each sort reproduces the order the block was emitted in.
+    block_iv: list[tuple[_IvKey, _Finding]] = []
+    block_iii: list[_Finding] = []
+    block_i: list[_Finding] = []
+    block_ii: list[_Finding] = []
+    reachable: set[str] = set()
+    terminal: set[str] = set()
+    dynamic_dependent: set[str] = set()
+    contained: set[str] = set()
+    for graph in graphs:
+        unreachable, level_dynamic_dependent = _condition_i(graph)
+        block_iv.extend(_condition_iv(graph))  # Step 1's F_iv, keyed by Step 5's DEC-12 key
+        block_iii.extend(_condition_iii(graph))  # Step 2 — orphans, Reading A + DEC-28's term
+        block_i.extend(unreachable)  # Step 3 — reachability from the level's START
+        block_ii.extend(_condition_ii(graph))  # Step 4 — sinks not wired to the level's END
+        # §1.4 Step 5, per level (ratified — DEC-33, 2026-09-06; PD-056): the level's static
+        # START-closure ∩ its V_top, its END's predecessors, its DEC-28 and DEC-33 lists.
+        reachable |= graph.descendants(START_VERTEX) & graph.top_level_nodes
+        terminal |= set(graph.predecessors(END_VERTEX))
+        dynamic_dependent |= set(level_dynamic_dependent)
+        contained |= graph.contained_nodes
 
     findings: list[_Finding] = [
-        *_condition_iv(graph),  # Step 1's F_iv, ordered by Step 5's DEC-12 key
-        *_condition_iii(graph),  # Step 2 — orphans, Reading A + the DEC-28 dynamic term
-        *unreachable,  # Step 3 — forward reachability from START, or its over-approximation
-        *_condition_ii(graph),  # Step 4 — sinks not wired to END; a dispatcher is never one
+        *(finding for _, finding in sorted(block_iv, key=lambda keyed: keyed[0])),
+        *sorted(block_iii, key=_node_key),
+        *sorted(block_i, key=_node_key),
+        *sorted(block_ii, key=_node_key),
     ]
 
     if findings:
@@ -206,34 +273,38 @@ def check_graph_well_formed(ir: WorkflowIR, *, model: GraphModel | None = None) 
     # contained_nodes == V. Statically, every top-level node outside the closure would have
     # filled F_i; under DEC-28's over-approximation it is `dynamic_dependent` instead (Step 3);
     # a contained node is `contained_nodes` whether or not the closure reaches it — the ∩ V_top
-    # is what keeps the three lists disjoint. `descendants` is memoized, so Step 3's BFS is not
-    # run twice, and `graph.vertices` is already the ledger §6 order.
-    reachable = graph.descendants(START_VERTEX)
+    # is what keeps the three lists disjoint. Over levels (§0.3 — DEC-39) each list is the union
+    # of the levels' own, sorted by the ledger §6 comparator: the levels' node sets are disjoint
+    # (ids are unique over the whole document — DEC-22, read over the tree), so the partition
+    # holds over the union of every level's V, and a child's membership states the fact for its
+    # own level — reachable from that level's START, a predecessor of that level's END.
     return PropertyReport.passing(
         PROPERTY_SLUG,
         WellFormednessWitness(
             kind="well-formedness",
-            reachable_from_start=_ids(graph, reachable & graph.top_level_nodes),
-            # Read off G, which the containment convention leaves whole — so a contained
-            # `finish` id lands here *and* in `contained_nodes` (§1.3: not a partition member).
-            terminal_nodes=tuple(to_display(v) for v in graph.predecessors(END_VERTEX)),
+            reachable_from_start=_sorted_ids(reachable),
+            # Read off each level's G, which the containment convention leaves whole — so a
+            # contained `finish` id lands here *and* in `contained_nodes` (§1.3: not a
+            # partition member).
+            terminal_nodes=_sorted_ids(terminal),
             # Empty by construction: a non-empty one would have filled `failure` instead.
             orphan_nodes=(),
             unresolved_targets=(),
             # Both "emitted only when non-empty" (DEC-28 clause 1; DEC-33; DEC-11 discipline).
             # The PC-4 profile drops the `None`, so a flat 1.0 witness serializes exactly as it
             # always has — the five-key form, byte for byte.
-            dynamic_dependent=dynamic_dependent or None,
-            contained_nodes=_ids(graph, graph.contained_nodes) or None,
+            dynamic_dependent=_sorted_ids(dynamic_dependent) or None,
+            contained_nodes=_sorted_ids(contained) or None,
         ),
     )
 
 
 def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
-    """The graph P-01 runs on — §1.4 Step 1, with §0.3's local degradation convention.
+    """The top level's graph P-01 runs on — §1.4 Step 1, with §0.3's local degradation convention.
 
     Building it here rather than taking one is the default because a validator handed no
-    model must still work; taking one is what lets ``verify()`` pay for the build once.
+    model must still work; taking one lets a caller that already built the top level's model
+    pay for the build once.
     """
     if model is None:
         return build_graph_model(ir, carry_unresolved_references=False)
@@ -252,8 +323,8 @@ def _model_for(ir: WorkflowIR, model: GraphModel | None) -> GraphModel:
 # ── Step 1 / Step 5 — condition (iv), the unresolved references ──────────────────────────
 
 
-def _condition_iv(graph: GraphModel) -> list[_Finding]:
-    """F_iv: one finding per unresolved reference, in the DEC-12 order (§1.4 Steps 1 and 5).
+def _condition_iv(graph: GraphModel) -> list[tuple[_IvKey, _Finding]]:
+    """F_iv: one finding per unresolved reference, keyed for the DEC-12 order (§1.4 Steps 1, 5).
 
     **Emission is complete — no collapse.** Every recorded reference becomes its own finding
     (DEC-12; §0.3's findings-are-never-dropped rule). The shared model already mirrors §1.4
@@ -261,22 +332,28 @@ def _condition_iv(graph: GraphModel) -> list[_Finding]:
     ``to`` skipped, while a conditional edge's labels are still resolved and checked — so the
     record list is one-to-one with the findings emitted here.
 
-    The sort is Step 5's, as amended by DEC-12: a leading key puts findings whose
+    The key is Step 5's, as amended by DEC-12: a leading member puts findings whose
     ``location.source`` resolves in $V \\cup \\{$``__start__``$\\}$ before findings whose source
     is itself unresolved, so the primary stays at an actionable edit site; the ledger §6
     comparator over ``(source, label ?? "", undefined_target)`` applies within each group.
+    "Resolves" is read against **this level's** $V$ (§0.3: every id reference written in a level
+    resolves against that level's ``nodes[]`` — DEC-39), and the caller sorts every level's keyed
+    findings together, once; within one level the records come back in emission order and the
+    sort is what orders them, exactly as before.
     """
     anchors = graph.node_ids | {START_VERTEX}
-    ordered = sorted(
-        graph.unresolved,
-        key=lambda reference: (
-            reference.source not in anchors,
-            ledger_sort_key(reference.source),
-            ledger_sort_key(reference.label or ""),
-            ledger_sort_key(reference.reference),
-        ),
-    )
-    return [_reference_finding(reference) for reference in ordered]
+    return [
+        (
+            (
+                reference.source not in anchors,
+                ledger_sort_key(reference.source),
+                ledger_sort_key(reference.label or ""),
+                ledger_sort_key(reference.reference),
+            ),
+            _reference_finding(reference),
+        )
+        for reference in graph.unresolved
+    ]
 
 
 def _reference_finding(reference: UnresolvedReference) -> _Finding:
@@ -415,6 +492,30 @@ def _condition_ii(graph: GraphModel) -> list[_Finding]:
 # ── Helpers ──────────────────────────────────────────────────────────────────────────────
 
 
+def _node_key(finding: _Finding) -> bytes:
+    """The ledger §6 key of a node-anchored finding — Steps 2–4's ``sorted(V_top)`` order.
+
+    Blocks (iii), (i) and (ii) anchor at a :class:`~gebra.verify.locations.NodeLocation`, and
+    each is emitted per level in that level's ledger order; sorting the merged block by this key
+    is §0.3's "applied once over that merged list" (DEC-39), and on one level it changes nothing.
+    """
+    _, location = finding
+    if not isinstance(location, NodeLocation):  # pragma: no cover — blocks (iii)/(i)/(ii) only
+        raise TypeError(f"a node-quantified P-01 finding anchors at a node, not {location!r}")
+    return ledger_sort_key(location.node)
+
+
+def _sorted_ids(ids: set[str] | frozenset[str]) -> tuple[NodeId, ...]:
+    """A union of levels' node ids in ledger §6 order, report-side spelling — a witness list.
+
+    §0.3 (DEC-39): node-quantified witness lists "take the union over levels, each level
+    contributing its own set and the union sorted by the section's own comparator". P-01's
+    comparator is the ledger's; on one level the result is the level's own list, in the order
+    :attr:`~gebra.verify.graph.GraphModel.vertices` already carried.
+    """
+    return tuple(to_display(vertex) for vertex in sorted(ids, key=ledger_sort_key))
+
+
 def _sorted_top_level(graph: GraphModel) -> tuple[str, ...]:
     """$V_{top}$ in ledger §6 order — the ``sorted(V_top)`` every one of Steps 2–4 iterates.
 
@@ -427,11 +528,6 @@ def _sorted_top_level(graph: GraphModel) -> tuple[str, ...]:
     """
     top_level = graph.top_level_nodes
     return tuple(vertex for vertex in graph.vertices if vertex in top_level)
-
-
-def _ids(graph: GraphModel, wanted: frozenset[str]) -> tuple[NodeId, ...]:
-    """``wanted`` in ledger §6 order, report-side spelling — a witness node list."""
-    return tuple(to_display(vertex) for vertex in graph.vertices if vertex in wanted)
 
 
 # Registration is what dispatch runs on, so it happens once, at import (registry note N8).

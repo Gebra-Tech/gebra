@@ -84,7 +84,8 @@ class WellFormednessWitness(ReportModel):
     verdict-bearing (DEC-11 optional-diagnostic discipline), so the five-key form is
     byte-identical whenever both are empty — every ir 1.0 document with flat ids, which is every
     corpus fixture. ``dynamic_dependent`` is DEC-28 clause 1's (§1.4 Step 3, ir 1.1): on a
-    document with a statically reachable ``dynamic`` edge, condition (i) MUST NOT fire — the
+    document — from ir 1.2, a level — with a statically reachable ``dynamic`` edge, condition
+    (i) MUST NOT fire there — the
     dispatcher may target any node at runtime, so static unreachability stops being a
     DEFENSIBLE claim — and the top-level nodes it would otherwise have named are surfaced here
     instead. ``contained_nodes`` is DEC-33's (§0.3 containment convention; §1.4 Step 5): the
@@ -98,6 +99,13 @@ class WellFormednessWitness(ReportModel):
     reachability nor unreachability for a member of the other two lists. ``terminal_nodes`` is
     not a partition member: it is read off $G$, which the convention leaves whole, so it may
     name a contained ``finish`` id that ``contained_nodes`` lists too.
+
+    **Over the levels of an ir 1.2 document** (§0.3's subgraph-levels convention; ratified —
+    DEC-39, 2026-11-03) each list is the union of every level's own, sorted by the same
+    comparator, so the partition holds within each level and over the union of every level's
+    $V$; a child's membership states the fact for its own level — reachable from that level's
+    START, a predecessor of that level's END, contained under another node of that level — and
+    says nothing about its carrier's position in the enclosing level. No member is added.
     """
 
     kind: Literal["well-formedness"]
@@ -140,7 +148,9 @@ class CounterGuardSource(ReportModel):
 
 
 class RecursionLimitDecl(ReportModel):
-    """The graph-level ``runtime.recursion_limit`` slot (ledger §1)."""
+    """A level's ``runtime.recursion_limit`` slot (ledger §1) — the document's, or from ir 1.2 a
+    subgraph level's, which carries no level anchor of its own: the level a blanket was declared
+    at is recovered from the document (PROPERTY-CATALOG-SPEC §0.3; DEC-39)."""
 
     value: int
     justification: str
@@ -255,7 +265,8 @@ class CycleCensus(ReportModel):
 
     Present **only** when the census completed under the abort cap B — enumeration stops at
     circuit B+1, and an aborted census omits the list and reports itself as the
-    ``cycle-census-capped`` note instead. So ``exhaustive`` is ``True`` wherever a census
+    ``cycle-census-capped`` note instead (over an ir 1.2 document's levels, so does a total
+    over B, each level's census complete). So ``exhaustive`` is ``True`` wherever a census
     exists at all; there is no partial census.
     """
 
@@ -328,6 +339,14 @@ class TerminationWitness(ReportModel):
     rather than an assertion. It carries the display sentinels START/END like every other
     report-level path list (§0.3).
 
+    Over the levels of an ir 1.2 document (§0.3's subgraph-levels convention; ratified — DEC-39,
+    2026-11-03) the certificate is one topological order of the union of the levels' residuals —
+    ``"START"`` first, each level's residual in its own order with levels in evaluation order,
+    ``"END"`` last — re-checkable against that union with the sentinels identified; the
+    inventory lists every level's form-(a) and form-(c) entries and each form-(b) entry once, at
+    the level that declares it; and ``cycles`` is present iff every level's census is exhaustive
+    and their total is ≤ 16. No member is added.
+
     What is claimed: every simple cycle of the graph carries a **declared bound**, recorded
     per S-element in ``inventory``. Semantic termination is not claimed — the guards are
     opaque Python (T-W-SPEC §1.1/§7).
@@ -387,6 +406,12 @@ class DataflowWitness(ReportModel):
     reachable declared reader's Σ keys (a read outside Σ is P-03's and has no entry either
     way). "Declared reads" is ``annotations.input`` as declared, Σ-membership aside (PD-057 D3;
     DEC-37 §3.2) — which is why a reader whose only reads are outside Σ is still listed.
+
+    Over the levels of an ir 1.2 document (§0.3's subgraph-levels convention; ratified — DEC-39,
+    2026-11-03) ``coverage`` and each diagnostic are the union over levels, each level decided
+    over its own START-paths, Σ and START-written set (its own ``optional`` and, from ir 1.2,
+    ``managed`` flags — DEC-40; no extraction in this release writes ``managed``), and "top-level"
+    and "contained" are read within each level. No member is added.
     """
 
     kind: Literal["dataflow"]

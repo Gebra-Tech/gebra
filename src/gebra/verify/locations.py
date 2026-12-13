@@ -209,7 +209,8 @@ class P06NodeLocation(NodeLocation):
     idempotent: Literal["keyless"] | None = None
     #: The node is a send-edge target (``mixed/09``).
     fanout: Literal["send"] | None = None
-    #: A declared compensation hook naming no node (DEC-05 D7 side condition).
+    #: A declared compensation hook naming no node of the node's own level (DEC-05 D7 side
+    #: condition; a level's ids resolve within it — PROPERTY-CATALOG-SPEC §0.3, DEC-39).
     dangling_compensation_hook: NodeId | None = None
 
 

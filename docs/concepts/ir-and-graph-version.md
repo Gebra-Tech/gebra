@@ -499,8 +499,11 @@ any level — an empty `barriers`, or a `codomain` equal to its edge's `path_map
 (§6.3). In this release the models load, canonicalize and digest such a document and floor its
 stamp like any other, and `gebra.extract()` writes one of the 1.2 members: `subgraph`, for a
 compiled `StateGraph` mounted directly as a node. The members are carried in the document and its
-digest; no validator reads them in this release, so a mounted graph's own nodes and edges are not
-checked.
+digest, and the validators read two of them: every property checks a `subgraph` level as a
+document of its own, and P-04 treats a `managed` state key as written at `START`; `barriers`,
+`codomain`, `projection` and `join_key` are read by no validator in this release. No extraction
+in this release writes `managed`, `barriers` or `codomain`, so those readings are of a
+document that carries the member.
 
 **The stamp has a floor, and the floor is your document's own constructs** (§2.5 note 7;
 DEC-34). `ir_version` must be at least the lowest minor the document needs, so a file stamped

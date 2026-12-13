@@ -653,8 +653,8 @@ specification names and accepts rather than papers over.
 
     A compiled `StateGraph` mounted directly as a node is **expanded**: its nodes, edges,
     `entry`, `finish` and state schema are written under that node, as its `subgraph`, with ids
-    such as `search/rank`, and the document is stamped `ir_version` 1.2. No property checks that
-    level, and no report says so. A subgraph that extraction does not expand is carried as that
+    such as `search/rank`, and the document is stamped `ir_version` 1.2. Every property checks
+    that level as a graph of its own. A subgraph that extraction does not expand is carried as that
     **one node**. Either way the node itself is extracted like any other, with its own contract
     and its own edges. When one of two reads finds a subgraph that was not expanded, the envelope
     says so: its node gets a `subgraph-read-as-one-node` record in `envelope.disclosures`, stating

@@ -2119,7 +2119,7 @@ The field set is exactly what P-01's `P01EdgeLocation` needs, so P-01 reads a lo
 
 ```python
 build_graph_model(
-    ir: WorkflowIR,
+    ir: LevelDocument,
     *,
     carry_unresolved_references: bool = False,
 ) -> GraphModel
@@ -2127,11 +2127,11 @@ build_graph_model(
 
 *function*, defined in `gebra.verify.graph`.
 
-Build the sentinel-augmented, label-expanded model of `ir` — IR-SPEC §4.2 (m1)–(m5).
+Build the sentinel-augmented, label-expanded model of one level — IR-SPEC §4.2 (m1)–(m5).
 
 **Parameters**
 
-- `ir` — A validated workflow at any admitted `ir_version`.
+- `ir` — One level of a validated workflow at any admitted `ir_version` — the document itself, or a `Subgraph` taken from it (`document_levels()`).
 - `carry_unresolved_references` — Materialize each unresolved reference as a vertex and insert the incidence anyway, the way an `nx` `add_edge` auto-vivifies. **Which setting is whose** is not this module's call to make: §0.3's P-01-clean precondition ratifies four *different* local degradation conventions by name and adds that they "are deliberately local, cross-validator agreement on ill-formed input is NOT promised". Off — the default — is **P-01**'s ("drops dangling-target edges") and **P-06**'s ("skips the edge"). On is **P-02**'s ("P-02's `resolve` would carry a dangling vertex", also §2.7) and **P-04**'s ("carries the phantom vertex with an empty contract", §4.4 Step 0). Either way the references stay listed in `GraphModel.unresolved` and the carried vertices in `GraphModel.carried`, so a consumer can always tell a declared node from a phantom — which matters for `DataflowLocation.path`, whose members are report-side node ids.
 
 **Returns** — The model. Equal inputs give equal models: emission order is authored order and every derived ordering is the ledger §6 comparator.
@@ -2536,7 +2536,7 @@ P-06's node anchor (§6.3).
 - `cycle` — §0.3 canonical rotation; absent for the acyclic FATAL and for retry_policy-only regions.
 - `idempotent` — Evidence for the FATAL `irreversible-with-keyless-idempotent` condition.
 - `fanout` — The node is a send-edge target (`mixed/09`).
-- `dangling_compensation_hook` — A declared compensation hook naming no node (DEC-05 D7 side condition).
+- `dangling_compensation_hook` — A declared compensation hook naming no node of the node's own level (DEC-05 D7 side condition; a level's ids resolve within it — PROPERTY-CATALOG-SPEC §0.3, DEC-39).
 
 #### `gebra.verify.PathLocation`
 
@@ -2596,7 +2596,7 @@ Check every reachable node's declared reads against §4's every-path rule (§4.4
 **Parameters**
 
 - `ir` — A validated workflow IR. Only the fields §4.3 lists are read.
-- `model` — A pre-built model of the *same* `ir`, when a caller already has one — `verify()` builds one model per convention and hands it to every topology-facing validator, and two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=True`, which is P-04's own §0.3 degradation convention; a model built the other way is P-01's or P-06's and is refused rather than silently mis-analysed.
+- `model` — A pre-built model of the *same* `ir`'s top level, when a caller already has one — two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=True`, which is P-04's own §0.3 degradation convention; a model built the other way is P-01's or P-06's and is refused rather than silently mis-analysed. Every other level's model is built here, under the same convention.
 
 **Returns** — One `PropertyReport`: `pass` with a `DataflowWitness` carrying one coverage entry per decided (reachable reader, read key), or `fail` with the ledger-§6-first finding as the primary `P04Failure` and every further finding as a same-property `co_failure` (§0.3 packaging; findings are never dropped). Either carries the three optional coverage-cost diagnostics when they are non-empty: `outside_static_coverage` on a document with a statically reachable `dynamic` edge (DEC-28 clause 2), `contained_readers` on one with contained nodes (DEC-33) and `payload_readers` on one whose reachable readers are entered through a `send` edge (DEC-37).
 
@@ -2620,7 +2620,7 @@ Check every declared determinism claim in `ir` for coherence (§8.4).
 
 **Parameters**
 
-- `ir` — A validated workflow IR. Only `nodes[]` is read.
+- `ir` — A validated workflow IR. Only `nodes[]` is read — every level's, a carrier's `subgraph` followed only to enumerate the levels (§0.3 — DEC-39).
 
 **Returns** — One `PropertyReport`: `pass` with a `DeterminismWitness` when every claim is coherent (including the vacuous case, where no claim was made at all), otherwise `fail` with the canonical-order-first finding as the primary and the rest as same-property `co_failures` (§0.3 packaging, confirmed at walkthrough #2).
 
@@ -2645,7 +2645,7 @@ Check every trigger-tagged node of `ir` against the protection lattice (§6.4).
 **Parameters**
 
 - `ir` — A validated workflow IR. `state` is never read (§6.3); nor is `annotations.pure`, delisted as a P-06 reader by DEC-13.
-- `model` — A pre-built model of the *same* `ir`, when a caller already has one — `verify()` builds one model and hands it to every topology-facing validator, and two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=False`, which is P-06's own §0.3 degradation convention ("P-06 skips the edge"); a model carrying phantoms is P-02's or P-04's and is refused rather than silently mis-analysed.
+- `model` — A pre-built model of the *same* `ir`'s top level, when a caller already has one — two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=False`, which is P-06's own §0.3 degradation convention ("P-06 skips the edge"); a model carrying phantoms is P-02's or P-04's and is refused rather than silently mis-analysed. Every other level's model is built here, under the same convention.
 
 **Returns** — One `PropertyReport`: `pass` with an `EffectSafetyWitness` — the cycle inventory plus one record per trigger-tagged node — or `fail` with the Phase-5-ordered primary finding and every further finding as a same-property `co_failure` (§0.3; nothing drops).
 
@@ -2669,14 +2669,14 @@ check_graph_well_formed(
 
 *function*, defined in `gebra.verify.properties.graph_well_formed`.
 
-Check the four §1 conditions over `ir`'s sentinel-augmented graph (§1.4).
+Check the four §1 conditions over every level's sentinel-augmented graph (§1.4; §0.3).
 
 **Parameters**
 
-- `ir` — A validated workflow IR at any admitted `ir_version`. Only `entry`, `finish`, `nodes[].id` and `edges[].{from,to,kind,path_map}` are read (§1.3); `edges[].kind` distinguishes `dynamic` (no target fields) from the other three.
-- `model` — A pre-built model of the *same* `ir`, when a caller already has one — `verify()` builds one model and hands it to every topology-facing validator, and two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=False`, which is P-01's own §0.3 degradation convention; a model carrying phantoms is P-02's or P-04's and is refused rather than silently mis-analysed.
+- `ir` — A validated workflow IR at any admitted `ir_version`. Only `entry`, `finish`, `nodes[].id` and `edges[].{from,to,kind,path_map}` are read (§1.3), at every level — `nodes[].subgraph` is followed to enumerate the levels, and nothing else of it is read; `edges[].kind` distinguishes `dynamic` (no target fields) from the other three.
+- `model` — A pre-built model of the *same* `ir`'s top level, when a caller already has one — two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=False`, which is P-01's own §0.3 degradation convention; a model carrying phantoms is P-02's or P-04's and is refused rather than silently mis-analysed. Every other level's model is built here, under the same convention.
 
-**Returns** — One `PropertyReport`: `pass` with the 5-key `WellFormednessWitness` plus its two optional members when they are non-empty, or `fail` with the root-cause-ordered primary finding and every further finding as a same-property `co_failure` (§0.3 packaging; findings are never dropped).
+**Returns** — One `PropertyReport` over every level: `pass` with the 5-key `WellFormednessWitness` plus its two optional members when they are non-empty, or `fail` with the root-cause-ordered primary finding and every further finding as a same-property `co_failure` (§0.3 packaging; findings are never dropped).
 
 **Raises**
 
@@ -2724,7 +2724,7 @@ Check every simple cycle for a declared termination witness (§2.4, DEC-23-amend
 **Parameters**
 
 - `ir` — A validated workflow IR. Only the fields §2.3 lists are read.
-- `model` — A pre-built model of the *same* `ir`, when a caller already has one — `verify()` builds one model per convention and hands it to every topology-facing validator, and two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=True`, which is P-02's own §0.3 degradation convention; a model built the other way is P-01's or P-06's and is refused rather than silently mis-analysed.
+- `model` — A pre-built model of the *same* `ir`'s top level, when a caller already has one — two builds of one IR are equal values, so sharing changes no result. It must be built with `carry_unresolved_references=True`, which is P-02's own §0.3 degradation convention; a model built the other way is P-01's or P-06's and is refused rather than silently mis-analysed. Every other level's model is built here, under the same convention.
 
 **Returns** — One `PropertyReport`: `pass` with a `TerminationWitness` (inventory, certificate, notes, census), or `fail` with the merged-order-first finding as the primary `Failure`, every further finding as a same-property `co_failure`, and every recorded note riding `Failure.notes` unconditionally (DEC-23 — a failing P-02 never silently drops a qualification-failure note).
 
@@ -2746,7 +2746,7 @@ What `--gebra-strict` promotes on a P-02 report — §6.1's third row, as a look
 
 - `report` — A P-02 `PropertyReport` — this validator's own, or one loaded from a fixture through §0.3's loading rule.
 
-**Returns** — One `StrictPromotion` per promotable location, in the order the record carries them (the notes are emitted in §2.4 Step 5's sorted-node-tuple order, and nothing re-sorts them). Empty whenever no blanket alone covers a cycle — which is every IR with no justified `recursion_limit`, and every IR whose element witnesses already cover it.
+**Returns** — One `StrictPromotion` per promotable location, in the order the record carries them (the notes are emitted in §2.4 Step 5's sorted-node-tuple order — over every level of a nested document, PD-111 — and nothing else re-sorts them). Empty whenever no blanket alone covers a cycle — which is every IR with no justified `recursion_limit`, and every IR whose element witnesses already cover it.
 
 **Raises**
 
@@ -3557,7 +3557,7 @@ What was verified, and how it was obtained (§1.2/§1.3).
 
 **Fields**
 
-- `ir_version` — The document's own `ir_version` stamp, verbatim — `"1.0"`, `"1.1"` for a document carrying a `dynamic` edge, or `"1.2"` for one carrying a 1.2 member, which no validator reads (IR-SPEC §8; DEC-28, DEC-39). It is inside the `graph_version` hash scope (IR-SPEC §6.4), so it is part of the identity reported here, and it is read off the document rather than re-derived from its constructs: the stamp's relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10), not this report's to police.
+- `ir_version` — The document's own `ir_version` stamp, verbatim — `"1.0"`, `"1.1"` for a document carrying a `dynamic` edge, or `"1.2"` for one carrying a 1.2 member — each read by the validators as PROPERTY-CATALOG-SPEC §0.3 rules it: every subgraph level evaluated as a document of its own, a managed key in P-04's START-written set, the other members carried and not read (IR-SPEC §8; DEC-28, DEC-39, DEC-40; no extraction in this release writes `managed`, `barriers` or `codomain`). It is inside the `graph_version` hash scope (IR-SPEC §6.4), so it is part of the identity reported here, and it is read off the document rather than re-derived from its constructs: the stamp's relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10), not this report's to police.
 - `graph_version` — `"sha256:<64 lowercase hex>"` — the IR-SPEC §6 content digest of the core IR, byte-for-byte the string a snapshot envelope carries. Provenance and identity for a report; never a claim about behavior.
 - `version` — The V.S.F.E label; REQUIRED iff `input_mode == "snapshot"`.
 - `extractor_version` — Present iff `input_mode == "extracted"`.
@@ -3656,7 +3656,7 @@ Run the registered validators over `ir` and derive the run's gate.
 
 **Parameters**
 
-- `ir` — A validated workflow IR at any admitted `ir_version`. Each validator reads only the fields its own §P-nn.3 I/O contract lists, of the document's top level: the members `"1.2"` adds, a mounted graph's level among them, are read by none.
+- `ir` — A validated workflow IR at any admitted `ir_version`. Each validator reads only the fields its own §P-nn.3 I/O contract lists, at every level of the document — a mounted graph's `subgraph` level evaluated as a document of its own (PROPERTY-CATALOG-SPEC §0.3; DEC-39) — and of the other members `"1.2"` adds, P-04 reads `managed` (DEC-40) and none of the five reads the rest — readings of a document that carries the member, which no extraction in this release writes.
 - `policy` — The §0.2 strict-mode request and the caller's subject label. `None` is strict off over an unnamed in-process IR.
 
 **Returns** — The `RunReport` of §1 — the one artifact the human rendering, the native JSON and the SARIF projection are three views of. It carries no extraction notes: this function never sees an extraction, and a caller that extracted the IR attaches them with `with_extraction_notes()`.
@@ -3712,7 +3712,7 @@ class CycleCensus(ReportModel):
 
 The optional full simple-cycle list (§2.5; T-W-SPEC §6.3).
 
-Present **only** when the census completed under the abort cap B — enumeration stops at circuit B+1, and an aborted census omits the list and reports itself as the `cycle-census-capped` note instead. So `exhaustive` is `True` wherever a census exists at all; there is no partial census.
+Present **only** when the census completed under the abort cap B — enumeration stops at circuit B+1, and an aborted census omits the list and reports itself as the `cycle-census-capped` note instead (over an ir 1.2 document's levels, so does a total over B, each level's census complete). So `exhaustive` is `True` wherever a census exists at all; there is no partial census.
 
 #### `gebra.verify.DataflowCoverage`
 
@@ -3748,6 +3748,8 @@ class DataflowWitness(ReportModel):
 P-04's pass witness — one coverage entry per decided (reachable reader, read key).
 
 Three optional coverage-cost diagnostics follow `coverage` (§4.3; §4.4 Step 2), each emitted only when non-empty, never verdict-bearing, and dropped by the PC-4 profile when absent. The first two name readers outside P-04's static `Reach` that therefore raised no obligation and whose declared reads no analysis in the run covers; they are disjoint by construction and distinct members because the remedy differs. `outside_static_coverage` is DEC-28 clause 2's: the **top-level** readers on a document with a statically reachable `dynamic` edge — a `dynamic` edge contributes no path, and with P-01's condition (i) over-approximation-silenced nobody names them (restricted to V_{top} at DEC-33 §3.4 clause 3). `contained_readers` is DEC-33's: the **contained** readers (§0.3 containment convention) — outside conditions (i)–(iii) by that convention, so again nobody would name them — answered by their containment root, not by a dispatcher. The third, `payload_readers`, is DEC-37's and quantifies *inside* `Reach`: the reachable readers entered through a `send` edge, whose reads along that edge arrive in the `Send` payload, which the IR does not carry, so they raise no obligation there and are not decided — a reader also entered by an ordinary edge is decided over that edge and appears in `coverage` (or as a finding) as well. Inside versus outside `Reach` keeps the three pairwise disjoint; on a pass, `coverage` and `payload_readers` together name every reachable declared reader's Σ keys (a read outside Σ is P-03's and has no entry either way). "Declared reads" is `annotations.input` as declared, Σ-membership aside (PD-057 D3; DEC-37 §3.2) — which is why a reader whose only reads are outside Σ is still listed.
+
+Over the levels of an ir 1.2 document (§0.3's subgraph-levels convention; ratified — DEC-39, 2026-11-03) `coverage` and each diagnostic are the union over levels, each level decided over its own START-paths, Σ and START-written set (its own `optional` and, from ir 1.2, `managed` flags — DEC-40; no extraction in this release writes `managed`), and "top-level" and "contained" are read within each level. No member is added.
 
 **Fields**
 
@@ -3877,7 +3879,7 @@ class RecursionLimitDecl(ReportModel):
 
 *model*, defined in `gebra.verify.witnesses`.
 
-The graph-level `runtime.recursion_limit` slot (ledger §1).
+A level's `runtime.recursion_limit` slot (ledger §1) — the document's, or from ir 1.2 a subgraph level's, which carries no level anchor of its own: the level a blanket was declared at is recovered from the document (PROPERTY-CATALOG-SPEC §0.3; DEC-39).
 
 #### `gebra.verify.RecursionLimitSource`
 
@@ -3920,6 +3922,8 @@ P-02's pass witness — the inventory and the acyclicity certificate (T-W-SPEC �
 Those two are the whole mandatory output: a cycle census is never required to pass, and `cycles` carries one only when the capped enumeration completed (§6.3).
 
 The certificate is a topological order of `G \ S`: any consumer re-checks it in O(|N|+|E|) with no trust in the checker, which is what makes this witness evidence rather than an assertion. It carries the display sentinels START/END like every other report-level path list (§0.3).
+
+Over the levels of an ir 1.2 document (§0.3's subgraph-levels convention; ratified — DEC-39, 2026-11-03) the certificate is one topological order of the union of the levels' residuals — `"START"` first, each level's residual in its own order with levels in evaluation order, `"END"` last — re-checkable against that union with the sentinels identified; the inventory lists every level's form-(a) and form-(c) entries and each form-(b) entry once, at the level that declares it; and `cycles` is present iff every level's census is exhaustive and their total is ≤ 16. No member is added.
 
 What is claimed: every simple cycle of the graph carries a **declared bound**, recorded per S-element in `inventory`. Semantic termination is not claimed — the guards are opaque Python (T-W-SPEC §1.1/§7).
 
@@ -3967,9 +3971,11 @@ P-01's pass witness — the 5-key form (ratified at walkthrough #2, DEC-11 pin 1
 
 The two empty tuples are not padding: they are the re-checkable evidence that conditions (iii) and (iv) were evaluated and found clean, which a compact pass bit would lose. Both are empty by construction on a pass — a non-empty one would have filled `failure` instead — so the declared types stay the general ones of the §0.3 stub rather than an empty-tuple type.
 
-Two optional members follow the five keys, each omitted when empty and never verdict-bearing (DEC-11 optional-diagnostic discipline), so the five-key form is byte-identical whenever both are empty — every ir 1.0 document with flat ids, which is every corpus fixture. `dynamic_dependent` is DEC-28 clause 1's (§1.4 Step 3, ir 1.1): on a document with a statically reachable `dynamic` edge, condition (i) MUST NOT fire — the dispatcher may target any node at runtime, so static unreachability stops being a DEFENSIBLE claim — and the top-level nodes it would otherwise have named are surfaced here instead. `contained_nodes` is DEC-33's (§0.3 containment convention; §1.4 Step 5): the nodes whose id has a proper path prefix that is itself a node, which conditions (i)–(iii) therefore did not evaluate — their containment root answers for their structural position.
+Two optional members follow the five keys, each omitted when empty and never verdict-bearing (DEC-11 optional-diagnostic discipline), so the five-key form is byte-identical whenever both are empty — every ir 1.0 document with flat ids, which is every corpus fixture. `dynamic_dependent` is DEC-28 clause 1's (§1.4 Step 3, ir 1.1): on a document — from ir 1.2, a level — with a statically reachable `dynamic` edge, condition (i) MUST NOT fire there — the dispatcher may target any node at runtime, so static unreachability stops being a DEFENSIBLE claim — and the top-level nodes it would otherwise have named are surfaced here instead. `contained_nodes` is DEC-33's (§0.3 containment convention; §1.4 Step 5): the nodes whose id has a proper path prefix that is itself a node, which conditions (i)–(iii) therefore did not evaluate — their containment root answers for their structural position.
 
 **On every pass the three lists partition V** (§1.3; ratified — DEC-33, 2026-09-06; PD-056): `reachable_from_start` ⊎ `dynamic_dependent` ⊎ `contained_nodes` = V, an absent member reading as empty. `reachable_from_start` keeps its name's plain meaning — the static `START`-closure, restricted to top-level nodes — and asserts neither reachability nor unreachability for a member of the other two lists. `terminal_nodes` is not a partition member: it is read off G, which the convention leaves whole, so it may name a contained `finish` id that `contained_nodes` lists too.
+
+**Over the levels of an ir 1.2 document** (§0.3's subgraph-levels convention; ratified — DEC-39, 2026-11-03) each list is the union of every level's own, sorted by the same comparator, so the partition holds within each level and over the union of every level's V; a child's membership states the fact for its own level — reachable from that level's START, a predecessor of that level's END, contained under another node of that level — and says nothing about its carrier's position in the enclosing level. No member is added.
 
 **Fields**
 

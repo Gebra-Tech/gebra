@@ -255,3 +255,26 @@ def test_the_levels_amendment_is_recorded_with_its_r05_route() -> None:
     assert "no property moved off `DeferredToPhase1`" in entry
     for name in ("`Level`", "`LevelDocument`", "`document_levels`", "`build_graph_model`"):
         assert name in entry, name
+
+
+def test_the_report_format_amendment_records_both_moves_and_their_routes() -> None:
+    """CLI-25's entry: the ``report_format`` literal under DEC-35 §3.3, and ``Subject.ir_version``
+    admitting ``"1.2"`` through the ``IrVersion`` alias at IR-09 (DEC-39 §4's IR-09 bullet;
+    PD-057's coupling), recorded in no entry before it — and what did not move, by census.
+    """
+    entry = " ".join(_amendment("CLI-25").split())
+    assert "DEC-35 §3.3" in entry and "DEC-39 §4" in entry and "PD-057" in entry
+    assert '`RunReport.report_format` is `Literal["1.5"]`' in entry
+    assert f'`REPORT_FORMAT` is `"{verify_module.REPORT_FORMAT}"`' in entry
+    assert "`Subject.ir_version`" in entry and '`"1.2"`' in entry and "`IrVersion`" in entry
+    assert "IR-09" in entry and "opens the row late" in entry
+    assert "shown by census rather than assumed" in entry
+    assert "`NodeIdStr`" in entry and "`assign`, `each` and `leaf`" in entry  # what it cannot see
+    for unchanged in ("`verify(ir, policy=None)`", "`RunPolicy`", "`SubjectRef`"):
+        assert unchanged in entry, unchanged
+    assert "no property moved off `DeferredToPhase1`" in entry
+
+
+def test_the_frozen_surface_states_the_number_this_build_writes() -> None:
+    """§1 names the wire-format version as it stands — the one :data:`REPORT_FORMAT` holds."""
+    assert f"`report_format` (currently `{verify_module.REPORT_FORMAT}`" in _text()

@@ -135,21 +135,25 @@ __all__ = [
 ]
 
 
-#: The ``report_format`` this build produces and reads. ``1.4`` under §1.6's new-optional-member
-#: row — the ``0.2.0`` release's one MINOR. DEC-35 §3.3 rules one bump per release and, for G10,
-#: names the members it carries: "``1.4``: ``extraction_notes`` and VAL-17's P-04 members —
-#: whichever of CLI-12 and VAL-17 lands second appends". VAL-17 landed first and opened it with
-#: DEC-37's P-04 member, ``DataflowWitness.payload_readers`` and
-#: ``P04Failure.payload_readers``, emitted only when non-empty and never verdict-bearing; CLI-12
-#: appended ``RunReport.extraction_notes`` (DEC-35 §3.8), present only when the run extracted
-#: and a note was emitted, and bumped nothing. ``1.3`` (VAL-15; DEC-33) added ``WellFormednessWitness.contained_nodes``,
+#: The ``report_format`` this build produces and reads. ``1.5`` — the ``0.3.0`` release's one
+#: MINOR. DEC-35 §3.3 rules one bump per release and has G11 bump only if a member moves, naming
+#: ``Subject.ir_version`` admitting ``"1.2"`` as one. That member moved at IR-09, through the
+#: :data:`~gebra.ir.IrVersion` alias it is typed as, and IR-09 opened no row, so CLI-25 opened it
+#: late: ``subject.ir_version`` admits ``"1.2"`` — MINOR, as at ``1.2``, where it admitted
+#: ``"1.1"`` — and the run-report models' JSON schema moved nowhere else
+#: (``tests/verify/test_report_format_census.py``); the node-id grammar of their ``NodeId``
+#: members admits ``assign``, ``each`` and ``leaf`` since IR-09 (REPORT-FORMAT-SPEC §1.6's
+#: ``1.5`` row). ``1.4`` was the ``0.2.0`` release's — VAL-17
+#: opened it with DEC-37's ``DataflowWitness.payload_readers`` and
+#: ``P04Failure.payload_readers``, and CLI-12 appended ``RunReport.extraction_notes`` (DEC-35
+#: §3.8). ``1.3`` (VAL-15; DEC-33) added ``WellFormednessWitness.contained_nodes``,
 #: ``DataflowWitness.contained_readers`` and ``P04Failure.contained_readers``, with the
 #: catalog-driven restatements of ``reachable_from_start`` and the V_top narrowing; ``1.2``
 #: (VAL-14; DEC-28) added ``dynamic_dependent`` and ``outside_static_coverage`` and let
 #: ``Subject.ir_version`` admit ``"1.1"``; ``1.1`` (VAL-11) added
 #: ``Promotion.property_condition`` on a witness-note promotion and ``RunReport.best_effort``;
 #: Phase-0 shipped at ``1.1``.
-REPORT_FORMAT: Final = "1.4"
+REPORT_FORMAT: Final = "1.5"
 
 #: The topology-consuming wedge properties: §0.3 defines their results **only over P-01-clean
 #: topology**, and where P-01 fails their reports are best-effort diagnostics rather than
@@ -574,7 +578,7 @@ class ExtractionNote(RunReportModel):
 class RunReport(RunReportModel):
     """The run-level wrapper (§1.2; PROPERTY-CATALOG-SPEC §0.3's scope boundary)."""
 
-    report_format: Literal["1.4"]
+    report_format: Literal["1.5"]
     tool: Tool
     #: Absent only when a tool error preceded IR identity.
     subject: Subject | None = None

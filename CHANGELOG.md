@@ -154,6 +154,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Run reports are `report_format` `1.5`, up from `1.4`** (card CLI-25; DEC-35 §3.3 — one
+  `report_format` MINOR per release, and for this release only if a member moves). The member that
+  moved is `subject.ir_version`, which admits `"1.2"`: a report over a document stamped `"1.2"` —
+  the stamp `gebra.extract()` writes for a workflow that mounts a compiled graph it expands, or
+  holds a managed value, an all-of barrier or a router `Literal` hint carried as a `codomain` (cards
+  EX-21 and EX-23, below) — carries it. The report's model has admitted it since the IR 1.2 models
+  landed (card IR-09) and `gebra verify` has written it since EX-21, under `report_format` `1.4`,
+  whose specification typed the member `"1.0"` or `"1.1"`; REPORT-FORMAT-SPEC §1.6 gains the `1.5`
+  row, opened late for that reason. Nothing else about a report's schema moves: no member is added,
+  removed or retyped — the JSON schema of the run-report models at `v0.2.0` and now, prose
+  descriptions set aside, differs in the stamp and in that one enumeration, a comparison
+  `tests/verify/test_report_format_census.py` now holds — and this landing changes no exit-code
+  derivation, finding set or strict-mode reach (what the validators now find inside a mounted graph
+  is card VAL-18's, below); the human and SARIF renderings, which carry no `report_format`, are
+  unchanged by it. What a reader of `1.4` reports meets, measured with the released `0.2.0` (its
+  wheel from PyPI, in one environment): its models and its `gebra display --report` refuse a `1.5`
+  report by its stamp, and its models refuse a report carrying `subject.ir_version` `"1.2"` at that
+  member, stamped `1.4` or `1.5` — so the `1.4` reports carrying `"1.2"` that builds between IR-09
+  and this landing wrote were already ones `0.2.0` could not read. A reader that takes the fields it
+  knows off the parsed JSON, as REPORT-FORMAT-SPEC §1.6 advises, meets the stamp `"1.5"` on every
+  report, and `"1.2"` in `subject.ir_version` on a report over a document stamped `"1.2"` — every
+  document carrying a 1.2 construct is, and an IR document may carry the stamp without one; in an
+  extraction note's `detail`, a JSON object the specification leaves open, it meets `reason` where
+  `0.2.0` wrote `child_expansion`, and `level` on a record about a mounted graph's level (cards
+  EX-21, EX-22 and EX-45, below); and a node id may carry an `assign`, `each` or `leaf` segment,
+  which the IR's grammar admits since IR-09 and no extraction in this build writes. In this build
+  `gebra display --report` refuses a `1.4` report file, naming `1.5` — re-run `gebra verify` to get
+  a `1.5` one. The JSON report and CLI goldens are re-stamped, the stamp the only byte that moved in
+  each.
 - **`gebra.extract()` writes the three derived `ir_version` 1.2 slots — a managed value as a
   marked state entry, an all-of barrier on its target node, and a router's distinct `Literal`
   codomain on its edge** (card EX-23; ratified DEC-40, DEC-46 and DEC-50). Each was kept, in
@@ -253,7 +282,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as before — every 1.0 and 1.1 corpus document and committed golden keeps its reports byte for
   byte (the three committed 1.2 goldens now report their mounted levels), and
   `tools/golden_harness.py --report` and `tools/corpus_green.py --strict` print what they printed.
-  No condition ID, report member or `report_format` moves (`1.4`). Two costs of reading each
+  No condition ID or report member moves, and this landing moves no `report_format` (the
+  release's `1.5` is CLI-25's, above). Two costs of reading each
   level on its own are stated on the P-04 and P-06 pages: where a mounted graph's level flags a
   key only it declares, as extraction does for every key of a single-schema builder, a read of
   that key before any node of the level writes it is reported by no level; and a run that

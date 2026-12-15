@@ -1,0 +1,2784 @@
+{
+  "about": "The JSON schema of gebra.verify.RunReport, the run-report model family, as the v0.2.0 release's sources compute it: pydantic's validation mode, every prose `description` removed. The baseline of tests/verify/test_report_format_census.py (card CLI-25), read out of the repository's own objects at tag v0.2.0 (commit 3f4e7fe047703444d04c11b21f4a609a23991e7e) and computed with pydantic 2.14.3.",
+  "release": "0.2.0",
+  "report_format": "1.4",
+  "schema": {
+    "$defs": {
+      "Advisory": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_class": {
+            "enum": [
+              "defensible",
+              "defensible-a",
+              "heuristic"
+            ],
+            "title": "Claim Class",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/P01EdgeLocation"
+              },
+              {
+                "$ref": "#/$defs/P02SccLocation"
+              },
+              {
+                "$ref": "#/$defs/P02CycleLocation"
+              },
+              {
+                "$ref": "#/$defs/DataflowLocation"
+              },
+              {
+                "$ref": "#/$defs/P06NodeLocation"
+              },
+              {
+                "$ref": "#/$defs/DeterminismNodeLocation"
+              },
+              {
+                "discriminator": {
+                  "mapping": {
+                    "cycle": "#/$defs/CycleLocation",
+                    "edge": "#/$defs/EdgeLocation",
+                    "node": "#/$defs/NodeLocation",
+                    "path": "#/$defs/PathLocation",
+                    "scc": "#/$defs/SccLocation",
+                    "state-key": "#/$defs/StateKeyLocation"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NodeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/EdgeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/CycleLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/SccLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/StateKeyLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/PathLocation"
+                  }
+                ]
+              }
+            ],
+            "title": "Location"
+          },
+          "property": {
+            "enum": [
+              "graph-well-formed",
+              "termination-witness",
+              "signature-soundness",
+              "dataflow-completeness",
+              "guard-exhaustiveness",
+              "effect-safety",
+              "retry-coherence",
+              "determinism-replay",
+              "parallel-safety",
+              "subgraph-consistency",
+              "join-key-soundness",
+              "evolution-safety",
+              "interrupt-gate-coverage"
+            ],
+            "title": "Property",
+            "type": "string"
+          },
+          "property_condition": {
+            "enum": [
+              "node-unreachable-from-start",
+              "dead-end-node-not-wired-to-end",
+              "path-map-target-undefined",
+              "cycle-without-termination-witness",
+              "counter-guard-without-exit-edge",
+              "read-key-never-written-on-path",
+              "unprotected-effect-in-cycle",
+              "unprotected-effect-in-retry-region",
+              "irreversible-with-keyless-idempotent",
+              "deterministic-llm-seed-unpinned",
+              "deterministic-llm-temperature-unpinned",
+              "reentrant-node-neither-pure-nor-idempotent",
+              "idempotency-key-not-in-declared-reads",
+              "concurrent-writers-without-reducer",
+              "send-fanout-writer-without-reducer",
+              "fanout-retry-duplicate-accumulation",
+              "read-key-removed",
+              "termination-witness-removed",
+              "sole-writer-severed",
+              "orphan-node",
+              "edge-target-undefined"
+            ],
+            "title": "Property Condition",
+            "type": "string"
+          },
+          "severity": {
+            "const": "warning",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property",
+          "property_condition",
+          "severity",
+          "claim_class",
+          "location"
+        ],
+        "title": "Advisory",
+        "type": "object"
+      },
+      "CoFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_class": {
+            "enum": [
+              "defensible",
+              "defensible-a",
+              "heuristic"
+            ],
+            "title": "Claim Class",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/P01EdgeLocation"
+              },
+              {
+                "$ref": "#/$defs/P02SccLocation"
+              },
+              {
+                "$ref": "#/$defs/P02CycleLocation"
+              },
+              {
+                "$ref": "#/$defs/DataflowLocation"
+              },
+              {
+                "$ref": "#/$defs/P06NodeLocation"
+              },
+              {
+                "$ref": "#/$defs/DeterminismNodeLocation"
+              },
+              {
+                "discriminator": {
+                  "mapping": {
+                    "cycle": "#/$defs/CycleLocation",
+                    "edge": "#/$defs/EdgeLocation",
+                    "node": "#/$defs/NodeLocation",
+                    "path": "#/$defs/PathLocation",
+                    "scc": "#/$defs/SccLocation",
+                    "state-key": "#/$defs/StateKeyLocation"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NodeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/EdgeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/CycleLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/SccLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/StateKeyLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/PathLocation"
+                  }
+                ]
+              }
+            ],
+            "title": "Location"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/WitnessNote"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Notes"
+          },
+          "property": {
+            "enum": [
+              "graph-well-formed",
+              "termination-witness",
+              "signature-soundness",
+              "dataflow-completeness",
+              "guard-exhaustiveness",
+              "effect-safety",
+              "retry-coherence",
+              "determinism-replay",
+              "parallel-safety",
+              "subgraph-consistency",
+              "join-key-soundness",
+              "evolution-safety",
+              "interrupt-gate-coverage"
+            ],
+            "title": "Property",
+            "type": "string"
+          },
+          "property_condition": {
+            "enum": [
+              "node-unreachable-from-start",
+              "dead-end-node-not-wired-to-end",
+              "path-map-target-undefined",
+              "cycle-without-termination-witness",
+              "counter-guard-without-exit-edge",
+              "read-key-never-written-on-path",
+              "unprotected-effect-in-cycle",
+              "unprotected-effect-in-retry-region",
+              "irreversible-with-keyless-idempotent",
+              "deterministic-llm-seed-unpinned",
+              "deterministic-llm-temperature-unpinned",
+              "reentrant-node-neither-pure-nor-idempotent",
+              "idempotency-key-not-in-declared-reads",
+              "concurrent-writers-without-reducer",
+              "send-fanout-writer-without-reducer",
+              "fanout-retry-duplicate-accumulation",
+              "read-key-removed",
+              "termination-witness-removed",
+              "sole-writer-severed",
+              "orphan-node",
+              "edge-target-undefined"
+            ],
+            "title": "Property Condition",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "fatal",
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subsumed_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "P-01",
+                  "P-02",
+                  "P-03",
+                  "P-04",
+                  "P-05",
+                  "P-06",
+                  "P-07",
+                  "P-08",
+                  "P-09",
+                  "P-10",
+                  "P-11",
+                  "P-12",
+                  "P-13"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subsumed By"
+          }
+        },
+        "required": [
+          "property",
+          "property_condition",
+          "location",
+          "severity",
+          "claim_class"
+        ],
+        "title": "CoFailure",
+        "type": "object"
+      },
+      "CounterGuardSource": {
+        "additionalProperties": false,
+        "properties": {
+          "bound": {
+            "title": "Bound",
+            "type": "integer"
+          },
+          "counter_key": {
+            "title": "Counter Key",
+            "type": "string"
+          },
+          "guard_edge": {
+            "$ref": "#/$defs/GuardEdgeRef"
+          }
+        },
+        "required": [
+          "guard_edge",
+          "counter_key",
+          "bound"
+        ],
+        "title": "CounterGuardSource",
+        "type": "object"
+      },
+      "CycleCensus": {
+        "additionalProperties": false,
+        "properties": {
+          "cycles": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
+          "exhaustive": {
+            "const": true,
+            "title": "Exhaustive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exhaustive",
+          "cycles"
+        ],
+        "title": "CycleCensus",
+        "type": "object"
+      },
+      "CycleLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "cycle",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "nodes"
+        ],
+        "title": "CycleLocation",
+        "type": "object"
+      },
+      "DataflowCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "satisfied_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Satisfied By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "node",
+          "key",
+          "satisfied_by"
+        ],
+        "title": "DataflowCoverage",
+        "type": "object"
+      },
+      "DataflowLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "state-key",
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "node",
+          "path"
+        ],
+        "title": "DataflowLocation",
+        "type": "object"
+      },
+      "DataflowWitness": {
+        "additionalProperties": false,
+        "properties": {
+          "contained_readers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Contained Readers"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/$defs/DataflowCoverage"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "kind": {
+            "const": "dataflow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outside_static_coverage": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outside Static Coverage"
+          },
+          "payload_readers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payload Readers"
+          }
+        },
+        "required": [
+          "kind",
+          "coverage"
+        ],
+        "title": "DataflowWitness",
+        "type": "object"
+      },
+      "DeterminismClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "const": "pure-local-computation",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Basis"
+          },
+          "divergence_handling": {
+            "anyOf": [
+              {
+                "const": "logged",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Divergence Handling"
+          },
+          "llm_backed": {
+            "title": "Llm Backed",
+            "type": "boolean"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "pinning_required": {
+            "anyOf": [
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pinning Required"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Seed"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "node",
+          "llm_backed"
+        ],
+        "title": "DeterminismClaim",
+        "type": "object"
+      },
+      "DeterminismNodeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "annotation": {
+            "const": "deterministic",
+            "title": "Annotation",
+            "type": "string"
+          },
+          "effects": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Effects"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "const": "bare-boolean",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Form"
+          },
+          "kind": {
+            "const": "node",
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Seed"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "kind",
+          "node",
+          "annotation"
+        ],
+        "title": "DeterminismNodeLocation",
+        "type": "object"
+      },
+      "DeterminismWitness": {
+        "additionalProperties": false,
+        "properties": {
+          "caveat": {
+            "anyOf": [
+              {
+                "const": "provider-seed-reproducibility-not-guaranteed",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Caveat"
+          },
+          "claim_class": {
+            "const": "heuristic",
+            "title": "Claim Class",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/$defs/DeterminismClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "kind": {
+            "const": "determinism",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "claims",
+          "claim_class"
+        ],
+        "title": "DeterminismWitness",
+        "type": "object"
+      },
+      "EdgeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "edge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          }
+        },
+        "required": [
+          "kind",
+          "source"
+        ],
+        "title": "EdgeLocation",
+        "type": "object"
+      },
+      "EffectSafetyWitness": {
+        "additionalProperties": false,
+        "properties": {
+          "cycles": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Cycles",
+            "type": "array"
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/$defs/P06EffectRecord"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "kind": {
+            "const": "effect-safety",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "cycles",
+          "effects"
+        ],
+        "title": "EffectSafetyWitness",
+        "type": "object"
+      },
+      "ExtractionNote": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "contract-inferred",
+              "contract-defaulted",
+              "opaque-lambda",
+              "builder-compiled-divergence",
+              "compiled-only-extraction",
+              "barrier-flattened",
+              "unsupported-construct",
+              "annotation-conflict",
+              "annotation-unknown-node",
+              "annotation-invalid",
+              "subgraph-read-as-one-node",
+              "recursion-limit-bound-without-justification",
+              "barrier-read-per-edge"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          },
+          "slots": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ExtractionNote",
+        "type": "object"
+      },
+      "Failure": {
+        "additionalProperties": false,
+        "properties": {
+          "advisories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/Advisory"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advisories"
+          },
+          "claim_class": {
+            "enum": [
+              "defensible",
+              "defensible-a",
+              "heuristic"
+            ],
+            "title": "Claim Class",
+            "type": "string"
+          },
+          "co_failures": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CoFailure"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Co Failures"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/P01EdgeLocation"
+              },
+              {
+                "$ref": "#/$defs/P02SccLocation"
+              },
+              {
+                "$ref": "#/$defs/P02CycleLocation"
+              },
+              {
+                "$ref": "#/$defs/DataflowLocation"
+              },
+              {
+                "$ref": "#/$defs/P06NodeLocation"
+              },
+              {
+                "$ref": "#/$defs/DeterminismNodeLocation"
+              },
+              {
+                "discriminator": {
+                  "mapping": {
+                    "cycle": "#/$defs/CycleLocation",
+                    "edge": "#/$defs/EdgeLocation",
+                    "node": "#/$defs/NodeLocation",
+                    "path": "#/$defs/PathLocation",
+                    "scc": "#/$defs/SccLocation",
+                    "state-key": "#/$defs/StateKeyLocation"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NodeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/EdgeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/CycleLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/SccLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/StateKeyLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/PathLocation"
+                  }
+                ]
+              }
+            ],
+            "title": "Location"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/WitnessNote"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Notes"
+          },
+          "property_condition": {
+            "enum": [
+              "node-unreachable-from-start",
+              "dead-end-node-not-wired-to-end",
+              "path-map-target-undefined",
+              "cycle-without-termination-witness",
+              "counter-guard-without-exit-edge",
+              "read-key-never-written-on-path",
+              "unprotected-effect-in-cycle",
+              "unprotected-effect-in-retry-region",
+              "irreversible-with-keyless-idempotent",
+              "deterministic-llm-seed-unpinned",
+              "deterministic-llm-temperature-unpinned",
+              "reentrant-node-neither-pure-nor-idempotent",
+              "idempotency-key-not-in-declared-reads",
+              "concurrent-writers-without-reducer",
+              "send-fanout-writer-without-reducer",
+              "fanout-retry-duplicate-accumulation",
+              "read-key-removed",
+              "termination-witness-removed",
+              "sole-writer-severed",
+              "orphan-node",
+              "edge-target-undefined"
+            ],
+            "title": "Property Condition",
+            "type": "string"
+          },
+          "remediation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Remediation"
+          },
+          "severity": {
+            "enum": [
+              "fatal",
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subsumed_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "P-01",
+                  "P-02",
+                  "P-03",
+                  "P-04",
+                  "P-05",
+                  "P-06",
+                  "P-07",
+                  "P-08",
+                  "P-09",
+                  "P-10",
+                  "P-11",
+                  "P-12",
+                  "P-13"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subsumed By"
+          }
+        },
+        "required": [
+          "property_condition",
+          "location",
+          "severity",
+          "claim_class"
+        ],
+        "title": "Failure",
+        "type": "object"
+      },
+      "GateOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/$defs/SeverityCounts"
+          },
+          "exit_code": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "pass",
+              "pass-with-notes",
+              "fail",
+              "tool-error"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "promotions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/Promotion"
+            },
+            "title": "Promotions",
+            "type": "array"
+          },
+          "snapshot_eligible": {
+            "title": "Snapshot Eligible",
+            "type": "boolean"
+          },
+          "strict": {
+            "$ref": "#/$defs/StrictPolicy"
+          }
+        },
+        "required": [
+          "exit_code",
+          "outcome",
+          "counts",
+          "strict",
+          "snapshot_eligible"
+        ],
+        "title": "GateOutcome",
+        "type": "object"
+      },
+      "GuardEdgeLabels": {
+        "additionalProperties": false,
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "labels"
+        ],
+        "title": "GuardEdgeLabels",
+        "type": "object"
+      },
+      "GuardEdgeRef": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "label"
+        ],
+        "title": "GuardEdgeRef",
+        "type": "object"
+      },
+      "NodeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "node",
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "node"
+        ],
+        "title": "NodeLocation",
+        "type": "object"
+      },
+      "NotImplementedMarker": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "const": "not-implemented",
+            "title": "Kind",
+            "type": "string"
+          },
+          "property": {
+            "enum": [
+              "graph-well-formed",
+              "termination-witness",
+              "signature-soundness",
+              "dataflow-completeness",
+              "guard-exhaustiveness",
+              "effect-safety",
+              "retry-coherence",
+              "determinism-replay",
+              "parallel-safety",
+              "subgraph-consistency",
+              "join-key-soundness",
+              "evolution-safety",
+              "interrupt-gate-coverage"
+            ],
+            "title": "Property",
+            "type": "string"
+          },
+          "property_id": {
+            "enum": [
+              "P-01",
+              "P-02",
+              "P-03",
+              "P-04",
+              "P-05",
+              "P-06",
+              "P-07",
+              "P-08",
+              "P-09",
+              "P-10",
+              "P-11",
+              "P-12",
+              "P-13"
+            ],
+            "title": "Property Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "deferred-to-phase-1",
+              "not-yet-implemented"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "property",
+          "property_id",
+          "status",
+          "detail"
+        ],
+        "title": "NotImplementedMarker",
+        "type": "object"
+      },
+      "P01EdgeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "edge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Label"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "undefined_target": {
+            "title": "Undefined Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "undefined_target"
+        ],
+        "title": "P01EdgeLocation",
+        "type": "object"
+      },
+      "P02CycleLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "counter_key": {
+            "title": "Counter Key",
+            "type": "string"
+          },
+          "guard_edge": {
+            "$ref": "#/$defs/GuardEdgeLabels"
+          },
+          "kind": {
+            "const": "cycle",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "nodes",
+          "counter_key",
+          "guard_edge"
+        ],
+        "title": "P02CycleLocation",
+        "type": "object"
+      },
+      "P02SccLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "blanket_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Blanket Only"
+          },
+          "exhaustive": {
+            "const": false,
+            "title": "Exhaustive",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "scc",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "representative_cycle": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Representative Cycle",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "nodes",
+          "representative_cycle",
+          "exhaustive"
+        ],
+        "title": "P02SccLocation",
+        "type": "object"
+      },
+      "P04Failure": {
+        "additionalProperties": false,
+        "properties": {
+          "advisories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/Advisory"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advisories"
+          },
+          "claim_class": {
+            "enum": [
+              "defensible",
+              "defensible-a",
+              "heuristic"
+            ],
+            "title": "Claim Class",
+            "type": "string"
+          },
+          "co_failures": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CoFailure"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Co Failures"
+          },
+          "contained_readers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Contained Readers"
+          },
+          "downstream_writers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Downstream Writers"
+          },
+          "location": {
+            "$ref": "#/$defs/DataflowLocation"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/WitnessNote"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Notes"
+          },
+          "outside_static_coverage": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outside Static Coverage"
+          },
+          "payload_readers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payload Readers"
+          },
+          "property_condition": {
+            "enum": [
+              "node-unreachable-from-start",
+              "dead-end-node-not-wired-to-end",
+              "path-map-target-undefined",
+              "cycle-without-termination-witness",
+              "counter-guard-without-exit-edge",
+              "read-key-never-written-on-path",
+              "unprotected-effect-in-cycle",
+              "unprotected-effect-in-retry-region",
+              "irreversible-with-keyless-idempotent",
+              "deterministic-llm-seed-unpinned",
+              "deterministic-llm-temperature-unpinned",
+              "reentrant-node-neither-pure-nor-idempotent",
+              "idempotency-key-not-in-declared-reads",
+              "concurrent-writers-without-reducer",
+              "send-fanout-writer-without-reducer",
+              "fanout-retry-duplicate-accumulation",
+              "read-key-removed",
+              "termination-witness-removed",
+              "sole-writer-severed",
+              "orphan-node",
+              "edge-target-undefined"
+            ],
+            "title": "Property Condition",
+            "type": "string"
+          },
+          "remediation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Remediation"
+          },
+          "severity": {
+            "enum": [
+              "fatal",
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subsumed_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "P-01",
+                  "P-02",
+                  "P-03",
+                  "P-04",
+                  "P-05",
+                  "P-06",
+                  "P-07",
+                  "P-08",
+                  "P-09",
+                  "P-10",
+                  "P-11",
+                  "P-12",
+                  "P-13"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subsumed By"
+          },
+          "writers_on_other_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Writers On Other Paths"
+          }
+        },
+        "required": [
+          "property_condition",
+          "location",
+          "severity",
+          "claim_class"
+        ],
+        "title": "P04Failure",
+        "type": "object"
+      },
+      "P06EffectRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "cycle": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cycle"
+          },
+          "effect": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Effect",
+            "type": "array"
+          },
+          "hook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hook"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Key"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "protection": {
+            "enum": [
+              "idempotency_key",
+              "compensation_hook",
+              "none_required"
+            ],
+            "title": "Protection",
+            "type": "string"
+          },
+          "region": {
+            "enum": [
+              "retry",
+              "cycle",
+              "acyclic"
+            ],
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "effect",
+          "region",
+          "protection"
+        ],
+        "title": "P06EffectRecord",
+        "type": "object"
+      },
+      "P06NodeLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "cycle": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cycle"
+          },
+          "dangling_compensation_hook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dangling Compensation Hook"
+          },
+          "effect": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Effect",
+            "type": "array"
+          },
+          "fanout": {
+            "anyOf": [
+              {
+                "const": "send",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fanout"
+          },
+          "idempotent": {
+            "anyOf": [
+              {
+                "const": "keyless",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Idempotent"
+          },
+          "kind": {
+            "const": "node",
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "node",
+          "effect"
+        ],
+        "title": "P06NodeLocation",
+        "type": "object"
+      },
+      "PathLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "path",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "nodes"
+        ],
+        "title": "PathLocation",
+        "type": "object"
+      },
+      "Promotion": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/P01EdgeLocation"
+              },
+              {
+                "$ref": "#/$defs/P02SccLocation"
+              },
+              {
+                "$ref": "#/$defs/P02CycleLocation"
+              },
+              {
+                "$ref": "#/$defs/DataflowLocation"
+              },
+              {
+                "$ref": "#/$defs/P06NodeLocation"
+              },
+              {
+                "$ref": "#/$defs/DeterminismNodeLocation"
+              },
+              {
+                "discriminator": {
+                  "mapping": {
+                    "cycle": "#/$defs/CycleLocation",
+                    "edge": "#/$defs/EdgeLocation",
+                    "node": "#/$defs/NodeLocation",
+                    "path": "#/$defs/PathLocation",
+                    "scc": "#/$defs/SccLocation",
+                    "state-key": "#/$defs/StateKeyLocation"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/NodeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/EdgeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/CycleLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/SccLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/StateKeyLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/PathLocation"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Location"
+          },
+          "note_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scc-covered-only-by-recursion-limit",
+                  "recursion-limit-without-justification",
+                  "variant-key-not-in-state",
+                  "counter-key-not-qualified",
+                  "cycle-census-capped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note Kind"
+          },
+          "origin": {
+            "enum": [
+              "failure",
+              "co-failure",
+              "advisory",
+              "witness-note"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "property": {
+            "enum": [
+              "graph-well-formed",
+              "termination-witness",
+              "signature-soundness",
+              "dataflow-completeness",
+              "guard-exhaustiveness",
+              "effect-safety",
+              "retry-coherence",
+              "determinism-replay",
+              "parallel-safety",
+              "subgraph-consistency",
+              "join-key-soundness",
+              "evolution-safety",
+              "interrupt-gate-coverage"
+            ],
+            "title": "Property",
+            "type": "string"
+          },
+          "property_condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "node-unreachable-from-start",
+                  "dead-end-node-not-wired-to-end",
+                  "path-map-target-undefined",
+                  "cycle-without-termination-witness",
+                  "counter-guard-without-exit-edge",
+                  "read-key-never-written-on-path",
+                  "unprotected-effect-in-cycle",
+                  "unprotected-effect-in-retry-region",
+                  "irreversible-with-keyless-idempotent",
+                  "deterministic-llm-seed-unpinned",
+                  "deterministic-llm-temperature-unpinned",
+                  "reentrant-node-neither-pure-nor-idempotent",
+                  "idempotency-key-not-in-declared-reads",
+                  "concurrent-writers-without-reducer",
+                  "send-fanout-writer-without-reducer",
+                  "fanout-retry-duplicate-accumulation",
+                  "read-key-removed",
+                  "termination-witness-removed",
+                  "sole-writer-severed",
+                  "orphan-node",
+                  "edge-target-undefined"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Property Condition"
+          }
+        },
+        "required": [
+          "property",
+          "origin"
+        ],
+        "title": "Promotion",
+        "type": "object"
+      },
+      "PropertyReport": {
+        "additionalProperties": false,
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/P04Failure"
+              },
+              {
+                "$ref": "#/$defs/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Failure"
+          },
+          "property": {
+            "enum": [
+              "graph-well-formed",
+              "termination-witness",
+              "signature-soundness",
+              "dataflow-completeness",
+              "guard-exhaustiveness",
+              "effect-safety",
+              "retry-coherence",
+              "determinism-replay",
+              "parallel-safety",
+              "subgraph-consistency",
+              "join-key-soundness",
+              "evolution-safety",
+              "interrupt-gate-coverage"
+            ],
+            "title": "Property",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "witness": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "dataflow": "#/$defs/DataflowWitness",
+                    "determinism": "#/$defs/DeterminismWitness",
+                    "effect-safety": "#/$defs/EffectSafetyWitness",
+                    "termination": "#/$defs/TerminationWitness",
+                    "well-formedness": "#/$defs/WellFormednessWitness"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/WellFormednessWitness"
+                  },
+                  {
+                    "$ref": "#/$defs/TerminationWitness"
+                  },
+                  {
+                    "$ref": "#/$defs/DataflowWitness"
+                  },
+                  {
+                    "$ref": "#/$defs/EffectSafetyWitness"
+                  },
+                  {
+                    "$ref": "#/$defs/DeterminismWitness"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Witness"
+          }
+        },
+        "required": [
+          "property",
+          "result"
+        ],
+        "title": "PropertyReport",
+        "type": "object"
+      },
+      "RecursionLimitDecl": {
+        "additionalProperties": false,
+        "properties": {
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "justification"
+        ],
+        "title": "RecursionLimitDecl",
+        "type": "object"
+      },
+      "RecursionLimitSource": {
+        "additionalProperties": false,
+        "properties": {
+          "recursion_limit": {
+            "$ref": "#/$defs/RecursionLimitDecl"
+          }
+        },
+        "required": [
+          "recursion_limit"
+        ],
+        "title": "RecursionLimitSource",
+        "type": "object"
+      },
+      "SccLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "scc",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "nodes"
+        ],
+        "title": "SccLocation",
+        "type": "object"
+      },
+      "SeverityCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "integer"
+          },
+          "fatal": {
+            "title": "Fatal",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fatal",
+          "error",
+          "warning"
+        ],
+        "title": "SeverityCounts",
+        "type": "object"
+      },
+      "StateKeyLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "state-key",
+            "title": "Kind",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "title": "StateKeyLocation",
+        "type": "object"
+      },
+      "StrictPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "off",
+              "all",
+              "per-property"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "properties": {
+            "default": [],
+            "items": {
+              "enum": [
+                "graph-well-formed",
+                "termination-witness",
+                "signature-soundness",
+                "dataflow-completeness",
+                "guard-exhaustiveness",
+                "effect-safety",
+                "retry-coherence",
+                "determinism-replay",
+                "parallel-safety",
+                "subgraph-consistency",
+                "join-key-soundness",
+                "evolution-safety",
+                "interrupt-gate-coverage"
+              ],
+              "type": "string"
+            },
+            "title": "Properties",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "StrictPolicy",
+        "type": "object"
+      },
+      "Subject": {
+        "additionalProperties": false,
+        "properties": {
+          "extractor_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Extractor Version"
+          },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "input_mode": {
+            "enum": [
+              "extracted",
+              "ir-document",
+              "snapshot"
+            ],
+            "title": "Input Mode",
+            "type": "string"
+          },
+          "ir_version": {
+            "enum": [
+              "1.0",
+              "1.1"
+            ],
+            "title": "Ir Version",
+            "type": "string"
+          },
+          "sidecar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sidecar"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version"
+          }
+        },
+        "required": [
+          "input_mode",
+          "source",
+          "ir_version",
+          "graph_version"
+        ],
+        "title": "Subject",
+        "type": "object"
+      },
+      "TerminationWitness": {
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Certificate",
+            "type": "array"
+          },
+          "cycles": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CycleCensus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/$defs/WitnessInventoryEntry"
+            },
+            "title": "Inventory",
+            "type": "array"
+          },
+          "kind": {
+            "const": "termination",
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/WitnessNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "inventory",
+          "certificate"
+        ],
+        "title": "TerminationWitness",
+        "type": "object"
+      },
+      "Tool": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "gebra",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "Tool",
+        "type": "object"
+      },
+      "ToolError": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "input",
+              "extraction",
+              "ir-validation",
+              "dispatch"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "detail"
+        ],
+        "title": "ToolError",
+        "type": "object"
+      },
+      "VariantDecl": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "measure": {
+            "title": "Measure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "measure"
+        ],
+        "title": "VariantDecl",
+        "type": "object"
+      },
+      "VariantSource": {
+        "additionalProperties": false,
+        "properties": {
+          "variant": {
+            "$ref": "#/$defs/VariantDecl"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "VariantSource",
+        "type": "object"
+      },
+      "WellFormednessWitness": {
+        "additionalProperties": false,
+        "properties": {
+          "contained_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Contained Nodes"
+          },
+          "dynamic_dependent": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dynamic Dependent"
+          },
+          "kind": {
+            "const": "well-formedness",
+            "title": "Kind",
+            "type": "string"
+          },
+          "orphan_nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Orphan Nodes",
+            "type": "array"
+          },
+          "reachable_from_start": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reachable From Start",
+            "type": "array"
+          },
+          "terminal_nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Terminal Nodes",
+            "type": "array"
+          },
+          "unresolved_targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unresolved Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "reachable_from_start",
+          "terminal_nodes",
+          "orphan_nodes",
+          "unresolved_targets"
+        ],
+        "title": "WellFormednessWitness",
+        "type": "object"
+      },
+      "WitnessInventoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "discharges": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all-simple-cycles-through-element",
+                  "blanket"
+                ],
+                "type": "string"
+              },
+              {
+                "maxItems": 0,
+                "minItems": 0,
+                "type": "array"
+              }
+            ],
+            "title": "Discharges"
+          },
+          "element": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "edge": "#/$defs/EdgeLocation",
+                    "node": "#/$defs/NodeLocation"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/EdgeLocation"
+                  },
+                  {
+                    "$ref": "#/$defs/NodeLocation"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Element"
+          },
+          "form": {
+            "enum": [
+              "a",
+              "b",
+              "c"
+            ],
+            "title": "Form",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CounterGuardSource"
+              },
+              {
+                "$ref": "#/$defs/RecursionLimitSource"
+              },
+              {
+                "$ref": "#/$defs/VariantSource"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "form",
+          "source",
+          "discharges"
+        ],
+        "title": "WitnessInventoryEntry",
+        "type": "object"
+      },
+      "WitnessNote": {
+        "additionalProperties": false,
+        "properties": {
+          "declared_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Declared Type"
+          },
+          "guard_edge": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/GuardEdgeRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Identifier"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Key"
+          },
+          "kind": {
+            "enum": [
+              "scc-covered-only-by-recursion-limit",
+              "recursion-limit-without-justification",
+              "variant-key-not-in-state",
+              "counter-key-not-qualified",
+              "cycle-census-capped"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/P01EdgeLocation"
+                    },
+                    {
+                      "$ref": "#/$defs/P02SccLocation"
+                    },
+                    {
+                      "$ref": "#/$defs/P02CycleLocation"
+                    },
+                    {
+                      "$ref": "#/$defs/DataflowLocation"
+                    },
+                    {
+                      "$ref": "#/$defs/P06NodeLocation"
+                    },
+                    {
+                      "$ref": "#/$defs/DeterminismNodeLocation"
+                    },
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "cycle": "#/$defs/CycleLocation",
+                          "edge": "#/$defs/EdgeLocation",
+                          "node": "#/$defs/NodeLocation",
+                          "path": "#/$defs/PathLocation",
+                          "scc": "#/$defs/SccLocation",
+                          "state-key": "#/$defs/StateKeyLocation"
+                        },
+                        "propertyName": "kind"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/$defs/NodeLocation"
+                        },
+                        {
+                          "$ref": "#/$defs/EdgeLocation"
+                        },
+                        {
+                          "$ref": "#/$defs/CycleLocation"
+                        },
+                        {
+                          "$ref": "#/$defs/SccLocation"
+                        },
+                        {
+                          "$ref": "#/$defs/StateKeyLocation"
+                        },
+                        {
+                          "$ref": "#/$defs/PathLocation"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Locations"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "const": "warning",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Severity"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WitnessNote",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "best_effort": {
+        "default": [],
+        "items": {
+          "enum": [
+            "graph-well-formed",
+            "termination-witness",
+            "signature-soundness",
+            "dataflow-completeness",
+            "guard-exhaustiveness",
+            "effect-safety",
+            "retry-coherence",
+            "determinism-replay",
+            "parallel-safety",
+            "subgraph-consistency",
+            "join-key-soundness",
+            "evolution-safety",
+            "interrupt-gate-coverage"
+          ],
+          "type": "string"
+        },
+        "title": "Best Effort",
+        "type": "array"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ToolError"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "extraction_notes": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/ExtractionNote"
+        },
+        "title": "Extraction Notes",
+        "type": "array"
+      },
+      "gate": {
+        "$ref": "#/$defs/GateOutcome"
+      },
+      "properties": {
+        "default": [],
+        "items": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotImplementedMarker"
+            },
+            {
+              "$ref": "#/$defs/PropertyReport"
+            }
+          ]
+        },
+        "title": "Properties",
+        "type": "array"
+      },
+      "report_format": {
+        "const": "1.4",
+        "title": "Report Format",
+        "type": "string"
+      },
+      "subject": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Subject"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tool": {
+        "$ref": "#/$defs/Tool"
+      }
+    },
+    "required": [
+      "report_format",
+      "tool",
+      "gate"
+    ],
+    "title": "RunReport",
+    "type": "object"
+  }
+}

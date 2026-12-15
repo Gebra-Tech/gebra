@@ -431,7 +431,7 @@ REPORT-FORMAT-SPEC §2.4 stage it maps to:
 | Importing the module raised | `input` |
 | A `--report` overlay file is unreadable, is not a valid run report, or carries a `report_format` MAJOR this build does not know (§4.4) | `input` |
 | `extract()` raised `ExtractionError` | `extraction` |
-| An IR document did not validate against the IR model (`ir_version` 1.0 or 1.1), or has no canonical form | `ir-validation` |
+| An IR document did not validate against the IR model (`ir_version` 1.0, 1.1 or 1.2), or has no canonical form | `ir-validation` |
 | A wedge validator is not registered, or a validator answered for another property | `dispatch` |
 
 Reach: `ir-validation` applies to every verb that loads an IR document; `dispatch` is reached
@@ -1171,7 +1171,7 @@ mounts a graph whose loop declares no bound at any level, or one holding a node 
 where it exited `0` before with the mounted graph unread; a finding inside a mounted graph names
 the node by its full path. The run report stays `report_format` `1.4` — no member moves; the
 row for a report carrying `ir_version` 1.2 is another card's. No verb, flag or exit-code rule of
-this document changes.
+this document changes. *(That row is opened at CLI-25 — the note below.)*
 
 **SD-13 (the `dynamic` edge in the topology diff) — landed 2026-09-07**, the third post-final
 landing note under §6 item 3 of the promotion record (a card plus a note here; no contract of
@@ -1286,6 +1286,20 @@ that suite compares canonical bytes and `graph_version` and asserts nothing of w
 sentence names a bar the suite does not hold. It is left as it is — the distance was routed to
 this card from PD-091 §10 item 5, not ruled — and is named here for whoever owns this document's
 next amendment.
+
+**CLI-25 (`report_format` 1.5: the run report admits `ir_version` 1.2) — landed 2026-12-15**, a
+post-final landing note under §6 item 3 of the promotion record (a card plus a note here; no
+contract of this document moves). **What moved.** One verb's output: `gebra verify --format json`
+writes `report_format` `1.5`, the `0.3.0` release's row of REPORT-FORMAT-SPEC §1.6, where it
+wrote `1.4`. The member that moved is `subject.ir_version`, which admits `"1.2"` — the code has
+admitted it since IR-09, and `gebra verify` over a workflow that mounts a compiled graph it
+expands has written it since EX-21, under `1.4` — and the §2.6 `ir-validation` row above now
+names `1.2` beside the two older stamps. `display --report` follows (§4.4): a `1.4` report file
+is refused naming `1.5`, and re-running `verify` produces a `1.5` one. **What stayed.** Every
+verb, flag, stream and exit-code rule: no member joins the report, and the human and SARIF
+renderings, which carry no `report_format`, are byte for byte what they were. **Why.** DEC-35
+§3.3 has the release bump the format only if a member moves, and names this one; it moved at
+IR-09, which opened no row, so the bump is taken late, on a card of its own.
 
 ---
 

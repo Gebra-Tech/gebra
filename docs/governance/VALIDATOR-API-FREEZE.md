@@ -36,7 +36,7 @@ exports re-exported from `gebra.verify.__init__`), specifically:
 
 This is the **Python callable/model surface** — signatures, field sets, and the registry
 contract ("slug → callable → claim class → severity" per brief D-09's Deliverable 2) —
-not the wire-format document version. `report_format` (currently `1.4`, REPORT-FORMAT-SPEC
+not the wire-format document version. `report_format` (currently `1.5`, REPORT-FORMAT-SPEC
 §1.6) is that document's own governance and is explicit that it is "stamped final at the
 D-12 promotion" (REPORT-FORMAT-SPEC front matter, Appendix B OI-4) — that stamping is
 CLI-08's event, not this one. Freezing the validator-result API here does not itself
@@ -296,6 +296,37 @@ move the surface in §1 need no R-05 routing, exactly as before.
   evaluation order. At VAL-18's landing no extraction wrote `managed`, `barriers` or `codomain`, so
   those readings were of a document that carries the member; EX-23 (2026-12-15) landed
   extraction of all three, and no validator moved with it.
+- **CLI-25 (2026-12-15) — the `report_format` literal, and `Subject.ir_version` admitting
+  `"1.2"`.** Two moves on the frozen run-level surface, recorded together. *The literal.*
+  `RunReport.report_format` is `Literal["1.5"]` and `REPORT_FORMAT` is `"1.5"`, where both
+  read `"1.4"`: the `0.3.0` release's one MINOR under DEC-35 §3.3 (DEC-35 ratified 2026-10-28
+  by the product owner acting as R-05 authority, vendored in the development-process
+  repository's `docs/decisions/`), which has the release bump `report_format` only if a member
+  moves and names `Subject.ir_version` admitting `"1.2"` as one. *The admission.*
+  `Subject.ir_version` has been typed as the IR models' `IrVersion` alias since VAL-14 (its
+  entry above), and it admitted `"1.2"` from IR-09, which gave the alias the token under
+  DEC-39 §4's IR-09 bullet ("`IrVersion` and `IR_VERSIONS` gain `"1.2"`") — a retype on the
+  frozen surface that no entry here recorded until this one. Neither DEC-35 §4 nor DEC-39 §4
+  names `Subject.ir_version` among what it amends: the admission is the coupling PD-057 accepted
+  by design when VAL-14 typed the member as the alias (the development-process repository's
+  `docs/plan/decisions/`), under which "When a future IR minor widens `IrVersion`, the VAL-side
+  consequence is one REPORT-FORMAT-SPEC §1.6 MINOR row (a closed vocabulary gaining a token)
+  recorded by the card that lands the minor, and no VAL-track code change" (PD-057 D4) — the
+  card that landed the minor, IR-09, recorded none, so this landing opens the row late; and
+  DEC-35 §3.3 is the record that counts the admission as a member that moves. Nothing
+  else moved in the run-report model family's JSON schema, shown by census rather than
+  assumed: the schema at tag `v0.2.0` and at this landing, every prose `description` set aside,
+  differs in those two places only (REPORT-FORMAT-SPEC §1.6's `1.5` row;
+  `tests/verify/test_report_format_census.py` holds the comparison). The census cannot see a
+  validator, and one more value rule widened through an IR type the same way: the family's
+  `NodeId` is the IR's `NodeIdStr`, whose grammar admits the `assign`, `each` and `leaf`
+  synthetic segments from IR-09 (IR-SPEC §5.2; DEC-40), where `0.2.0`'s refuses them; the
+  `1.5` row records it as IR-driven, and where the 1.2 event's absorption record carries it is
+  routed to IR-11 (PD-117). No field was added or
+  removed; no condition ID added, renamed or reclassified; no witness shape, location subtype,
+  validator signature or exit-code rule changed; `verify(ir, policy=None)`, `RunPolicy` and
+  `SubjectRef` are unchanged; and no property moved off `DeferredToPhase1`. The wire-format
+  consequence is REPORT-FORMAT-SPEC §1.6's `1.5` row.
 
 ## 5. D-12 promotion eligibility
 

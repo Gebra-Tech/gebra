@@ -313,8 +313,9 @@ def test_a_1_3_report_s_shape_is_a_1_4_report_and_only_its_stamp_is_refused() ->
     """§1.6: a new optional member is MINOR because "the documents are a superset" — every
     ``1.3`` document is still readable. A report shaped as ``1.3`` wrote one, with none of the
     members ``1.4`` added, validates under this build's model once read past its stamp, which is
-    the one thing the strict model refuses — §1.6's MAY, as ``gebra display --report`` refuses a
-    ``1.3`` file naming ``1.4``. A tolerant consumer reads the fields it knows off the parsed
+    the one thing the strict model refuses — not §1.6's MAY, which is a consumer's for a higher
+    MINOR: this build's strict models read one stamp exactly, as ``gebra display --report`` says
+    when it refuses a ``1.3`` file. A tolerant consumer reads the fields it knows off the parsed
     JSON, which is the route §1.6 gives one."""
     data = to_data(verify(IR, EXTRACTED))
     assert "extraction_notes" not in data

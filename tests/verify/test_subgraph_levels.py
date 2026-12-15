@@ -1592,9 +1592,17 @@ def _without_prose(node: Any) -> Any:
     return node
 
 
-def _schema_digest(model: type[BaseModel]) -> str:
-    """SHA-256 of a model's JSON schema with its prose (docstring-borne descriptions) removed."""
+def _schema_digest(model: type[BaseModel], *, report_format: str | None = None) -> str:
+    """SHA-256 of a model's JSON schema with its prose (docstring-borne descriptions) removed.
+
+    ``report_format``, when given, is put in place of the run report's ``report_format``
+    literal before the digest is taken: the one member CLI-25 moved after this card landed.
+    """
     schema = _without_prose(model.model_json_schema())
+    if report_format is not None:
+        member = schema["properties"]["report_format"]
+        assert member == {"const": REPORT_FORMAT, "title": "Report Format", "type": "string"}
+        member["const"] = report_format
     text = json.dumps(schema, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -1605,10 +1613,12 @@ def test_no_envelope_member_moved_and_report_format_is_unchanged() -> None:
     the property report's JSON schemas, every member, type, default and requiredness of the whole
     model family, are the ones this card started from (the digests were measured on the source
     tree before this card's change; only docstrings, which a schema carries as descriptions, were
-    edited), and the stamp stays ``1.4`` (the release's row for ``Subject.ir_version`` admitting
-    ``"1.2"`` is another card's)."""
-    assert REPORT_FORMAT == "1.4"
-    assert _schema_digest(RunReport) == (
+    edited), and this card left the stamp at ``1.4``. The release's row for ``Subject.ir_version``
+    admitting ``"1.2"`` was CLI-25's, which moved the ``report_format`` literal to ``1.5`` and no
+    other member (``tests/verify/test_report_format_census.py``), so the run report's digest is
+    taken here with that one literal read as this card left it — and still says what this card
+    moved: nothing."""
+    assert _schema_digest(RunReport, report_format="1.4") == (
         "ac2a6c5e7238820e3dd61aaeb70be66136125b1fc13e473f0437d1d54a5fd7f3"
     )
     assert _schema_digest(PropertyReport) == (

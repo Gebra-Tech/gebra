@@ -248,7 +248,7 @@ def test_an_unknown_major_is_refused_before_any_model_runs(run_cli: RunCli) -> N
     result = run_cli("display", "pass.ir.yaml", "--report", "future.json")
     assert result.exit_code == 2
     assert "a MAJOR this build does not know" in result.stderr
-    assert "'1.4'" in result.stderr
+    assert "'1.5'" in result.stderr
 
 
 def test_a_minor_this_build_does_not_read_is_refused_naming_the_one_it_does(
@@ -261,10 +261,28 @@ def test_a_minor_this_build_does_not_read_is_refused_naming_the_one_it_does(
     assert "REPORT-FORMAT-SPEC §1.6" in result.stderr
 
 
+def test_a_report_stamped_1_4_is_refused_naming_this_builds(
+    run_cli: RunCli,
+) -> None:
+    """REPORT-FORMAT-SPEC §1.6's ``1.5`` row: a report stamped ``1.4`` — the format ``0.2.0``
+    writes — is refused by its stamp, naming the one this build reads; the same report as this
+    build wrote it overlays."""
+    report = _report_file(run_cli, "pass.ir.yaml", "report.json")
+    data = json.loads(Path(report).read_text(encoding="utf-8"))
+    assert data["report_format"] == "1.5"
+    previous = json.dumps({**data, "report_format": "1.4"})
+    Path("previous.json").write_text(previous, encoding="utf-8")
+    refused = run_cli("display", "pass.ir.yaml", "--report", "previous.json")
+    assert refused.exit_code == 2
+    assert "carries report_format '1.4'" in refused.stderr
+    assert "'1.5'" in refused.stderr
+    assert run_cli("display", "pass.ir.yaml", "--report", report).exit_code == 0
+
+
 def test_a_known_format_that_is_not_a_run_report_is_refused_by_the_model(
     run_cli: RunCli,
 ) -> None:
-    Path("hollow.json").write_text('{"report_format": "1.4"}', encoding="utf-8")
+    Path("hollow.json").write_text('{"report_format": "1.5"}', encoding="utf-8")
     result = run_cli("display", "pass.ir.yaml", "--report", "hollow.json")
     assert result.exit_code == 2
     assert "not a valid run report" in result.stderr

@@ -15,11 +15,12 @@
 > **Status: FINAL.** Ratified as CLI-01's artifact, and **stamped final at the D-12 promotion
 > on 2026-08-31** (card CLI-08; the record is
 > [docs/governance/D-12-PROMOTION.md](../governance/D-12-PROMOTION.md), which also
-> dispositions every item in Appendix B). **`report_format` is `1.4`.** `1.1` is the version
+> dispositions every item in Appendix B). **`report_format` is `1.5`.** `1.1` is the version
 > Phase-0 shipped at (v0.0.1) and was stamped final for Phase-0 at the promotion; `1.0` was this
-> document's shape before VAL-11 built it and was never emitted. The four MINOR amendments
-> since `1.0` are recorded in §1.6 — `1.1` at VAL-11, then `1.2` at VAL-14, `1.3` at VAL-15 and
-> `1.4` at VAL-17, its row extended at CLI-12 with `extraction_notes`, under the post-final
+> document's shape before VAL-11 built it and was never emitted. The five MINOR amendments
+> since `1.0` are recorded in §1.6 — `1.1` at VAL-11, then `1.2` at VAL-14, `1.3` at VAL-15,
+> `1.4` at VAL-17 (its row extended at CLI-12 with `extraction_notes`) and `1.5` at CLI-25
+> (opened late, for a member that moved at IR-09), under the post-final
 > route the stamp itself fixes: its own card, its own
 > amendment-log row, its CHANGELOG entry — since Phase 1 one MINOR per release, whose later
 > landings append to the row the first one opened (DEC-35 §3.3). §1.6's bump table — including the value-rule row added at the promotion —
@@ -120,7 +121,7 @@ adding one is a scope change, not a schema change.
 
 ```json
 {
-  "report_format": "1.4",
+  "report_format": "1.5",
   "tool": { "name": "gebra", "version": "0.0.1.dev0" },
   "subject": {
     "input_mode": "extracted",
@@ -202,7 +203,7 @@ class Subject(RunReportModel):
 
     input_mode: Literal["extracted", "ir-document", "snapshot"]
     source: str  # see §1.3
-    ir_version: Literal["1.0", "1.1"]  # the document's own stamp, verbatim (IR-SPEC §8; §1.3)
+    ir_version: Literal["1.0", "1.1", "1.2"]  # the document's stamp, verbatim (IR-SPEC §8; §1.3)
     graph_version: str  # "sha256:<64 lowercase hex>" (IR-SPEC §6)
     version: Optional[str] = None  # V.S.F.E label; REQUIRED iff input_mode == "snapshot"
     extractor_version: Optional[str] = None  # present iff input_mode == "extracted"
@@ -333,7 +334,7 @@ class ExtractionNote(RunReportModel):
 class RunReport(RunReportModel):
     """The run-level wrapper (PROPERTY-CATALOG-SPEC §0.3 scope boundary)."""
 
-    report_format: Literal["1.4"]
+    report_format: Literal["1.5"]
     tool: Tool
     subject: Optional[Subject] = None  # absent only when a ToolError preceded IR identity
     # What extraction said about how the subject's IR was obtained — its warnings, then the
@@ -396,8 +397,11 @@ class RunReport(RunReportModel):
   - `input_mode: "snapshot"` → the stored snapshot's `extracted_from.source` (the store's own
     provenance field, which is free text the producer chose — `gebra.store.ExtractedFrom` —
     not the extraction envelope's type identity).
-- **`subject.ir_version`** is the document's own stamp, verbatim — `"1.0"`, or `"1.1"` for a
-  document carrying a `dynamic` edge (IR-SPEC §2.4/§8; DEC-28). It is inside the `graph_version`
+- **`subject.ir_version`** is the document's own stamp, verbatim — `"1.0"`, `"1.1"` for a
+  document carrying a `dynamic` edge (IR-SPEC §2.4/§8; DEC-28), or `"1.2"` for one carrying an
+  `ir_version` 1.2 construct — a mounted graph's `subgraph` level, `barriers`, `codomain`,
+  `managed`, `projection`, `join_key`, or a node id with an `assign`, `each` or `leaf` synthetic
+  segment (IR-SPEC §2.5 note 7, §8; DEC-39, DEC-40). It is inside the `graph_version`
   hash scope (IR-SPEC §6.4), so it is part of the identity reported here, and it is read off the
   document rather than re-derived from its constructs: minimal stamping binds emitters (PD-044
   D10), not this report. **Amended at `1.2` (VAL-14).** Until then the member admitted `"1.0"`
@@ -405,6 +409,11 @@ class RunReport(RunReportModel):
   posture of PD-044 D11, while the `dynamic` edge's validator semantics were DEC-28's paired
   validator card. Those semantics landed (PROPERTY-CATALOG-SPEC §0.3; P-01 §1.4; P-02 §2.4; P-04
   §4.4; P-06 §6.4), so such a document now reaches a verdict and its stamp rides here.
+  **Amended at `1.5` (CLI-25).** The member admits `"1.2"`. It is typed as the IR models'
+  `IrVersion` alias, which gained the token at IR-09 (DEC-39 §4), so the member admitted it
+  from that landing while the stub above still read `Literal["1.0", "1.1"]`, and a report
+  carried it under `report_format` `1.4` — DEC-35 §3.3 counts the admission as a member that
+  moves, and §1.6's `1.5` row records it, opened late.
 - **`subject.graph_version`** is the IR-SPEC §6 content digest of the **core IR** — the same
   string the snapshot envelope carries, byte-for-byte (`"sha256:<hex>"`). It is provenance and
   identity for a report, never a claim about behavior: two reports with the same digest were
@@ -525,7 +534,8 @@ Phase-0 shipped at `1.1` and no Phase-0 card moved it: before the stamp an amend
 ordinary edit to this file by whichever card found the need — that is how `1.1` landed at
 VAL-11 — and after it, a bump needs its own card, its own row in the amendment log, and the
 CHANGELOG entry that always went with one. `1.2` is the first amendment to travel that route
-(VAL-14, below), `1.3` the second (VAL-15) and `1.4` the third (VAL-17). Since Phase 1 the
+(VAL-14, below), `1.3` the second (VAL-15), `1.4` the third (VAL-17) and `1.5` the fourth
+(CLI-25). Since Phase 1 the
 route runs per release (DEC-35 §3.3): "the first library landing of a release that adds a
 witness kind, a location subtype, a run-report member, a marker status or a ratified condition
 ID bumps `report_format` once; every later landing of the same release appends to that
@@ -534,7 +544,12 @@ amendment-log row". For G10 the same section names the row's members — "`1.4`:
 appends" — and VAL-17's member, a new optional member on two existing shapes, is a MINOR by
 this table's first row; so `1.4` is the `0.2.0` release's row, opened by whichever of the two
 landed first. VAL-17 opened it; CLI-12 appended `extraction_notes`, on the same first row, and
-the clarifications its row lists. The two value-rule rows above were added by the
+the clarifications its row lists. For G11 the section has the release bump "only if a member
+moves (`Subject.ir_version` admitting `"1.2"` is one; VAL-18 asserts rather than assumes that
+no envelope member does)". That member moved first, at IR-09, through the alias the field is
+typed as, and no row was opened for it; so `1.5`, the `0.3.0` release's row, was opened late
+by a card of its own (CLI-25), and a later landing of the release appends to it. The two
+value-rule rows above were added by the
 promotion itself and are not a bump: they classify future changes without making one, on this
 table's own "editorial change, clarified prose" row.
 
@@ -547,6 +562,7 @@ table's own "editorial change, clarified prose" row.
 | `1.2` | The `dynamic` edge's validator semantics land (DEC-28 clauses 1–3; PROPERTY-CATALOG-SPEC §0.3). Three optional members join envelope shapes that did not carry them at `1.1`, each emitted only when non-empty and never verdict-bearing: `WellFormednessWitness.dynamic_dependent` (§4.3), `DataflowWitness.outside_static_coverage` (§4.3) and `P04Failure.outside_static_coverage` (§4.4). `subject.ir_version` admits `"1.1"` — the stamp a `dynamic`-bearing document carries — so a document `1.1` refused as an `ir-validation` tool error now reaches a verdict (§1.3, §2.4). Exit-code derivation, the finding set and strict-mode reach are untouched: no condition ID is added and no new record carries a severity. | MINOR — the three members on the new-optional-member row; `ir_version` on the same row's "new member joining a closed vocabulary" clause (its `Literal` gained the token `"1.1"`; a strict `1.1` consumer's `Literal["1.0"]` refuses a `"1.1"` subject, which is §1.6's own MAY). Both are MINOR and no MAJOR row applies. The run-level model retype is recorded against VALIDATOR-API-FREEZE §4 in PD-057, since that note separates the Python model surface from this document's wire-format version. | VAL-14, 2026-09-04 |
 | `1.3` | PROPERTY-CATALOG-SPEC §0.3's containment convention and the P-01 witness partition land (DEC-33 §3.1–§3.4, ratified 2026-09-06; PD-058 + PD-056). Three optional members join envelope shapes that did not carry them at `1.2`, each emitted only when non-empty and never verdict-bearing: `WellFormednessWitness.contained_nodes` (§4.3 — the nodes whose id has a proper path prefix that is itself a node, which P-01's conditions (i)–(iii) no longer evaluate), `DataflowWitness.contained_readers` (§4.3) and `P04Failure.contained_readers` (§4.4 — the contained readers outside P-04's static `Reach`, whose reads no analysis covers). Three value rules move with the ruling and are recorded here as **catalog-driven**, not as bumps of this document's own: `reachable_from_start` is restated as the static `START`-closure ∩ $V_{top}$ (it was `sorted(V)` — every node — and on a dynamic-bearing pass since `1.2` listed the very nodes `dynamic_dependent` named), and `dynamic_dependent` and `outside_static_coverage` narrow to $V_{top}$ so that neither ever lists a contained node. On every P-01 pass `reachable_from_start` ⊎ `dynamic_dependent` ⊎ `contained_nodes` is the whole node set. Exit-code derivation, the finding set and strict-mode reach are untouched: no condition ID is added, removed, renamed or reclassified, and no new record carries a severity — the two LCEL conformance documents that failed P-01 with 27 and 3 FATALs as written now reach `pass`, which is the ruling's verdict change, not a derivation change. | MINOR — the three members on the new-optional-member row, which is what makes it MINOR. The restated `reachable_from_start` value rule is one the value-rule rows above **do not reach**: its value is fixed by PROPERTY-CATALOG-SPEC §1.4 Step 5, so it changes "only by catalog addendum under WA-03, never by a bump here" — DEC-33 is that addendum, and this row records it. The $V_{top}$ narrowing of the two `1.2` diagnostics is a value rule "narrowed or merely made precise" and carries no bump of its own. No MAJOR row applies (no member removed, retyped, renamed or made required; §2's derivation, §2.1's finding set and §2.3's reach untouched). Consumer consequence: a strict `1.2` consumer (`extra="forbid"`) refuses a `1.3` report that carries one of the new members — §1.6's own MAY — and `gebra display --report` in this build refuses a `1.2` report file written by the previous build, naming the version it reads. | VAL-15, 2026-09-07 |
 | `1.4` | The `0.2.0` release's one MINOR (DEC-35 §3.3: one bump per release, later landings appending to its row; for G10, "`1.4`: `extraction_notes` and VAL-17's P-04 members — whichever of CLI-12 and VAL-17 lands second appends"). **VAL-17 — P-04 over `Send` payloads (DEC-37, ratified 2026-10-28; PD-065).** A reachable node entered through a `send` edge from a reachable source is a *payload reader*: along that edge its declared reads are reads of the payload the edge delivers, which the IR does not carry, so they raise no obligation and are not decided, while its state arm — every other in-edge — is decided as any reachable reader's. One optional member joins two envelope shapes that did not carry it at `1.3`, emitted only when non-empty and never verdict-bearing: `DataflowWitness.payload_readers` (§4.3) and `P04Failure.payload_readers` (§4.4), the payload readers in node-id order — disjoint from `outside_static_coverage` and `contained_readers`, which name readers outside the static `START`-closure where this one names readers inside it. Further value rules move with the ruling and are recorded here as **catalog-driven**, not as bumps of this document's own (DEC-37 §3.1–§3.3): `DataflowWitness.coverage` carries one entry per *decided* (reader, Σ key) — a send-only reader's keys are abstained and the reader is named on the member instead, and a reader entered both ways is decided over its state arm; on such a reader `DataflowCoverage.satisfied_by` and `P04Failure.writers_on_other_paths` name only the writers upstream of it *through the state arm* — a writer upstream of the `send` edge alone is no longer listed — and `satisfied_by` can be empty on a covered entry, which no `1.3` document carried (a payload reader that writes the key and is re-entered only through its state arm is covered by its own earlier visit, and §4.4 never lists the reader itself); and a P-04 `DataflowLocation.path` on such a reader ends on a state-arm edge, never the `send` edge, and on a loop that re-enters the reader through its state arm is a walk that visits the reader twice. Exit-code derivation, the finding set and strict-mode reach are untouched: no condition ID is added, removed, renamed or reclassified, and no new record carries a severity — a document whose only P-04 finding was a payload read through a `send` edge now passes, which is the ruling's verdict change, not a derivation change. **CLI-12 — extraction notes (PROPERTY-CATALOG-SPEC §0.6 item 8, DEC-35 §3.8, ratified 2026-10-28; DEC-36 §4, ratified 2026-10-28; PD-063 §8).** One optional member joins `RunReport`, which did not carry it at `1.3`: `extraction_notes`, the warnings an extraction emitted and then the disclosures an R-06 record admits as notes (INTROSPECTION-SPEC §8), in emission order (§1.2, §1.3) — present only when the run extracted and a note was emitted, omitted otherwise, and never verdict-bearing: no note moves an exit code, enters a count or is promoted by a strict flag. The member's records are a new model, `ExtractionNote`, whose `code` takes the ten warning codes and INTROSPECTION-SPEC §8's three disclosure codes — DEC-36's two and DEC-40's `barrier-read-per-edge`, admitted with them so that the build that first emits it (IR 1.2's) moves no report member. Rendered in a block of its own on the human surface (§4.2, §4.6 rule 10, §5.1 rule 9) and projected into SARIF as tool execution notifications (A.2; a note's `detail` is A.1's fourth loss). Recorded here as **clarifications**, the charter's remaining moves (PD-063 §2.2–§2.3, extended at PD-072 §3): §1.4 rule 2 and §2.4's `dispatch` row read over both shipped scopes, so a `phase-0-wedge` or `catalog` row with no registered validator is a tool error (DEC-35 §3.1); the passages that still named Phase 0 as the present — §2.2, §4.2's `NotImplementedMarker` row, §5.2's illustrative rendering and §7's consumer note 5 — carry the charter's copy as DEC-42 §3.1 states it, *has no validator in this release*; `NotImplementedMarker.detail`'s prose for `deferred-to-phase-1` changed in this release (VAL-16, then VAL-29 — display-only, §4.6 rule 7); and the token `deferred-to-phase-1` is read as "no validator in this release", its name kept on the wire as brief D-09's historical word with no schedule read from it (DEC-42 §3.3, §4; PD-073 §10.1 item 9). Two editorial corrections weighed at this landing (PD-073 §12.2): §4.2's marker row now says that the marker's words are PROPERTY-CATALOG-SPEC §0.6 item 1's, the renderer's latitude (§0.4, §4.1) reaching their layout only, since where this document and the catalog would differ the catalog wins (§0.3); and A.1's third loss no longer names a count of absent properties, which the first catalog landing would make untrue. | MINOR — the member on the new-optional-member row, which is what makes it MINOR. The restated value rules are ones the value-rule rows above **do not reach**: `coverage`, `satisfied_by`, `writers_on_other_paths` and `path` are fixed by PROPERTY-CATALOG-SPEC §4.3/§4.4, changed only by catalog addendum under WA-03 — DEC-37 is that addendum, and this row records it. No MAJOR row applies. Consumer consequence: a strict `1.3` consumer (`extra="forbid"`) refuses a `1.4` report that carries `payload_readers` — §1.6's own MAY — and `gebra display --report` in this build refuses a `1.3` report file written by the previous build, naming the version it reads. **CLI-12** — `extraction_notes` on the new-optional-member row; a strict `1.3` consumer refuses a `1.4` report carrying it, as it refuses one carrying `payload_readers`. The clarifications and corrections carry no bump of their own: the both-scopes dispatch reading is the same derivation for every build that exists — registration is at import and test-held (PD-063 §2.2) — so the MAJOR row for exit-code derivation is not engaged, and with the token's reading, which §2.2 and §4.2's marker row now state as this document's own statement of the status (DEC-42 §3.3), it is a value rule made precise, admitting nothing a consumer was not already told to expect; the marker's `detail` is display-only prose (§4.6 rule 7); and §5.2's example, note 5 and the two corrections are editorial. No MAJOR row applies. | VAL-17, 2026-11-13; CLI-12 appended, 2026-11-13; stamped by the `0.2.0` release cut, REL-13, 2026-11-16 — the row is closed, and a later release that moves the format opens its own (DEC-35 §3.3) |
+| `1.5` | The `0.3.0` release's one MINOR, **opened late** (DEC-35 §3.3: "G11 bumps only if a member moves (`Subject.ir_version` admitting `"1.2"` is one; VAL-18 asserts rather than assumes that no envelope member does)"). **CLI-25 — `subject.ir_version` admits `"1.2"`.** The member moved at IR-09, which opened no row: it is typed as the IR models' `IrVersion` alias (VAL-14's retype — VALIDATOR-API-FREEZE §4 records that typing it so couples it to every later IR minor, by design; PD-057), so it admitted `"1.2"` from the landing that gave the alias the token (IR-09, DEC-39 §4), while this document's stub still typed it `Literal["1.0", "1.1"]`; and from EX-21 `gebra verify` over a workflow that mounts a compiled graph it expands wrote `"1.2"` there under `report_format` `1.4`. §3.3 has a release's first landing bump, and the landing that moved the member did not, so a card of its own opens the row late: the stub, the constant and the model's literal move together, and every report this build writes is `1.5`. A document carrying an `ir_version` 1.2 construct — a mounted graph's `subgraph` level, `barriers`, `codomain`, `managed`, `projection`, `join_key`, or a node id with an `assign`, `each` or `leaf` synthetic segment — is stamped `"1.2"` (IR-SPEC §2.5 note 7, §8; DEC-39, DEC-40), and a document may carry that stamp without one, since over-stamping is admitted (IR-SPEC §2.5 note 7); either way the report carries the stamp verbatim, as it carries the older ones (§1.3). **What else the release has added to the run report up to this landing, by census:** the JSON schema of the run-report model family — `RunReport` and its 44 `$defs`, validation mode, every prose `description` set aside — at tag `v0.2.0` and at this landing differ in two places and no other: this member's enumeration (`"1.0"`, `"1.1"` → `"1.0"`, `"1.1"`, `"1.2"`) and the `report_format` literal itself (`"1.4"` → `"1.5"`). Besides that admission no member is added, removed, retyped or made required, and no witness kind, location subtype, marker status, promotion origin, input mode, condition ID or extraction-note code joins; VAL-18's landing moved no member (DEC-39 §4, DEC-40 §4) and asserts it, and the prose descriptions of five witness models moved with its docstrings, which a schema carries and a report does not. `tests/verify/test_report_format_census.py` holds the comparison against a stored copy of `v0.2.0`'s schema, so a later landing of the release that moves a member fails it until the member is named here and in the test's list. Recorded here as **extraction-driven**, not as bumps of this document's own: what an extraction note carries moved with IR 1.2's extraction (INTROSPECTION-SPEC §8, whose table fixes what each record carries; DEC-39, DEC-48). A mounted graph the extraction expands is no longer disclosed as read as one node — its level is in the document; a mount left unexpanded is still disclosed `subgraph-read-as-one-node`, with `reason` in the note's `detail` (one of INTROSPECTION-SPEC §4.1's six codes) where `0.2.0` wrote `child_expansion`; a record about a mounted graph's own level, rather than a node of it, carries the carrier's full path as `level` in its `detail`; and a note about a node inside a mounted graph names it by its full path. `detail` is a JSON object (§1.3) holding what INTROSPECTION-SPEC §8 has the record carry. Recorded here as **IR-driven**, not as a bump of this document's own: a report's `NodeId`-typed members — a note's `node`, and the node ids its witnesses, locations and promotions carry — are validated in IR-SPEC §5's grammar, whose closed synthetic `kind` vocabulary gained `assign`, `each` and `leaf` at the 1.2 event (IR-SPEC §5.2; DEC-40); the models admit them from IR-09 at every stamp, where `0.2.0`'s refuse them, and a document whose node id carries one is stamped `"1.2"` (IR-SPEC §2.5 note 7), so a strict `1.4` consumer already refuses such a report by its stamp and by its `subject.ir_version`. No extraction path in this build writes the three, and the census above cannot see the grammar, which these models' JSON schema does not carry. What the five validators read of a 1.2 document is PROPERTY-CATALOG-SPEC §0.3's (DEC-39, DEC-40; VAL-18). Exit-code derivation, the finding set and strict-mode reach are untouched: no condition ID is added and no new record carries a severity — a workflow that mounts a compiled graph can now fail where `0.2.0` passed it, which is the rulings' verdict change (DEC-39, DEC-40; VAL-18), not a derivation change. | MINOR — `subject.ir_version`'s closed vocabulary gains a token ("a closed vocabulary gaining a token", PD-057 D4), as at `1.2`, where its `Literal` gained `"1.1"`, and as a new `input_mode` does on this table's second row: a strict `1.4` consumer's `Literal["1.0", "1.1"]` refuses a `"1.2"` subject, which is §1.6's own MAY. No MAJOR row applies: no member is removed, renamed or made required; beside the stamp, the one member whose type moved admits a superset of what it admitted, as the node-id grammar does; and §2's derivation, §2.1's finding set and §2.3's reach are untouched. The Python model surface, which VALIDATOR-API-FREEZE separates from this document's wire-format version, calls the widening a retype. The run-level model's move is recorded against VALIDATOR-API-FREEZE §4 in CLI-25's entry. Consumer consequence: a strict `1.4` consumer refuses every `1.5` report by its stamp, and one carrying `"1.2"` at `subject.ir_version` as well; `gebra display --report` in this build refuses a `1.4` report file, naming `1.5`. | CLI-25, 2026-12-15 — opened late, for a member that moved at IR-09; a later landing of the release appends to it, and the `0.3.0` release cut stamps it (DEC-35 §3.3) |
 
 The `1.1` amendment is recorded rather than folded in because §1.6's rule is applied
 literally, on the CLI-02 precedent (its `subject.source` amendment was measured against this
@@ -572,7 +588,18 @@ and `gebra display
 --report` in this build refuses a `1.3` file naming `1.4` — re-running `gebra verify` produces a
 `1.4` report. A consumer built against `1.3` that read `coverage` as one entry per reachable
 reader and key will find a `send` target's payload reads absent from it on a `1.4` report:
-they were never decided, and the member names the reader instead (DEC-37 §3.2).
+they were never decided, and the member names the reader instead (DEC-37 §3.2). The `1.5`
+amendment is the narrowest of the five: no member joins any shape, and every `1.4` document
+is still readable — the two schemas differ in the stamp and in one enumeration that widened.
+A strict `1.4` consumer refuses every `1.5` report by its stamp, as §1.6 allows it to, and a
+report carrying `subject.ir_version` `"1.2"` by that member too; `gebra display --report` in
+this build refuses a `1.4` file naming `1.5`, and re-running `gebra verify` produces a `1.5`
+report. A consumer that reads the fields it knows off the parsed JSON meets `"1.2"` on a
+report over a document stamped `"1.2"`: every document carrying an `ir_version` 1.2
+construct is (IR-SPEC §2.5 note 7) — extraction writes one for a workflow that mounts a
+compiled graph it expands, or holds a managed value, an all-of barrier or a router `Literal`
+hint carried as a `codomain` — and an IR document may carry the stamp without one, since the
+stamp is read off the document (§1.3).
 
 ---
 
@@ -695,7 +722,7 @@ Exit `2` means no verdict was reached. `error.stage` says where it stopped:
 |---|---|
 | `input` | The invocation could not be resolved to a subject at all (no such target, unreadable file). |
 | `extraction` | `gebra.extract()` failed on a live target. |
-| `ir-validation` | The IR document did not validate against the IR model (`ir_version` 1.0 or 1.1), or validated but has no canonical form and so no identity to report against. Until `1.2` this row also covered a `dynamic`-bearing 1.1 document, which `verify()` refused while the kind's validator semantics were pending (DEC-28's paired validator card); since VAL-14 such a document is verified, not refused. |
+| `ir-validation` | The IR document did not validate against the IR model (`ir_version` 1.0, 1.1 or 1.2), or validated but has no canonical form and so no identity to report against. Until `1.2` this row also covered a `dynamic`-bearing 1.1 document, which `verify()` refused while the kind's validator semantics were pending (DEC-28's paired validator card); since VAL-14 such a document is verified, not refused. |
 | `dispatch` | The run could not be assembled: a shipped property's validator — a `phase-0-wedge` or a `catalog` row's — is not registered (§1.4 rule 2, read over both shipped scopes), a validator returned a report for a different property, or the gate could not be derived from the outcomes (below). |
 
 A tool-error run carries `properties: []` and, where identity was never established,
@@ -1172,7 +1199,7 @@ last paragraph anticipated.
 
 `check_profile` makes **four** refusals for §6.2's three obligations, and the arithmetic is
 worth stating here because it is a gap in §6.2 rather than in the implementation. Obligation 3
-is held by construction (the `report_format` Literal — `"1.4"` as of VAL-17 — plus `verify()`'s
+is held by construction (the `report_format` Literal — `"1.5"` as of CLI-25 — plus `verify()`'s
 own stamp), so two of the three are checkable at all. The fourth refusal is one §6.2 does not ask for: **an exit-2 run is not this
 profile.** Every one of §6.2's obligations is about *identity*, and a `dispatch`-stage tool
 error carries a full subject — `verify()` builds the subject before dispatching — so an exit-2
@@ -1266,6 +1293,18 @@ rule 2, §2.2, §2.4, §4.2, §5.2, note 5 below, A.1), recorded on the `1.4` ro
 help text of `dead-end-node-not-wired-to-end` to name the explicit edge to END —
 `builder.add_edge(<node>, END)` — display prose, never a fingerprint input, so no result identity
 moved.
+
+**CLI-25 (`report_format` `1.5`: the run report admits `ir_version` 1.2)** — the fourth
+amendment through the post-final route, the `0.3.0` release's row under DEC-35 §3.3, opened
+late for a member that moved at IR-09. **Landed 2026-12-15**: `report_format` `1.5` (§1.6's
+amendment log) and `subject.ir_version` admitting `"1.2"` in this document (§1.2, §1.3,
+§2.4), which the model had admitted since IR-09 — nothing else: no member, witness kind,
+location subtype, marker status or condition ID joins, and no exit code, finding or strict-mode
+reach moves. Every producer and consumer in this repository moved together through the one
+constant — `verify()`, the audit export, the `--format json` surface and `gebra display
+--report` — and the JSON report and CLI goldens were re-stamped, the stamp the only byte that
+moved in each; the human and SARIF renderings, which carry no `report_format`, are
+byte-unchanged.
 
 **Notes for consumers.** (1) Read `report_format` before anything else (§1.6). (2) Branch on
 structured fields only; prose fields are display-only (§4.6 rule 7). (3) A marker is not a

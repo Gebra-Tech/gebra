@@ -1168,13 +1168,14 @@ def test_only_the_digest_input_sites_read_the_unsubstituted_spelling() -> None:
     """The digest reading is called at exactly the two places §7.4 writes a class identity
     into digest input — the config surface's ``"provider"`` and Coercion K's marker — and every
     other type naming in the package is the message reading (EX-19's ``type_label`` and
-    ``class_label`` are retired into it)."""
+    ``class_label`` are retired into it). The provider's place is ``_config_input``, which
+    ``config_form`` hands its reads to since EX-36 (DEC-44 §3.4)."""
     calls = sorted(
         call for path in SRC.rglob("*.py") for call in _calls_in(path, "digest_type_identity")
     )
     assert calls == [
         "gebra/extraction/digests.py:_coerce",
-        "gebra/extraction/digests.py:config_form",
+        "gebra/extraction/digests.py:_config_input",
     ]
     for path in SRC.rglob("*.py"):
         text = path.read_text(encoding="utf-8")

@@ -1,0 +1,103 @@
+{
+  "about": "graph_version of each EX-36 twin source, measured on the development line before EX-36 (library tree 8c6ac81) by the as-found library on each environment named; entries the environments agree on are under graph_versions, the others (documents whose config_digest moves with the substrate's model fields) under by_substrate; immutable under WA-05's terms",
+  "measured_on": [
+    "proj: langgraph 1.2.22 / langchain-core 1.8.0",
+    "cell1: langgraph 1.0.10 / langchain-core 1.1.3",
+    "cell1py310: langgraph 1.0.10 / langchain-core 1.1.3",
+    "cell2: langgraph 1.1.10 / langchain-core 1.3.3",
+    "cell3: langgraph 1.2.22 / langchain-core 1.8.0",
+    "cell3py310: langgraph 1.2.22 / langchain-core 1.7.7",
+    "cell4: langgraph 1.3.0 / langchain-core 1.9.2"
+  ],
+  "graph_versions": {
+    "digest-twin 2.15-prompt-builder": "sha256:7bc81bc44dc247c8cf1cf2d0e1dfd405024be5c34e0848ab20c896ad51c5c213",
+    "needy": "sha256:bad2aba109cfa339e15fbcd796c9e76ae88c8888ab15fe70e41e762e40f76b8e",
+    "needy-marker": "sha256:bad2aba109cfa339e15fbcd796c9e76ae88c8888ab15fe70e41e762e40f76b8e",
+    "discarded-prompt": "sha256:335160e47cbf75d0079bd2b8a3ca5a68b9380da3145018342399a42327c4ea5d",
+    "gap": "sha256:bad2aba109cfa339e15fbcd796c9e76ae88c8888ab15fe70e41e762e40f76b8e",
+    "twin type-plain builder": "sha256:e11a42cf57312f138713cbba12f262d8ac2b4c49c49abebff529cbaa2f5c0f64",
+    "twin type-plain compiled": "sha256:1d6f87346c5753ade6a19f9070b631c3a125968d8583e8c0c692a9a45cb0bcfd",
+    "twin type-plain child": "sha256:3a6032aaa29f2ada3a4ada5d9434fac9cdb7464a8de6896d00a8fc1ee7d67ef9",
+    "twin type-plain-subclass builder": "sha256:ea4cf4c64655f7aeb239dd7811e6629736a5f7115704ba370203fe931e7d9e27",
+    "twin type-plain-subclass compiled": "sha256:9e32e0ad0616552f6cbe19c2a18081e668e88bd29f036f260aa16f789ba939de",
+    "twin type-plain-subclass child": "sha256:85b0b2445cd2f8450fbb614f317783c0b168e0d54d587446214f817888403618",
+    "twin type-unspelled builder": "sha256:415182a63aedd8f39496fcb77ebc84c32891cb1a7906f4ad760b132b06aaf1a9",
+    "twin type-unspelled compiled": "sha256:6666a95758c20272812a5c7f8a67575d0f4d7edb74d1f1f217b8b6ee83eebe8c",
+    "twin type-unspelled child": "sha256:49cca867a10dd908522f5069782a5ae67c145ebfdb5692a957d9fe6f9ccb10be",
+    "twin type-list-unspelled builder": "sha256:415182a63aedd8f39496fcb77ebc84c32891cb1a7906f4ad760b132b06aaf1a9",
+    "twin type-list-unspelled compiled": "sha256:6666a95758c20272812a5c7f8a67575d0f4d7edb74d1f1f217b8b6ee83eebe8c",
+    "twin type-list-unspelled child": "sha256:49cca867a10dd908522f5069782a5ae67c145ebfdb5692a957d9fe6f9ccb10be",
+    "twin reducer-plain builder": "sha256:ea75b8f0de053b160c89ef99e538629064241c9638795396bf0d620f8fca80e3",
+    "twin reducer-plain compiled": "sha256:10e64d76dbe5b1dc9b46603f6bbe1999d052d2f58694053a9c1bac1386497c2a",
+    "twin reducer-plain child": "sha256:692af3b67b1e2fa70c6cfd56ffe5eb2e8d6084e59007578c6338507abdd54e85",
+    "twin retry-plain builder": "sha256:19c8f703e8684eb04e0ee589aa4e99d8886ddfbb48ea2a0e9f832648d5dbfee5",
+    "twin retry-plain compiled": "sha256:47599621917f70233c7c73a5393a98c0be34114fab88059bac65ab9f30e1ca5b",
+    "twin retry-plain child": "sha256:9157d3d91c20ca2e7d1ce15467ad74c97f850edbf5231f90536881401657d673",
+    "twin retry-plain-sequence builder": "sha256:6810913f12931d31e82b14ea434e8a03ab3cc7281df20056382f363f33e0890c",
+    "twin retry-plain-sequence compiled": "sha256:4c2cb0e3aeb9894650a43c0e3d1173c126ce833ad306cdd41c273f445fa29b0e",
+    "twin retry-plain-sequence child": "sha256:8ba1f83d438cfcbab25b1369929093e04dee8dea9e425e6ae26cecf05c0b85c0",
+    "twin retry-plain-subclass builder": "sha256:23314b42f71278ee0108eaa61d0c799f85b33e9591f3015af575946cd7b49d09",
+    "twin retry-plain-subclass compiled": "sha256:a6f80abd90f47096f7b9c7f060d2fcf012ab6d2bd56c35e6b55da41d4497d391",
+    "twin retry-plain-subclass child": "sha256:a39d73cba0a7d78cd1ac4f9d478006ea95c65198194a5493f4dbe374a5e1f0b8",
+    "twin retry-predicate builder": "sha256:71e7d3c1530174d22a151ef5dd99e9bcdb298cb5ef33f4a70486fc7b759c7682",
+    "twin retry-predicate compiled": "sha256:c705dbf165a9b66ae9419e2dc183720401cefb229f3aaea09dae1a7842fcfb30",
+    "twin retry-predicate child": "sha256:a915edcf518a5e5153cdf4b6bac9ad1cc5a12d3e9b4bd3f047ae5d02413bff41"
+  },
+  "by_substrate": {
+    "langgraph 1.0.10 / langchain-core 1.1.3": {
+      "digest-twin 2.5-qualname-builder": "sha256:9f72d0e9c5a3444fff51fe68d618441170db57f3278b97376b152bb7bf4fca0c",
+      "digest-twin 2.5-qualname-compiled": "sha256:77bec13dac587be2977c7ae28fbcbfa85a30d81a36a47e37690f29b37cfd293b",
+      "digest-twin 2.5-qualname-lcel": "sha256:8f4d7c74d48a2e8fdf8593eb15553b5bbacc9c12472de3b2da392cf97eeacf78",
+      "digest-twin 2.5-module-builder": "sha256:9f72d0e9c5a3444fff51fe68d618441170db57f3278b97376b152bb7bf4fca0c",
+      "digest-twin 2.5-marker-builder": "sha256:b17977b594205ce50f8f5c9bcce0c758508b64045fda13ec490d37459679399b",
+      "digest-twin 2.15-prompt-lcel": "sha256:5c17fdf86c192dfe674960c678f6bb8697464101c5a9291ca16ac80ed438a154",
+      "digest-twin set-member": "sha256:4621a05c4d153820e17ae752c21a357d6ec2628be9d57c62aa78b4443d099a57",
+      "digest-twin bound-overlay": "sha256:96570b1a67c47bb81f95fa59bd362440f26867dea0ea7ee37369c7bcbf07d653",
+      "discarded": "sha256:f8e08b46c2aff3bbe95819bb0f7728f7fd07b4404cca20d91e32b91cf700649c"
+    },
+    "langgraph 1.1.10 / langchain-core 1.3.3": {
+      "digest-twin 2.5-qualname-builder": "sha256:9f72d0e9c5a3444fff51fe68d618441170db57f3278b97376b152bb7bf4fca0c",
+      "digest-twin 2.5-qualname-compiled": "sha256:77bec13dac587be2977c7ae28fbcbfa85a30d81a36a47e37690f29b37cfd293b",
+      "digest-twin 2.5-qualname-lcel": "sha256:8f4d7c74d48a2e8fdf8593eb15553b5bbacc9c12472de3b2da392cf97eeacf78",
+      "digest-twin 2.5-module-builder": "sha256:9f72d0e9c5a3444fff51fe68d618441170db57f3278b97376b152bb7bf4fca0c",
+      "digest-twin 2.5-marker-builder": "sha256:b17977b594205ce50f8f5c9bcce0c758508b64045fda13ec490d37459679399b",
+      "digest-twin 2.15-prompt-lcel": "sha256:5c17fdf86c192dfe674960c678f6bb8697464101c5a9291ca16ac80ed438a154",
+      "digest-twin set-member": "sha256:4621a05c4d153820e17ae752c21a357d6ec2628be9d57c62aa78b4443d099a57",
+      "digest-twin bound-overlay": "sha256:96570b1a67c47bb81f95fa59bd362440f26867dea0ea7ee37369c7bcbf07d653",
+      "discarded": "sha256:f8e08b46c2aff3bbe95819bb0f7728f7fd07b4404cca20d91e32b91cf700649c"
+    },
+    "langgraph 1.2.22 / langchain-core 1.7.7": {
+      "digest-twin 2.5-qualname-builder": "sha256:32b98845d3c30333dc8567f61231cd92ad2a72096be5a5eeab941a641ca6e600",
+      "digest-twin 2.5-qualname-compiled": "sha256:0dcdd04ab385775a813106ee2889bd5e57a627ff11341ec97daf6d287b8f2c9b",
+      "digest-twin 2.5-qualname-lcel": "sha256:aa9838f3083c63f923488bbc7dddf25f321d4ad889b1fc617c264e78357c2ad1",
+      "digest-twin 2.5-module-builder": "sha256:32b98845d3c30333dc8567f61231cd92ad2a72096be5a5eeab941a641ca6e600",
+      "digest-twin 2.5-marker-builder": "sha256:3d5c74ee725acaf9c766070da90b36830582491ea529de5f451b62bb93cd2383",
+      "digest-twin 2.15-prompt-lcel": "sha256:f2cccec5b6132b59de44b2549328c10eeac8ea033c4bd32c1bee7394313ae764",
+      "digest-twin set-member": "sha256:be5e90d736339a577c66dfc6dc66380df3167f3aa05dac99151bc8a4e12d3504",
+      "digest-twin bound-overlay": "sha256:060572c68ec04e65768059b6e0ac780a63928c3a3eaa794bce858bc5e6d27705",
+      "discarded": "sha256:3895f1a447c2b627aa6608e25e4ab0bc3de299818044df11825f53061f9e3da6"
+    },
+    "langgraph 1.2.22 / langchain-core 1.8.0": {
+      "digest-twin 2.5-qualname-builder": "sha256:22a873f9c245bf25a5c2ddcff48f06c788cdbbbf75e65c5c2541e9243c54cbe2",
+      "digest-twin 2.5-qualname-compiled": "sha256:7ad1d035a16b446ba2dd9c7d57dacdb6938de1bcaa3d1e7f9cbbd6f9b1bed018",
+      "digest-twin 2.5-qualname-lcel": "sha256:d856a4fcfd81ab5927722874919b5b3c588711c9fa97a53b81f89e6ba45e3596",
+      "digest-twin 2.5-module-builder": "sha256:22a873f9c245bf25a5c2ddcff48f06c788cdbbbf75e65c5c2541e9243c54cbe2",
+      "digest-twin 2.5-marker-builder": "sha256:a8e157a11ef172df3909f3b5854e1d2208df50ed8bd166d790ea5bbb05261d5a",
+      "digest-twin 2.15-prompt-lcel": "sha256:fd54bede5d328848f43f7ed3391b11ca5e2d0920877ea2ae1200fa16ccd6bfc3",
+      "digest-twin set-member": "sha256:b39447bdad6b2c06a6329dcd37ba6f4b800014d1bbdb66c1f2a16335be46047a",
+      "digest-twin bound-overlay": "sha256:64029e92007503fafe96aa55a01f9dbda11f5933caa9d2138287f6fb408d349a",
+      "discarded": "sha256:918539377c7db4160842204ec1db53a1cd4bd3e91b496fd01652141b0c5a8c48"
+    },
+    "langgraph 1.3.0 / langchain-core 1.9.2": {
+      "digest-twin 2.5-qualname-builder": "sha256:e67ac6b8df63e182c34d8f30a9794f75772dc858f15066ba98b2160d4ee9bdb9",
+      "digest-twin 2.5-qualname-compiled": "sha256:193a8e497a4d148c340b22c59df7f20d8c3188b99adbecf5e3c1706c82826887",
+      "digest-twin 2.5-qualname-lcel": "sha256:68f96fa38b678ce009fa34c2699f2e7f251cc21e56ab5b5300aeb1ba97e6cdba",
+      "digest-twin 2.5-module-builder": "sha256:e67ac6b8df63e182c34d8f30a9794f75772dc858f15066ba98b2160d4ee9bdb9",
+      "digest-twin 2.5-marker-builder": "sha256:9429441477d77c1b0446d701ccaa5e57b7e00c98d787c6eb40291d7df94e0c4d",
+      "digest-twin 2.15-prompt-lcel": "sha256:90bb961a1a59e30f18478821a8974c36893058640d23f5f72cba6070dd8b0919",
+      "digest-twin set-member": "sha256:ca8553ae897d844fca9b260e460ef58900b9da5bd608da777bc767741ea6ade5",
+      "digest-twin bound-overlay": "sha256:25ffd42a7a27c46c8a7bb969e8472c926035aa74b8c6920f6d0b03dd2d744727",
+      "discarded": "sha256:95d1881be58b9d5f7096ceb0668d07eccc59ad80f99faa14ffeab93105c17faf"
+    }
+  }
+}

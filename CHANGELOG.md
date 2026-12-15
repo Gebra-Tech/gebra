@@ -867,9 +867,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template of such a type made `gebra.extract()` raise pydantic's `ValidationError`, a refusal
   naming one carried a message or an `object_type` UTF-8 cannot encode, and such a workflow class
   put into `extracted_from.source` a string no UTF-8 output could hold. Digest input reads the class
-  identity through `gebra.naming.digest_type_identity`, the same readers without that substitution,
-  so a model whose class identity holds a lone surrogate still makes `gebra.extract()` raise
-  `CanonicalizationError` from the digest computation, as before. `gebra.naming.class_identity`
+  identity through `gebra.naming.digest_type_identity`, the same readers without that substitution;
+  what the node of a model whose class identity holds a lone surrogate gets is card EX-36's (below)
+  — until it, `gebra.extract()` raised `CanonicalizationError` from the digest computation.
+  `gebra.naming.class_identity`
   names a class itself; `gebra.annotations.runtime.type_label` and `class_label`, which
   `gebra.annotations` never exported, are retired into these two — a module holding a lone surrogate
   past its first `.` is now named by its top-level package in their messages too, as the digest
@@ -893,6 +894,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was refused at validation). A node or branch name that is not a `str` instance, which LangGraph
   stores where the author's own object supplies one, is read as before, but for the branch lookup's
   `__hash__`, which the builder reading no longer makes.
+
+- **A class, reducer or exception name holding a lone surrogate no longer leaves a workflow
+  without a document** (card EX-36; DEC-44 §3.4; DEC-50 §3.10). Python lets a class's or a
+  function's name be set by hand to text holding a lone surrogate — a code point UTF-8 cannot
+  encode, so a document carrying it has no canonical form and no `graph_version` (IR-SPEC §6.1
+  step 6). Four places took such a name into what extraction writes, and each now writes what its
+  rule gives a value with no spelling:
+  - **Digest input.** Where the class identity INTROSPECTION-SPEC §7.4 writes into a node's digest
+    input holds one — the model's own class, as the config surface's `provider`, or the class of a
+    value that a model field, a binding's keyword arguments or a static prompt message's content
+    holds, as its marker — `gebra.extract()` raised `CanonicalizationError`. Now that node's
+    `config_digest` or `prompt_digest` is absent, with one `unsupported-construct`
+    (`class-identity-unencodable`) naming the node and the class, the class by the reading messages
+    use (which names such a class `<unnamed>`, or with an empty package where its module holds the
+    surrogate), and the place — `member` (`provider`, `params` or `bound`) or the prompt's `item` —
+    in its `location`. No re-spelled identity enters any digest, no other node's digest moves, and
+    the graph is not refused. Where an earlier rule already stops the input — a
+    `model_construct`-built model missing a field, a prompt item outside §7.4 (b)'s vocabulary, a
+    mapping §7.4 (d) writes whole as its `"mapping:key"` marker — the outcome is the one it was.
+    `gebra.extraction.prompt_form` answers such a template with a `PromptGap`
+    (`"why": "class-identity-lone-surrogate"`, the `item`) where it raised; `coerce` and
+    `config_form` write the identity as the class's names hold it, as before.
+  - **A channel's declared type** whose rendering holds one — a class's qualified name, alone or
+    inside `list[...]` — is written `type:unrepresentable`, warned `state-type-unrepresentable`, the
+    key kept in the state schema: the document a type with no spelling (a `TypeVar`) gives.
+  - **A reducer** whose rendered name holds one — a function's, or a callable instance's class's —
+    is written `reducer:unrepresentable`, warned `state-reducer-unnameable`; the `reducer` member is
+    kept, never dropped.
+  - **A `retry_on` exception class** whose name holds one makes the node's whole trigger set
+    opaque: `retry_on: []` with `retry-on-opaque`, the document a callable `retry_on` gives, never
+    the other names alone.
+
+  The last three gave a document whose `graph_version()` raised `CanonicalizationError` where the
+  name is a plain `str`, and — for a channel type's or a `retry_on` class's `__qualname__` that is a
+  `str` subclass — made `gebra.extract()` raise pydantic's `ValidationError`, an error holding the
+  name that runs its own `__repr__` when it is rendered. **The new documents:** each such source now extracts to a document that
+  has a `graph_version` where it had none — on the builder path, the compiled path and inside a
+  mounted graph's level, where the state schema's records carry `level`. A snapshot carries its
+  document's `graph_version`, so none of these could be stored before. No golden file moves, and in the
+  tests every twin source — the same source with names UTF-8 encodes, a `TypeVar`, a callable
+  `retry_on` — keeps the `graph_version` it had before this change. The check is made on what
+  extraction had already read — the name's code points — and asks no codec; it reads nothing more of
+  the class or the name and runs none of an author's code, and the record names the class through
+  the readers that name a type in every message. What those earlier readings run is
+  unchanged and named in `tests/never_invokes_audit.md` (EX-36's entry) — among them, a reducer
+  function's or a generic type's name that is a `str` subclass still has its `__format__` and
+  `__str__` run, once each, by the rendering of that name.
 
 ## [0.2.0] - 2026-11-16
 

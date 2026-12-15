@@ -46,6 +46,19 @@ what is done instead:
   model holding one still extracts (§2: extraction is total; hard failure only at the object
   boundary) and the digest still records that something unrepresentable was there.
 
+**A class identity with no UTF-8 form** (ratified — DEC-44 §3.4, (d)'s last rule). A class's
+names can be assigned a lone surrogate by hand, and the identity (c) and (d) write into digest
+input is spelled from those names with nothing re-spelled — so such an identity, as the
+``"provider"`` of C or inside a marker anywhere in C or in (b)'s prompt form, leaves an input
+IR-SPEC §6.1 step 6 cannot encode. That node's digest is then absent, with one
+``unsupported-construct`` naming the node and naming the class by its message reading
+(:func:`gebra.naming.class_identity`); no substitute spelling is written, no other node's digest
+moves, and nothing is raised. The walk that builds the input decides it on the spelling's code
+points, which asks no codec; an earlier rule that already stops the input — (e)'s edge, a gap of
+(b)'s vocabulary — still decides first, as before, and an identity met inside a mapping that
+(d) rule 9 then writes whole as its ``"mapping:key"`` marker never reaches the input and decides
+nothing.
+
 **Never-invokes.** This path reaches for no property, method or ``repr`` of a source object.
 Containers and scalars are read through unbound built-in accessors, the way
 :func:`gebra.ir.canonical.canonical_bytes` reads foreign content, so no subclass hook runs; an
@@ -127,7 +140,7 @@ from langchain_core.prompts import (
 from langchain_core.prompts.base import BasePromptTemplate
 from pydantic import SecretStr
 
-from gebra.extraction.base import type_identity
+from gebra.extraction.base import holds_lone_surrogate, type_identity
 from gebra.extraction.stock import is_binding
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
 from gebra.ir.canonical import (
@@ -138,7 +151,7 @@ from gebra.ir.canonical import (
     canonical_foreign_bytes,
     render_digest,
 )
-from gebra.naming import digest_type_identity
+from gebra.naming import class_identity, digest_type_identity
 
 __all__ = [
     "UNREPRESENTABLE",
@@ -192,6 +205,16 @@ _TEMPLATE_NOT_CARRIED: Final = "prompt-template-not-carried"
 #: the instance's ``__dict__``, reachable only through ``model_construct()``.
 _MODEL_FIELD_UNREADABLE: Final = "model-field-unreadable"
 
+#: The construct slug of (d)'s last rule (ratified — DEC-44 §3.4): a class identity this path
+#: writes into digest input — (c)'s ``"provider"``, or the marker for an unrepresentable object
+#: anywhere in C or in (b)'s prompt form — holds a lone surrogate, which IR-SPEC §6.1 step 6
+#: cannot encode and for which no substitute spelling exists, so that node's digest is absent.
+_IDENTITY_UNENCODABLE: Final = "class-identity-unencodable"
+
+#: The ``why`` a :class:`PromptGap` carries for that case, beside the item it was met in — the
+#: public :func:`prompt_form`'s answer where the prompt form would carry such an identity.
+_IDENTITY_GAP: Final = "class-identity-lone-surrogate"
+
 #: ``enum.Enum.value`` as an unbound descriptor. (d) rule 4 unwraps an ``Enum`` to
 #: ``K(value)``; going through ``getattr`` would let a member class that shadowed ``value``
 #: with a property of its own answer the question, which is the foreign-code read §1 rule 3
@@ -206,12 +229,13 @@ class NodeDigests:
 
     Attributes:
         prompt: The node's ``prompt_digest``, or ``None`` — absent because the node carries no
-            template at all, or because (b)'s honest fallback applied and ``warnings`` says so.
+            template at all, or because (b)'s honest fallback or (d)'s last rule (a class
+            identity holding a lone surrogate, DEC-44 §3.4) applied and ``warnings`` says so.
         config: The node's ``config_digest``, or ``None`` — absent because the node carries no
-            model, or because (e)'s ``model_construct`` edge applied.
+            model, or because (e)'s ``model_construct`` edge or (d)'s last rule applied.
         warnings: The §8 records, empty in every ordinary case. (c) makes ``config_digest``
-            "Full on every discovered model node", so a config-side warning is the recorded
-            edge rather than a routine outcome.
+            "Full on every discovered model node, but where (d) leaves a digest absent", so a
+            config-side warning is one of the two recorded edges rather than a routine outcome.
     """
 
     prompt: str | None = None
@@ -239,6 +263,42 @@ class PromptGap:
 
     identity: str
     where: Mapping[str, Json] = field(default_factory=dict)
+
+
+@dataclass
+class _Walk:
+    """The classes one node's digest input would name by an identity UTF-8 cannot encode.
+
+    (d)'s last rule (DEC-44 §3.4): a class identity §7.4 writes into digest input — (c)'s
+    ``"provider"``, or the marker for an unrepresentable object anywhere in C or in (b)'s prompt
+    form — that holds a lone surrogate leaves the node's digest absent, with one
+    ``unsupported-construct``. The walk that builds the input carries one of these; where it
+    writes such an identity it records the class here, with the place it was met, and goes on
+    writing the identity as the class's names hold it — nothing is re-spelled, and an input with
+    a class recorded is never serialized. A mapping (d) rule 9 writes whole as its
+    ``"mapping:key"`` marker takes back what was recorded inside it, since none of it reaches the
+    input. :func:`coerce` and :func:`config_form` walk with none and write what they always
+    wrote; :func:`prompt_form`, which serializes, walks with one and answers such an input with
+    a gap where it raised.
+
+    Attributes:
+        where: The place in the input the walk is at, in the location shape §8's row names —
+            ``{"member": "params"}``, ``{"member": "provider"}`` or ``{"member": "bound"}`` in
+            C, ``{"item": <index>}`` in the prompt form M.
+        met: Each class so met, in the order the walk met it, beside a copy of ``where`` and
+            the identity as written — the exact ``str`` the walk already holds, which is what
+            a set's classes are ordered by (:func:`_coerce_members`).
+    """
+
+    where: dict[str, Json] = field(default_factory=dict)
+    met: list[tuple[type, dict[str, Json], str]] = field(default_factory=list)
+
+    def meet(self, spelling: str, value: object) -> None:
+        """Record ``value``'s class when ``spelling``, its identity as written, holds a lone
+        surrogate — tested on the spelling's code points (:func:`holds_lone_surrogate`), which
+        asks no codec; ``spelling`` is the exact ``str`` the digest reading built."""
+        if holds_lone_surrogate(spelling):
+            self.met.append((type(value), dict(self.where), spelling))
 
 
 def digests_for(node_id: str, bound: object, *, bindings: Sequence[object] = ()) -> NodeDigests:
@@ -288,12 +348,34 @@ def prompt_form(template: object) -> bytes | PromptGap:
     encoding for, so it takes the honest fallback rather than digesting the subset it happens
     to understand. Extending the vocabulary is an additive future DEC (§7.4 (b)), never an
     extractor's improvisation.
+
+    A form that would carry a class identity holding a lone surrogate — a static message's
+    content holding an object (d) writes as its class's marker, where that class's names hold
+    one — has no bytes either: (d)'s last rule gives it no substitute spelling (DEC-44 §3.4).
+    Its gap names the class by :func:`gebra.naming.class_identity`'s reading, beside the item it
+    was met in and ``"why": "class-identity-lone-surrogate"``. A gap of the closed vocabulary
+    found anywhere in the template is answered first, as before.
+    """
+    walk = _Walk()
+    payload = _prompt_input(template, walk)
+    if payload is None:
+        cls, where, _spelling = walk.met[0]
+        return PromptGap(class_identity(cls), {**where, "why": _IDENTITY_GAP})
+    return payload
+
+
+def _prompt_input(template: object, walk: _Walk) -> bytes | PromptGap | None:
+    """:func:`prompt_form`'s dispatch, with the walk (b)'s chat form records into.
+
+    ``None`` is the case (d)'s last rule decides: every item is inside the closed vocabulary and
+    the walk met a class identity holding a lone surrogate, so the form has no bytes and there is
+    no vocabulary gap to report instead.
     """
     holder = type(template)
     if holder is PromptTemplate:
         return _string_template_bytes(template)
     if holder is ChatPromptTemplate:
-        return _chat_template_bytes(template)
+        return _chat_template_bytes(template, walk)
     return PromptGap(type_identity(template))
 
 
@@ -320,13 +402,17 @@ def _string_template_bytes(template: object) -> bytes | PromptGap:
         return PromptGap(type_identity(template), {"member": "template", "why": "lone-surrogate"})
 
 
-def _chat_template_bytes(template: object) -> bytes | PromptGap:
+def _chat_template_bytes(template: object, walk: _Walk) -> bytes | PromptGap | None:
     """The prompt canonical form M of a ``ChatPromptTemplate``, serialized per RFC 8785.
 
     One element per item of ``messages``, in authored order, over (b)'s six item rows. An item
     outside them takes the whole node's digest with it — "``prompt_digest`` absent for that
     node (never a partial digest)" — because a digest over the messages this build happened to
     recognise would be a fingerprint of something the author never wrote.
+
+    ``None`` where every item is inside the rows and ``walk`` met a class identity holding a
+    lone surrogate (DEC-44 §3.4): M is then never serialized. A gap of the rows is still
+    answered first, wherever it sits — the outcome such a template had before that rule.
     """
     items = getattr(template, "messages", None)
     if not isinstance(items, list):
@@ -335,14 +421,17 @@ def _chat_template_bytes(template: object) -> bytes | PromptGap:
         )
     form: list[Json] = []
     for index, item in enumerate(list.__iter__(items)):
-        element = _message_form(item, index)
+        walk.where = {"item": index}
+        element = _message_form(item, index, walk)
         if isinstance(element, PromptGap):
             return element
         form.append(element)
+    if walk.met:
+        return None
     return canonical_foreign_bytes(form)
 
 
-def _authored(item: object, member: str, index: int) -> Json | PromptGap:
+def _authored(item: object, member: str, index: int, walk: _Walk) -> Json | PromptGap:
     """One **required** authored member of an M element, coerced — or the gap its absence is.
 
     Every scalar that reaches M goes through :func:`coerce` on the way in. For the values (b)'s
@@ -362,19 +451,19 @@ def _authored(item: object, member: str, index: int) -> Json | PromptGap:
     value = getattr(item, member, None)
     if value is None:
         return PromptGap(type_identity(item), {"item": index, "member": member})
-    return coerce(value)
+    return _coerce(value, (), walk)
 
 
-def _message_form(item: object, index: int) -> Json | PromptGap:
+def _message_form(item: object, index: int, walk: _Walk) -> Json | PromptGap:
     """One element of M — (b)'s six item rows, matched by exact type."""
     holder = type(item)
     for template, role in _TEMPLATE_ROLES:
         if holder is template:
-            return _message_template_form(role, item, index)
+            return _message_template_form(role, item, index, walk)
     if holder is ChatMessagePromptTemplate:
-        return _message_template_form(_authored(item, "role", index), item, index)
+        return _message_template_form(_authored(item, "role", index, walk), item, index, walk)
     if holder is MessagesPlaceholder:
-        return _placeholder_form(item, index)
+        return _placeholder_form(item, index, walk)
     if _one_of(holder, _STATIC_MESSAGES) or holder is ChatMessage:
         # A static message's role is read off the object: ``type`` is the class's own constant
         # for the three fixed kinds, while ``ChatMessage.type`` is the constant ``"chat"`` and
@@ -382,14 +471,14 @@ def _message_form(item: object, index: int) -> Json | PromptGap:
         # encoding amendments folded in at ratification).
         member = "role" if holder is ChatMessage else "type"
         return _object(
-            ("role", _authored(item, member, index)),
-            ("content", _authored(item, "content", index)),
+            ("role", _authored(item, member, index, walk)),
+            ("content", _authored(item, "content", index, walk)),
         )
     if holder is ToolMessage:
         return _object(
             ("role", "tool"),
-            ("tool_call_id", _authored(item, "tool_call_id", index)),
-            ("content", _authored(item, "content", index)),
+            ("tool_call_id", _authored(item, "tool_call_id", index, walk)),
+            ("content", _authored(item, "content", index, walk)),
         )
     return PromptGap(type_identity(item), {"item": index})
 
@@ -408,7 +497,9 @@ def _object(*members: tuple[str, Json | PromptGap]) -> Json | PromptGap:
     return assembled
 
 
-def _message_template_form(role: Json | PromptGap, item: object, index: int) -> Json | PromptGap:
+def _message_template_form(
+    role: Json | PromptGap, item: object, index: int, walk: _Walk
+) -> Json | PromptGap:
     """A message *template* element: ``{"role": …, "template": E(prompt)}`` (b).
 
     ``E(p)`` is the inner template's own text, or — for a multi-part content template — a JSON
@@ -417,20 +508,20 @@ def _message_template_form(role: Json | PromptGap, item: object, index: int) -> 
     """
     return _object(
         ("role", role),
-        ("template", _inner_template_form(getattr(item, "prompt", None), index)),
+        ("template", _inner_template_form(getattr(item, "prompt", None), index, walk)),
     )
 
 
-def _inner_template_form(inner: object, index: int) -> Json | PromptGap:
+def _inner_template_form(inner: object, index: int, walk: _Walk) -> Json | PromptGap:
     """E(p) of (b): the inner ``PromptTemplate``'s text, or the parts' texts as an array."""
     if type(inner) is PromptTemplate:
-        return _authored(inner, "template", index)
+        return _authored(inner, "template", index, walk)
     if isinstance(inner, list):
         parts: list[Json] = []
         for part_index, part in enumerate(list.__iter__(inner)):
             if type(part) is not PromptTemplate:
                 return PromptGap(type_identity(part), {"item": index, "part": part_index})
-            text = _authored(part, "template", index)
+            text = _authored(part, "template", index, walk)
             if isinstance(text, PromptGap):
                 return text
             parts.append(text)
@@ -438,7 +529,7 @@ def _inner_template_form(inner: object, index: int) -> Json | PromptGap:
     return PromptGap(type_identity(inner), {"item": index, "member": "prompt"})
 
 
-def _placeholder_form(item: object, index: int) -> Json | PromptGap:
+def _placeholder_form(item: object, index: int, walk: _Walk) -> Json | PromptGap:
     """A ``MessagesPlaceholder`` element (b).
 
     ``optional`` rides only when it is true and ``n_messages`` only when it is set, both
@@ -448,20 +539,23 @@ def _placeholder_form(item: object, index: int) -> Json | PromptGap:
     ratification: it is part of the authored shape and was silently undigested in the draft.)
     Only ``variable_name`` is required, so only it can be a gap.
     """
-    form = _object(("placeholder", _authored(item, "variable_name", index)))
+    form = _object(("placeholder", _authored(item, "variable_name", index, walk)))
     if isinstance(form, PromptGap) or not isinstance(form, dict):  # pragma: no cover - _object
         return form
     if getattr(item, "optional", None) is True:
         form["optional"] = True
     limit = getattr(item, "n_messages", None)
     if limit is not None:
-        form["n_messages"] = coerce(limit)
+        form["n_messages"] = _coerce(limit, (), walk)
     return form
 
 
 def _prompt_digest(node_id: str, template: object) -> NodeDigests:
     """``prompt_digest`` for one carrier: (b)'s bytes through §6.1 steps 7–8, or the record."""
-    payload = prompt_form(template)
+    walk = _Walk()
+    payload = _prompt_input(template, walk)
+    if payload is None:
+        return NodeDigests(warnings=(_identity_unencodable(node_id, "prompt_digest", walk),))
     if isinstance(payload, PromptGap):
         return NodeDigests(
             warnings=(
@@ -513,10 +607,30 @@ def config_form(model: object, bindings: Sequence[object] = ()) -> dict[str, Jso
     The field names come off the mapping through the unbound accessor, like every other
     container read here, so a ``model_fields`` that is a ``dict`` *subclass* cannot answer the
     iteration with code of its own.
+
+    A class identity is written as the class's names hold it (:func:`gebra.naming
+    .digest_type_identity`), a lone surrogate included: C is then an input with no UTF-8 form,
+    and what follows for the node's digest is (d)'s last rule, which :func:`digests_for` applies
+    (DEC-44 §3.4). Where such a value is a member of a set, :func:`coerce`'s ordering of the set
+    by canonical bytes raises :class:`~gebra.ir.canonical.CanonicalizationError` here, as it did
+    before that rule.
+    """
+    return _config_input(model, bindings, None)
+
+
+def _config_input(
+    model: object, bindings: Sequence[object], walk: _Walk | None
+) -> dict[str, Json] | None:
+    """:func:`config_form`, with the walk (d)'s last rule records into when one is given.
+
+    The reads are :func:`config_form`'s, in its order — the fields, then the class identity, then
+    the overlay — so (e)'s edge, met at a field, still decides before anything else.
     """
     fields = getattr(type(model), "model_fields", None)
     names = tuple(dict.keys(fields)) if isinstance(fields, dict) else ()
     params: dict[str, Json] = {}
+    if walk is not None:
+        walk.where = {"member": "params"}
     for name in names:
         try:
             value = getattr(model, name)
@@ -524,19 +638,25 @@ def config_form(model: object, bindings: Sequence[object] = ()) -> dict[str, Jso
             # (e)'s recorded implementer edge: a `model_fields` name absent from the instance's
             # `__dict__`, reachable only through `model_construct()`. It degrades to the
             # absent-digest path rather than raising — and it is the only way `config_digest`
-            # is not Full on a discovered model node.
+            # is not Full on a discovered model node but (d)'s last rule.
             return None
         if _omitted(value):
             continue
-        params[name] = coerce(value)
-    form: dict[str, Json] = {"provider": digest_type_identity(model), "params": params}
-    overlay = _bound_overlay(bindings)
+        params[name] = _coerce(value, (), walk)
+    provider = digest_type_identity(model)
+    if walk is not None:
+        walk.where = {"member": "provider"}
+        walk.meet(provider, model)
+    form: dict[str, Json] = {"provider": provider, "params": params}
+    if walk is not None:
+        walk.where = {"member": "bound"}
+    overlay = _bound_overlay(bindings, walk)
     if overlay is not None:
         form["bound"] = overlay
     return form
 
 
-def _bound_overlay(bindings: Sequence[object]) -> Json | None:
+def _bound_overlay(bindings: Sequence[object], walk: _Walk | None) -> Json | None:
     """(c)'s ``"bound"`` member value, or ``None`` when the member is absent.
 
     ``bindings`` arrives outermost first, so the merge runs inward-out — the innermost
@@ -590,7 +710,9 @@ def _bound_overlay(bindings: Sequence[object]) -> Json | None:
                 return _marker("mapping:key")
             named.add(name)
             merged[name] = value
-    overlay = {name: coerce(value) for name, value in merged.items() if not _omitted(value)}
+    overlay = {
+        name: _coerce(value, (), walk) for name, value in merged.items() if not _omitted(value)
+    }
     return overlay or None
 
 
@@ -605,8 +727,11 @@ def _omitted(value: object) -> bool:
 
 
 def _config_digest(node_id: str, model: object, bindings: Sequence[object]) -> NodeDigests:
-    """``config_digest`` for one carrier: C through §3.6's pipeline, or (e)'s record."""
-    form = config_form(model, bindings)
+    """``config_digest`` for one carrier: C through §3.6's pipeline, or (e)'s or (d)'s record."""
+    walk = _Walk()
+    form = _config_input(model, bindings, walk)
+    if form is not None and walk.met:
+        return NodeDigests(warnings=(_identity_unencodable(node_id, "config_digest", walk),))
     if form is None:
         return NodeDigests(
             warnings=(
@@ -664,12 +789,20 @@ def coerce(value: object) -> Json:
     termination rule — so a config that holds itself coerces its re-entry to the ``"cycle"``
     marker instead of recursing. The check is on the *path*, not on everything seen: a value
     that legitimately appears twice as siblings coerces twice, identically.
+
+    **A class identity holding a lone surrogate** is written into the marker as the class's
+    names hold it (:func:`gebra.naming.digest_type_identity`): the marker then has no UTF-8
+    form, and what follows for the digest is (d)'s last rule — the node's digest absent, which
+    :func:`digests_for` applies (DEC-44 §3.4) — never a re-spelled marker here. Where such a
+    value is a member of a set, rule 11's ordering by canonical bytes raises
+    :class:`~gebra.ir.canonical.CanonicalizationError` here, as it did before that rule.
     """
-    return _coerce(value, ())
+    return _coerce(value, (), None)
 
 
-def _coerce(value: object, path: tuple[int, ...]) -> Json:
-    """K, with the current walk path for (d)'s cycle rule."""
+def _coerce(value: object, path: tuple[int, ...], walk: _Walk | None) -> Json:
+    """K, with the current walk path for (d)'s cycle rule and, on the digest path, the walk
+    (d)'s last rule records a class identity holding a lone surrogate into."""
     if value is None:
         return None
     if isinstance(value, bool):
@@ -677,7 +810,7 @@ def _coerce(value: object, path: tuple[int, ...]) -> Json:
     if isinstance(value, SecretStr):
         return _marker("secret")
     if isinstance(value, enum.Enum):
-        return _coerce(_ENUM_VALUE(value), path)
+        return _coerce(_ENUM_VALUE(value), path, walk)
     if isinstance(value, int):
         number = int.__index__(value)
         if not I_JSON_MIN_INT <= number <= I_JSON_MAX_INT:
@@ -701,15 +834,20 @@ def _coerce(value: object, path: tuple[int, ...]) -> Json:
             return _marker("cycle")
         inner = (*path, id(value))
         if isinstance(value, dict):
-            return _coerce_mapping(value, inner)
+            return _coerce_mapping(value, inner, walk)
         if isinstance(value, (list, tuple)):
             items = list.__iter__(value) if isinstance(value, list) else tuple.__iter__(value)
-            return [_coerce(item, inner) for item in items]
-        return _coerce_members(value, inner)
-    return _marker(digest_type_identity(value))
+            return [_coerce(item, inner, walk) for item in items]
+        return _coerce_members(value, inner, walk)
+    spelling = digest_type_identity(value)
+    if walk is not None:
+        walk.meet(spelling, value)
+    return _marker(spelling)
 
 
-def _coerce_members(value: set[Any] | frozenset[Any], path: tuple[int, ...]) -> Json:
+def _coerce_members(
+    value: set[Any] | frozenset[Any], path: tuple[int, ...], walk: _Walk | None
+) -> Json:
     """(d) rule 11: a set as an array, ordered by each coerced member's own JCS bytes.
 
     A set has no authored order and its iteration order varies with the process's string-hash
@@ -718,15 +856,26 @@ def _coerce_members(value: set[Any] | frozenset[Any], path: tuple[int, ...]) -> 
     and implementation-independent. Sorting the *coerced* members never compares the source
     objects, so no foreign ``__lt__`` runs; a tie is a genuine duplicate under the projection,
     and the sort is stable, so either arrival order gives one array.
+
+    Where the walk met a member whose class identity holds a lone surrogate, that node's digest
+    is absent (DEC-44 §3.4) and the input is never serialized, so the members are not sorted by
+    canonical bytes such a member has none of; the classes met here are put in the order of
+    their identities as written — the exact ``str``s the walk already holds, compared by code
+    point, so no class is read again and no codec is asked — and which one the record names
+    does not turn on the iteration order.
     """
     members = set.__iter__(value) if isinstance(value, set) else frozenset.__iter__(value)
-    coerced = [_coerce(member, path) for member in members]
+    start = 0 if walk is None else len(walk.met)
+    coerced = [_coerce(member, path, walk) for member in members]
+    if walk is not None and len(walk.met) > start:
+        walk.met[start:] = sorted(walk.met[start:], key=lambda met: met[2])
+        return coerced
     keyed = [(canonical_foreign_bytes(item), item) for item in coerced]
     keyed.sort(key=lambda pair: pair[0])
     return [item for _, item in keyed]
 
 
-def _coerce_mapping(value: dict[Any, Any], path: tuple[int, ...]) -> Json:
+def _coerce_mapping(value: dict[Any, Any], path: tuple[int, ...], walk: _Walk | None) -> Json:
     """(d) rule 9: an object, or the ``"mapping:key"`` marker for the whole mapping.
 
     A key of exact type ``str`` names its member verbatim; a key of exact type ``bool``, ``int``
@@ -741,14 +890,20 @@ def _coerce_mapping(value: dict[Any, Any], path: tuple[int, ...]) -> Json:
     """
     members: dict[str, Json] = {}
     named: set[str] = set()
+    start = 0 if walk is None else len(walk.met)
     for key, member in dict.items(value):
         name = _key_name(key)
         if name is None or name in named:
+            if walk is not None:
+                # The whole mapping is the marker: what the walk met in the members already
+                # coerced never reaches the input, so it decides nothing (DEC-44 §3.4 is about
+                # an identity the input carries) — the digest is the one it always was.
+                del walk.met[start:]
             return _marker("mapping:key")
         named.add(name)
         if _omitted(member):
             continue
-        members[name] = _coerce(member, path)
+        members[name] = _coerce(member, path, walk)
     return members
 
 
@@ -791,6 +946,34 @@ def _marker(what: str) -> dict[str, Json]:
 
 
 # ── §8 records ───────────────────────────────────────────────────────────────────────────
+
+
+def _identity_unencodable(node_id: str, digest: str, walk: _Walk) -> ExtractionWarning:
+    """(d)'s last rule's one record for a node (ratified — DEC-44 §3.4).
+
+    The node's ``config_digest`` or ``prompt_digest`` is absent because a class identity its
+    input would carry holds a lone surrogate. The record names the node, and names the first class
+    the walk met by :func:`gebra.naming.class_identity` — EX-30's reading, which substitutes what
+    UTF-8 cannot encode, so the envelope can carry it — beside the place it was met (a member of
+    C, or an item of M). Never the identity as written: that is the string with no UTF-8 form.
+    """
+    cls, where, _spelling = walk.met[0]
+    offender = class_identity(cls)
+    surface = "prompt form" if digest == "prompt_digest" else "config surface"
+    role = (
+        '"provider" member' if where.get("member") == "provider" else "unrepresentable-value marker"
+    )
+    return _unsupported(
+        node_id,
+        _IDENTITY_UNENCODABLE,
+        (
+            f"the class identity INTROSPECTION-SPEC §7.4 writes into this node's {surface} as its "
+            f"{role}, for the class named {offender} here, holds a lone surrogate — a code point "
+            "IR-SPEC §6.1 step 6 cannot encode — and §7.4 (d) gives it no substitute spelling, so "
+            f"this node's {digest} is absent rather than computed over a re-spelled class identity"
+        ),
+        {"offender": offender, **where},
+    )
 
 
 def _unsupported(

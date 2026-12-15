@@ -692,7 +692,37 @@ def _declared_type(channel: Any, *, key: str, collector: _Collector) -> str:
             ir_partial=True,
         )
         return UNREPRESENTABLE_TYPE
+    unencodable = _unencodable_copy(rendered)
+    if unencodable is not None:
+        # DEC-50 §3.10: a rendering holding a lone surrogate is a type with no spelling — the
+        # sentinel an unnameable channel type takes, warned, the key kept in Σ.
+        collector.warn(
+            "state-type-unrepresentable",
+            f"the declared type renders as {unencodable!a}, which holds a code point "
+            "IR-SPEC §6.1 step 6 cannot encode, a lone surrogate, so it has no spelling in hash "
+            "scope; the key stays in the state schema, under the unrepresentable-type marker, "
+            "because Σ membership is what the dataflow properties quantify over",
+            key=key,
+            ir_partial=True,
+        )
+        return UNREPRESENTABLE_TYPE
     return rendered
+
+
+def _unencodable_copy(rendering: object) -> str | None:
+    """The exact ``str`` copy of a rendering that holds a lone surrogate, or ``None``.
+
+    DEC-50 §3.10's test for a channel's declared type and a reducer's name (as §3.4's for a
+    managed value's ``V``, :func:`_managed_type`): made after the renderer's own reads, with no
+    second read of the object, on ``str.__str__`` of the rendering — taken only where
+    ``issubclass(type(rendering), str)``, so no method of a ``str`` subclass the rendering may be
+    (a ``__qualname__`` holds one) runs — and decided on the copy's code points
+    (:func:`~gebra.extraction.base.holds_lone_surrogate`), which asks no codec.
+    """
+    if not issubclass(type(rendering), str):
+        return None
+    text = str.__str__(cast(str, rendering))
+    return text if holds_lone_surrogate(text) else None
 
 
 def _reducer(channel: Any, *, key: str, collector: _Collector) -> str | None:
@@ -713,6 +743,21 @@ def _reducer(channel: Any, *, key: str, collector: _Collector) -> str | None:
             "name; `reducer` records that a merge function is declared, so the marker is "
             "kept rather than the slot omitted — an absent reducer is the claim that the "
             "key merges by last-write",
+            key=key,
+            ir_partial=True,
+        )
+        return UNREPRESENTABLE_REDUCER
+    unencodable = _unencodable_copy(named)
+    if unencodable is not None:
+        # DEC-50 §3.10: a rendered name holding a lone surrogate is no readable name — the
+        # marker, warned, never the slot omitted.
+        collector.warn(
+            "state-reducer-unnameable",
+            f"the declared reducer's name renders as {unencodable!a}, which holds a code "
+            "point IR-SPEC §6.1 step 6 cannot encode, a lone surrogate, so it is no readable "
+            "name; `reducer` records that a merge function is declared, so the marker is kept "
+            "rather than the slot omitted — an absent reducer is the claim that the key merges "
+            "by last-write",
             key=key,
             ir_partial=True,
         )

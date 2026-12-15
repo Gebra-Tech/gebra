@@ -4498,9 +4498,9 @@ What §7.4 has to say about one node.
 
 **Attributes**
 
-- `prompt` — The node's `prompt_digest`, or `None` — absent because the node carries no template at all, or because (b)'s honest fallback applied and `warnings` says so.
-- `config` — The node's `config_digest`, or `None` — absent because the node carries no model, or because (e)'s `model_construct` edge applied.
-- `warnings` — The §8 records, empty in every ordinary case. (c) makes `config_digest` "Full on every discovered model node", so a config-side warning is the recorded edge rather than a routine outcome.
+- `prompt` — The node's `prompt_digest`, or `None` — absent because the node carries no template at all, or because (b)'s honest fallback or (d)'s last rule (a class identity holding a lone surrogate, DEC-44 §3.4) applied and `warnings` says so.
+- `config` — The node's `config_digest`, or `None` — absent because the node carries no model, or because (e)'s `model_construct` edge or (d)'s last rule applied.
+- `warnings` — The §8 records, empty in every ordinary case. (c) makes `config_digest` "Full on every discovered model node, but where (d) leaves a digest absent", so a config-side warning is one of the two recorded edges rather than a routine outcome.
 
 #### `gebra.extraction.PromptGap`
 

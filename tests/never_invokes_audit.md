@@ -2636,8 +2636,9 @@ CLI-12's never-invokes routing).
 **The type naming** is EX-27's residue (3), where its fixtures are named. Outside digest input
 it now substitutes a name UTF-8 cannot encode: `<unnamed>` for such a qualified name, the empty
 package for such a module, in every message, warning `detail` and `extracted_from.source`. The
-class identity written into digest input — `digests.config_form`'s `provider` and Coercion K's
-marker in `digests._coerce`, the only two call sites
+class identity written into digest input — the config surface's `provider` (`digests.config_form`
+then; `digests._config_input`, which `config_form` hands its reads to, since EX-36) and Coercion
+K's marker in `digests._coerce`, the only two call sites
 (`test_only_the_digest_input_sites_read_the_unsubstituted_spelling`) — is read by
 `naming.digest_type_identity`, the same readers without that substitution. Measured with
 `sentinel_runtime.UNENCODABLE_NAMED`: a hand-set `__gebra_contract__`, an unreadable
@@ -2651,9 +2652,10 @@ now extracts with an envelope that encodes and reloads equal, or is refused with
 an `object_type` that encode
 (`test_a_type_named_by_a_lone_surrogate_leaves_an_envelope_that_encodes`,
 `test_a_refusal_naming_such_a_type_carries_a_message_that_encodes`); all were red before the
-change. A model whose class identity holds a lone surrogate still makes `gebra.extract()` raise
+change. A model whose class identity holds a lone surrogate still made `gebra.extract()` raise
 `CanonicalizationError` from the digest computation, as before (measured on the project
-environment; DEC-44 §3.4 rules that case, and this card does not land it).
+environment; DEC-44 §3.4 rules that case, and this card did not land it — EX-36 does, its entry
+below).
 
 **The names.** The builder reading takes every node and branch name it reads from a builder —
 `nodes`, `edges`, `waiting_edges`, `branches` — as `"".join((name,))` (DEC-38 §3.5's read) before
@@ -3334,6 +3336,102 @@ harness's `StateGraph.compile` tripwire is never reached (the direct-mount sampl
 its child, was tried and refused by that tripwire, and is not used) — and its ledger sweep finds
 `TRIPPED` empty; `a-router-with-no-declared-targets` and `what-the-counters-count` changed only
 their output blocks; `docs/reference/architecture.md::the-public-packages` changed only its counts.
+
+### EX-36 — a class identity, a channel type, a reducer name and a `retry_on` name that hold a lone surrogate
+
+No extraction path is added, and no read that runs an author's code: each of the four places
+takes a test, made on what the place had already read (DEC-44 §3.4; DEC-50 §3.10, its first three
+members). Each test reads code points — `extraction/base.py`'s `holds_lone_surrogate`, a
+regular-expression search of an exact `str` — and asks no codec (PD-113 §13's card duty), so none
+joins EX-46's census.
+
+- **The digest input's class identities** — `digests._config_input` (C's `provider`) and
+  `digests._coerce` (Coercion K's marker), still the two call sites of
+  `naming.digest_type_identity`. The spelling that reading builds — an f-string over exact copies
+  read through `type`'s own descriptors — is scanned; where it holds a lone surrogate the value's
+  class, `type(value)`, is recorded on the walk (`digests._Walk`) beside its place and that
+  spelling, and the spelling is written as before. Nothing more of the value or the class is read
+  for the decision. Where a set's members met such classes, the walk's new entries are ordered by
+  the spellings it holds — exact `str`s compared by code point, no class read again and no codec
+  asked — and the set is left unsorted, never canonicalized; where a mapping that met one is then
+  written whole as (d) rule 9's `"mapping:key"` marker, its entries are taken back (a `del` on the
+  walk's own list), and nothing of the mapping is read again. The record names the one class it
+  names by `naming.class_identity`, EX-30's readers (the type slot, the namespace iterated with an
+  exact-`str` key test), whose substitution asks `naming._encodes` — a codec test card EX-46 owns.
+- **A channel's declared type and a reducer's name** — `state._declared_type` and
+  `state._reducer`, through `state._unencodable_copy`: after `_type_name` or `_callable_name`
+  returns, on `str.__str__` of the rendering, taken only where `issubclass(type(rendering), str)`;
+  the warning shows the copy through `ascii()` (`!a`).
+- **A `retry_on` name** — `builder._retry_on_names`, on `str.__str__` of each name the
+  projection already read, taken only where `issubclass(type(name), str)`; no class is read again.
+
+**What may run an author's code — left as found**, as DEC-50 §3.10 and §4 name it and as the
+reviews of this card found beside it: the renderers' f-strings, which call a `str`-subclass name's
+`__format__` — and, through the `str.__format__` such a name inherits, its `__str__` (DEC-50 §5 row
+12: "the name's `__format__` and `__str__` having run") — at both sites, `state._parameterized_name`
+(a generic origin's qualified name) and `state._callable_name` (a reducer function's names, and a
+callable reducer's class's name); in `_callable_name` too, the comparison of a callable reducer's
+class name with the marker, which runs a `str`-subclass name's `__eq__` first, and the lookup of
+the reducer's type among the function types, which runs the `__hash__` of that class's
+metaclass; the `__class__` of a reducer function's `__module__` that is no `str`, read by
+`isinstance` in `_callable_name`; an exception class's `__qualname__`, read through its metaclass by
+`builder._project_retry_on`, once per class; and a declared `retry_on` sequence, iterated by its own
+`__iter__` and `__len__` there (`tuple(...)`). Each is pinned here as found, the same calls on the
+tree the card started from, but the `__class__` read of a `__module__` that is no `str` and the
+sequence's own iteration, which are from the code and DEC-50 §5 row 12's measurements and not
+measured again. Named here, as PD-115 item 8 asks, and unchanged: a channel's declared type whose
+`__class__` raises has that hook run by `_strip_annotated`'s `typing.get_origin` before the
+renderer's type gate, its exception leaving `gebra.extract()` (EX-23's entry); the renderer's
+`__class__` reads of a channel's declared type through its metaclass are those its plain twin gets
+(`test_the_rule_reads_nothing_through_the_metaclass_beyond_its_plain_twin`). Also EX-46's: under a
+replaced `strict` handler that answers with a replacement, `naming._encodes` answers that the
+record's class name encodes, the record keeps the name, and pydantic converts the record's text
+through the same handler.
+
+**What it removes.** Before the change a channel type's or a `retry_on` class's `__qualname__`
+that is a `str` subclass holding a lone surrogate reached pydantic, whose `ValidationError` left
+`gebra.extract()` holding the name — nothing of it ran inside the extraction — and ran its
+`__repr__` when the error was rendered (measured on the project environment); the name now never
+reaches the model.
+
+**The vectors** are `tests/extraction/test_lone_surrogate_names.py`'s, the sources in
+`tests/extraction/lone_surrogate_sources.py` (no `build_…` name, so EX-44's factory census is
+untouched), each tripwire with its armed control in the same test, and an autouse fixture
+asserting `RAN` (node bodies, lambdas, reducers, a retry predicate — each records and raises) and
+`sentinel_digests.TRIPPED` (the models' generation methods, properties and renderings, and two
+pydantic model validators armed for the extraction; the values' renderings, missing-attribute reads
+and metaclass) empty after every test:
+
+- *armed validators* — after each of PD-085's seven shapes, each validator armed on its own records
+  and raises when a model is validated (`test_pd_085s_shapes_extract_with_the_digest_absent_and_one_record`);
+- *a `str`-subclass name* — a `RecordingName` whose twenty-four methods record, as a channel
+  type's and a `retry_on` class's `__qualname__`, on the builder path, the compiled path and a
+  child level: nothing of it runs (`test_a_str_subclass_name_has_none_of_its_methods_run`); the
+  control calls its `__str__`;
+- *no second read* — a metaclass recording every read routed through it: a `retry_on` pair under it
+  sees one `__qualname__` read per class, the projection's
+  (`test_the_projection_reads_each_retry_on_name_once_and_no_second_time`); a channel type and a
+  callable reducer's class under it see the reads their plain twins see and no name read
+  (`test_the_rule_reads_nothing_through_the_metaclass_beyond_its_plain_twin`); a set of two such
+  classes under it sees none (`test_two_classes_met_in_one_set_name_the_same_one_whatever_its_order`);
+  the control reads through the class;
+- *no codec* — Python's `strict` error handler replaced by one that records its caller and
+  answers with a replacement, put back in a `finally`: the three members' outcomes are the stock
+  handler's and the handler runs nowhere
+  (`test_the_members_are_decided_by_code_points_under_a_replacing_strict_handler`); the digest
+  decision stands and the handler runs at no frame in `gebra.extraction` or `gebra.ir`
+  (`test_the_digest_decision_asks_no_codec_under_a_replacing_strict_handler`); a set of two such
+  classes gets one ask from `gebra`, the record's naming of the class it names
+  (`test_a_sets_classes_are_ordered_without_asking_a_codec`); the control is a `str.encode` the
+  handler answers;
+- *the residues, pinned as found* — `test_the_renderers_residues_on_a_str_subclass_name_are_as_found`
+  (a reducer function's name and a generic origin's: `__format__` and `__str__`; a callable
+  reducer's class name: `__eq__`, `__format__` and `__str__`) and
+  `test_a_callable_reducers_class_is_hashed_by_its_metaclass_as_found` (one `__hash__`), each with
+  the marker or the sentinel written.
+
+A mutation table (`mutants36`, the card's artifacts) breaks one guarded read or rule at a time on
+a frozen copy of the library and runs this module: twenty-two one-line mutants — the walk's test asking a codec; the marker's or the provider's class never recorded; a set's classes ordered by the set's own iteration, by each class's name re-read through its metaclass, or through the message reading, which asks a codec; a set holding such a class canonicalized; M serialized with such an identity; the new record put ahead of (e)'s edge or of a later (b) gap; the record naming the class's metaclass; a channel type's, a reducer's or a `retry_on` name read through its own `__str__`; the channel and reducer test or the `retry_on` test asking a codec; either member's test dropped; a `retry_on` set written in part, a name read a second time or read without its type guard; a class met in a mapping (d) rule 9 then discards still deciding — and twenty-one turn the module red. The twenty-second, `_unencodable_copy`'s type guard dropped, is equivalent on every input it meets: each rendering the two renderers return is a `str`.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

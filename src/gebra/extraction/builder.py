@@ -1186,9 +1186,15 @@ def _project_retry_on(declared: object, node_id: str, reading: _Reading) -> tupl
     modules therefore project to one string; gebra imposes no algebra on these values, so
     nothing here reasons over the collision, but it is a reading a conformance suite should
     pin rather than rediscover.
+
+    A name whose spelling holds a lone surrogate makes the whole trigger set opaque — ``retry_on:
+    []`` with the warning a callable takes, never a partial set (ratified — DEC-50 §3.10):
+    :func:`_retry_on_names` tests the names the projection read. Each class's ``__qualname__`` is
+    read once, through the class's own attribute access, and a declared sequence is iterated by
+    its own methods — the projection's reads, which DEC-50 §3.10 names and leaves as found.
     """
     if _is_exception_type(declared):
-        return (declared.__qualname__,)
+        return _retry_on_names((declared.__qualname__,), node_id, reading)
     if isinstance(declared, Sequence) and not isinstance(declared, (str, bytes)):
         members = tuple(declared)
         if all(_is_exception_type(item) for item in members):
@@ -1196,7 +1202,7 @@ def _project_retry_on(declared: object, node_id: str, reading: _Reading) -> tupl
             # warning — and under the DEC-18 pairing rule that is the literal reading, "this
             # policy retries on nothing". Unpaired empty and paired empty are different
             # facts, which is exactly why the rule makes the pairing normative.
-            return tuple(item.__qualname__ for item in members)
+            return _retry_on_names(tuple(item.__qualname__ for item in members), node_id, reading)
         # A partly-recognizable sequence is still an opaque trigger set: projecting only the
         # members that *are* exception types would claim the set is exactly those, a stronger
         # statement than the declaration makes. So the whole slot falls to the opaque form.
@@ -1225,6 +1231,32 @@ def _project_retry_on(declared: object, node_id: str, reading: _Reading) -> tupl
         node_id,
         reading,
     )
+
+
+def _retry_on_names(names: tuple[Any, ...], node_id: str, reading: _Reading) -> tuple[str, ...]:
+    """The projected exception names, or the opaque set where one cannot be spelled (DEC-50 §3.10).
+
+    The test is made after the projection's own reads, with no second read of a class: on
+    ``str.__str__`` of each name the projection read, taken only where ``issubclass(type(name),
+    str)`` — so no method of a ``str``-subclass ``__qualname__`` runs — and decided on the exact
+    copy's code points (:func:`~gebra.extraction.base.holds_lone_surrogate`), which asks no
+    codec. A name holding a lone surrogate has no spelling IR-SPEC §6.1 step 6 can encode, and a
+    set that named the others alone would claim to be exactly those, so the whole set is
+    opaque. The names are returned as read otherwise, as before.
+    """
+    for name in names:
+        if not issubclass(type(name), str):
+            continue
+        text = str.__str__(name)
+        if holds_lone_surrogate(text):
+            return _opaque_retry_on(
+                f"the retry trigger set names an exception class whose name, {text!a}, "
+                "holds a code point IR-SPEC §6.1 step 6 cannot encode, a lone surrogate, so the "
+                "set cannot be spelled in full and is not projected in part",
+                node_id,
+                reading,
+            )
+    return cast("tuple[str, ...]", names)
 
 
 def _opaque_retry_on(why: str, node_id: str, reading: _Reading) -> tuple[str, ...]:

@@ -607,8 +607,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   types, plain `metadata`, plain `with_config()` copies, interrupt lists, hand-built `Pregel`s,
   `@entrypoint` workflows, savers, pydantic and `MessagesState` states and prebuilt agents —
   are drawn as before, before and after a first extraction has filled LangGraph's cached node
-  values, with the identical `graph_version` a second time, but for two that stay declined as
-  before: a mounted child compiled with `checkpointer=True` and a root schema with a reducer.
+  values, with the identical `graph_version` a second time, but for two this change left declined
+  as before: a root schema with a reducer, and a mounted child compiled with `checkpointer=True`,
+  which is drawn since EX-34's fix (under Fixed).
   No warning or disclosure code is added. What this does not do: the drawn path is not free of
   the author's code — the tests trust the module name a class body or a function writes where
   they do not test identity; a `StateGraph` holding an author reducer on a state key keeps its
@@ -749,6 +750,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   print it in a transcript, and the IR concept page's example names it.
 
 ### Fixed
+
+- **A graph compiled with `checkpointer=True` is no longer taken for one holding a user-defined
+  checkpointer** (card EX-34; PD-081; INTROSPECTION-SPEC §1 rule 3 as DEC-44 §3.3 states it).
+  The compiled path's drawing gate let a `checkpointer` that is `None` or `False` through and
+  tested every other value as a saver, so LangGraph's own literal `True` — a subgraph's request
+  that its state be kept under the saver its run supplies — was named "the user-defined
+  checkpointer builtins:bool, whose `get_next_version()` the drawing calls once per
+  write-application". LangGraph's drawing takes `get_next_version` from a checkpointer only when
+  it is a `BaseCheckpointSaver` instance and uses its own `increment` otherwise: read in its
+  source on the tested lines, and measured by this change's tests on langgraph 1.0.10, 1.1.10,
+  1.2.22 and 1.3.0, where the drawing of a graph compiled with `True` calls `increment` and no
+  saver's `get_next_version`. The gate now tests `True` by identity, as it tests `None` and
+  `False`, and reads nothing else of it; its other tests, their order and what each reads are
+  unchanged, and every other value it declined is declined with the same reason — a saver of the
+  author's class, one whose `==` and truth test answer `True` among them, and an integer such as
+  `1`, until EX-38 gives a value outside the substrate's domain a reason of its own. No document
+  that extracted before this change moves in its IR or `graph_version`, and no golden file moves.
+  What moves in those documents is outside hash scope (IR-SPEC §6.4): **a cross-check you ask for
+  is performed** on a graph compiled with `checkpointer=True` and on a parent mounting such a
+  child — `extracted_from.compiled.cross_check`, and the child level's record in
+  `extracted_from.child_levels` — where it was declined; and where the two readings disagree,
+  **the comparison can now raise `builder-compiled-divergence`** in `warnings` — a router-only
+  graph with no `END` wiring, compiled with `True`, carries it as its `checkpointer=None` twin
+  does. A graph holding `True` and another hazard the gate tests after the checkpointer has its
+  cross-check declined, or is refused, with that hazard named. And **a hand-built `Pregel` with
+  no builder holding `checkpointer=True`, refused at the object boundary until now, extracts** on
+  the compiled-only path: a document where there was none, whose IR and `graph_version` are its
+  own-saver twin's, with one `compiled-only-extraction`. **Such graphs are now drawn** wherever a
+  drawing is taken — a cross-check you ask for, or the compiled-only path, asked or not — as their
+  `checkpointer=None` twins are, so the reads `tests/never_invokes_audit.md` records as measured
+  and not closed (its EX-34 entry and §5) reach them too: measured here for one, the
+  `tools_by_name` property of an author `Runnable` whose class names a `langgraph` module, which
+  the drawing runs for a `True` graph as for its `None` twin on langgraph 1.2.22 and 1.3.0 (a line
+  reads that member from 1.2.19, by LangGraph's source; on 1.0.10 and 1.1.10 neither twin records
+  it). A default extraction of a compiled graph with a builder takes no drawing (DEC-47), and its
+  document and record do not move.
 
 - **Naming a type and rendering a node or branch name run none of the author's code** (card EX-30;
   PD-067, PD-076; the readings taken at landing are PD-100's). `gebra.extraction.type_identity` —

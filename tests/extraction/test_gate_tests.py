@@ -809,10 +809,10 @@ def test_the_stock_census_builds_on_each_line_what_the_record_measured() -> None
 
 @pytest.mark.parametrize("label", sorted(sd.DECLINED_AS_BEFORE))
 @pytest.mark.drawing_gate_tripwire
-def test_the_two_stock_shapes_declined_before_are_declined_as_before(label: str) -> None:
-    """A mounted child compiled with ``checkpointer=True`` keeps route 2's reason until EX-34
-    lands (its card admits the literal), and a root schema with a reducer keeps route 5's — each
-    declined before this card with the same reason."""
+def test_the_stock_shape_declined_before_is_declined_as_before(label: str) -> None:
+    """A root schema with a reducer keeps route 5's reason, declined before this card with the
+    same reason. (The other shape declined before this card, a mounted child compiled with
+    ``checkpointer=True``, is drawn since EX-34 — the test below.)"""
     make, opening = sd.DECLINED_AS_BEFORE[label]
 
     check = _check(extract(make(), cross_check=True))
@@ -821,6 +821,36 @@ def test_the_two_stock_shapes_declined_before_are_declined_as_before(label: str)
     assert check.performed is False and check.declined is not None, check
     assert check.declined.startswith(opening), check.declined
     assert sd.BODIES == []
+
+
+@pytest.mark.parametrize("label", sorted(sd.DRAWN_SINCE_EX_34))
+@pytest.mark.drawing_gate_tripwire
+def test_the_stock_shape_ex_34_admits_is_drawn_before_and_after_a_first_extraction(
+    label: str,
+) -> None:
+    """A mounted child compiled with ``checkpointer=True``, declined before EX-34 with route 2's
+    reason ("the subgraph at 'sub' binds the user-defined checkpointer builtins:bool"): EX-34
+    admits the literal by identity (INTROSPECTION-SPEC §1 rule 3; DEC-44 §3.3), so the stock
+    shapes' test holds of it — the gate admits it at every depth before and after a first
+    extraction has filled LangGraph's cached node values, the cross-check is performed, a second
+    extraction gives the identical ``graph_version``, and no body runs; then, in the same test,
+    ``sd.body`` is called once outside any extraction, and it records."""
+    graph = sd.DRAWN_SINCE_EX_34[label]()
+
+    assert compiled_path._drawing_hazard(graph, xray=True) is None
+    assert compiled_path._drawing_hazard(graph, xray=False) is None
+    first = extract(graph, cross_check=True)
+    check = _check(first)
+    assert (check.requested, check.performed, check.declined) == (True, True, None), check
+    assert _cached_values(graph) > 0
+    assert compiled_path._drawing_hazard(graph, xray=True) is None
+    second = extract(graph, cross_check=True)
+    assert first.graph_version() == second.graph_version()
+    assert sd.BODIES == []
+    with pytest.raises(RuntimeError, match="a node body ran"):
+        sd.body({})
+    assert sd.BODIES == ["a node body"]
+    sd.BODIES.clear()
 
 
 @pytest.mark.parametrize(

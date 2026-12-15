@@ -103,6 +103,14 @@ LangGraph's shapes — at every level the drawing would reach, each keyed before
 drawing is called. Route 6's object, which has no `Pregel` on its type at all, keeps its own
 reason; every user subclass, whatever it defines, is foreign (§4's EX-31 entry).
 
+Route 2's test takes a level's `checkpointer` as the substrate's when it is `None`, `False` or —
+since EX-34 — `True`, each by identity (INTROSPECTION-SPEC §1 rule 3; DEC-44 §3.3). LangGraph's
+drawing takes `get_next_version` from a checkpointer only when it is a `BaseCheckpointSaver`
+instance and versions its writes with its own `increment` otherwise — read from `draw_graph`'s
+installed source on every pinned line, and measured by this card's tests for `True` alone, at the
+top level and as a mounted child (§4's EX-34 entry). Any other value is tested as a saver, and
+`ArmedSaver` is declined as before.
+
 The gate lets one thing through by design: a drawing of a *stock* `Pregel` runs LangGraph's own
 `ChannelWrite.invoke` on LangGraph's own objects — library code, not the workflow. The compiled
 guarded child arms `Runnable.invoke`, allow-lists `ChannelWrite`, and **counts** those calls, so
@@ -2311,8 +2319,8 @@ PD-085 §2.14 and §16 N4 — forty-three shapes on langgraph 1.2.22 and 1.1.10 
 langgraph-prebuilt, thirty-nine on the 1.0.10 cell — are each drawn before and after a first
 extraction has filled LangGraph's cached `flat_writers`, `node` and `input_cache_key`, with the
 identical `graph_version` a second time, but for two declined before this card and as before: a
-child compiled with `checkpointer=True` (route 2's reason, which EX-34 changes) and a root schema
-with a reducer (route 5). PD-085 §2.3's bound objects are decided as its (b) `langgraph` column
+child compiled with `checkpointer=True` (route 2's reason, until EX-34 — drawn since, §4's EX-34
+entry) and a root schema with a reducer (route 5). PD-085 §2.3's bound objects are decided as its (b) `langgraph` column
 says: a function, an `async` function, a `functools.partial`, a `ToolNode` and a compiled child
 admitted by the gate; every LangChain runnable object, and every author runnable whose class the
 module-name test does not read as LangGraph's, declined (DEC-44 §3.7's qualifier: one whose class
@@ -3178,6 +3186,98 @@ for it, its armed control in the same test. `tests/extraction/test_message_paths
 name the three barrier-read functions with every hook, where the `barrier-flattened` record's
 rendering was watched before.
 
+### EX-34 — the literal `checkpointer=True`, tested by identity, and the drawings it no longer stops
+
+No extraction path is added, and no read: the gate's route-2 test (`compiled._checkpointer_hazard`)
+takes the level's `checkpointer` from the copy of the level's instance dictionary the gate already
+holds — read once, as before — and now tests it by `is` against `True` as it tests it against
+`None` and `False`, so the literal is the substrate's own value (INTROSPECTION-SPEC §1 rule 3;
+DEC-44 §3.3), where it was tested as a saver and declined as "the user-defined checkpointer
+builtins:bool". The identity test is the only new operation on the value. The order of the gate's
+tests and what each reads are unchanged: a level holding `True` now reaches the tests after the
+checkpointer's — route 14's input-channel test and each node's — which it stopped short of. Every
+other value the provenance test declined is declined with the same reason — read from the change,
+whose one new operation is the identity test — and three are held by
+`tests/extraction/test_checkpointer_literal.py`, each with an empty ledger and, in the same test, an
+armed control: `sentinel_compiled.ArmedSaver` (its `get_next_version` records and raises); a saver
+of the author's class whose `__eq__` and `__bool__` answer `True` and record, whose `__repr__`,
+`__str__` and `__format__` return `"True"` and record, whose `__ne__`, `__hash__` and
+`get_next_version` record, and whose own attribute access records each read made through it
+(`__class__`, which `isinstance` reads when its type test misses, among them): the object an
+admission by `==`, `in`, a truth test or a rendering would take, and whose `__class__` an
+admission by `isinstance` would read; and the integer `1`, which `compile()` accepts on the four
+pinned lines and which `==` and a truth test take for `True` (its reason is interim until EX-38).
+A mutation table over the admission forms, judged by this card's tests on the frozen tree, killed
+`== True`, membership in `(None, False, True)`, two truth tests, `isinstance(…, bool)` and three
+renderings compared with `"True"` (`repr`, `str`, an f-string) — the renderings only once the
+saver's renderings answered `"True"` and recorded: under each, the record shows the rendering and
+then the drawing running the saver's own `get_next_version` (on the tree before, whose saver had
+neither, all three survived); `type(…) is bool` survived, an equivalent form, since `bool` has two
+instances (the card's evidence). A graph holding `True` and a hazard the
+gate tests after the checkpointer is declined, or refused where it has no builder, for that hazard,
+at the root and one `xray` level down, with nothing recorded: `sentinel_compiled.armed_cache_key`
+as a node's cache key function, `armed_mapper` as a hand-built `Pregel`'s write mapper, and a
+`DrawnDecision` member as a `destinations=` label (EX-28); before the change each was declined, or
+refused, with the checkpointer's reason.
+
+**What the recorders showed.** Measured on the fifteen matrix cells — langgraph 1.0.10, 1.1.10,
+1.2.22 and 1.3.0 — and the project environment (CPython 3.13.3, langgraph 1.2.22): extracting a
+stock graph compiled with `True`, at the top level and mounted as a child, with the cross-check
+asked for, LangGraph's drawing is taken; it calls LangGraph's own `increment` — counted through the
+`langgraph.pregel._draw` attribute its version line reads (three calls at the top level, and seven
+for the parent and its child where the same parent beside an own-saver child makes four, on every
+environment; the test asserts that the extraction of the `True` graph makes more calls than its
+own-saver twin's) — no saver's `get_next_version` runs (a recorder over `BaseCheckpointSaver`'s and
+that of every saver class in the process that defines its own), and no node body runs. The
+control, which runs no node body either, is the own-saver twin drawn the same way: its saver's
+`get_next_version` is recorded and, at the top level, `increment` is not called. That control's
+recorder is itself a class attribute replaced in the process, a `get_next_version` the test sets
+on LangGraph's `InMemorySaver`, which the gate does not test and the drawing ran: on a saver class
+the gate admits by its module name, the kind of alteration DEC-44 §3.5 states, as an inference,
+for the classes the tests compare by identity. A builderless `Pregel` in
+`sentinel_compiled.build_gated_pregel`'s shape holding `True` is drawn on the compiled-only path,
+asked or not, with no node body run, and its document is its own-saver twin's. Read on the sixteen
+environments and not measured by a recorder: `draw_graph`'s source chooses between the saver's
+method and `increment` by `isinstance(checkpointer, BaseCheckpointSaver)`, and
+`type(BaseCheckpointSaver)` is `type` there, so, by CPython's `isinstance` (read, not measured),
+that check on `True` runs no `abc` hook. Read from `draw_graph`'s source on the four lines and not
+measured: it uses the value on that line only, and hands both of its `prepare_next_tasks` calls
+`checkpointer=None`. Not measured: what LangGraph does with the literal at run time; nothing here
+runs a graph.
+
+**From this card on a `checkpointer=True` graph is drawn as any admitted graph is.** The gate's
+decline had kept the drawing from every such graph — read from the gate's code before the change,
+and measured on the shapes above and in PD-081's probe. So the reads this audit records as
+measured and not closed apply to such a graph where the decline had kept the drawing from it:
+EX-19's entry's (the drawing's merge of the `config` a level carries, plain data since EX-31) and
+EX-28's (a `str` label's own hash and comparison; a `tools_by_name` member of a node's bound object,
+from langgraph 1.2.19 — LangGraph's own property on a `ToolNode`, and an author's on a bound object
+whose class names a `langgraph` module), with §5's list and DEC-44 §3.5's residual. On the
+compiled-only path the refusal had kept more than the drawing from a builderless `Pregel` holding
+`True`: the path's own reads after the gate, of the drawing it returns and of the object (its
+runtime members, the recursion-limit declaration, the error-handler map and the discovery), now
+run on such an object as on its own-saver twin; they are the extractor's own reads, which DEC-44
+§3.5 places outside the gate. The reads
+PD-076 item 1, PD-079 and PD-080 named for an object the gate now declines — a `Pregel`
+subclass's own members, the static-write positions DEC-44 §3.2 tests, a bound object of a class
+LangGraph does not define — are declined for a `True` graph as for any other: the key and the
+tests decline the object, not the checkpointer. Measured for one of the open reads:
+`test_the_module_name_residual_reaches_a_true_graph_as_it_reaches_its_none_twin` — an author
+`Runnable` whose class body names `langgraph.pregel.fixture`, compiled with `True`, has its
+`tools_by_name` property run from `langgraph.pregel._draw:draw_graph` on langgraph 1.2.22 and
+1.3.0, as its `None` twin does; on 1.0.10 and 1.1.10 neither records. It is no new route; it puts
+more graphs under the open ones.
+
+**What moved with it.** `tests/sample_workflows/stock_drawn_shapes.py`: the mounted child compiled
+with `checkpointer=True`, which EX-35's census declined as before with route 2's reason, moves from
+`DECLINED_AS_BEFORE` to `DRAWN_SINCE_EX_34`, held by `tests/extraction/test_gate_tests.py` as the
+census's stock shapes are — admitted at every depth before and after a first extraction, the
+cross-check performed, the identical `graph_version` a second time, no body run. Run against the
+library as found, fifteen of this card's tests fail on five environments (one per pinned line and
+the project's), each on the checkpointer's reason or its refusal; the default twins and the guards
+of the values still declined pass before and after (the card's evidence,
+`docs/plan/artifacts/EX-34/` in the maintainers' development-process repository).
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or
@@ -3210,7 +3310,9 @@ far as the fixtures of §4's EX-35 entry show. Since DEC-47 (EX-41) a default
 extraction of a compiled graph with a builder takes no drawing at all, so none of the drawing's
 reads below runs through it; they run in a cross-check the caller asks for —
 `cross_check=True`, or the CLI's `--cross-check` and the plugin's `--gebra-cross-check` (EX-43) —
-and in the compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Beyond that,
+and in the compiled-only path's drawing, and the reads of gebra's own (§1, §4) run either way. Since EX-34 a graph compiled with `checkpointer=True` is drawn
+as any admitted graph is, so each read below reaches it where the gate admits it (§4's EX-34
+entry). Beyond that,
 what follows is a list of the reads measured so far, not a census — whether it is complete is not
 known: the drawing also
 reads the compiled object's `config` and merges its contents — since EX-31 only `config` that is

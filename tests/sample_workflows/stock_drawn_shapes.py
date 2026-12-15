@@ -6,11 +6,11 @@ second revision's census (§16 N4), forty-three on a langgraph 1.2.22 environmen
 identical ``graph_version``. They are rebuilt here, from the builders the record's probes used,
 so that the suite holds the claim on every pinned line: a shape that needs a substrate the line
 does not have — langgraph-prebuilt, ``set_node_defaults``, a function ``error_handler=`` — is
-built where the line has it. Two shapes the gate declined before this card are declined as
-before (:data:`DECLINED_AS_BEFORE`): a mounted child compiled with ``checkpointer=True`` (route
-2's reason, which EX-34 changes) and a root schema with a reducer (route 5, and route 14 since
-DEC-44). And PD-085 §2.3's bound objects are here, each with the verdict its (b) ``langgraph``
-column gives (:data:`BOUND_OBJECTS`).
+built where the line has it. Two shapes the gate declined before this card were declined as
+before: a root schema with a reducer (route 5, and route 14 since DEC-44), which still is
+(:data:`DECLINED_AS_BEFORE`), and a mounted child compiled with ``checkpointer=True`` (route 2's
+reason), which is drawn since EX-34 (:data:`DRAWN_SINCE_EX_34`). And PD-085 §2.3's bound objects
+are here, each with the verdict its (b) ``langgraph`` column gives (:data:`BOUND_OBJECTS`).
 
 Every node, router, hook and tool body records into :data:`BODIES` and raises. Import safety:
 importing this module builds nothing; no builder is a zero-argument ``build_*``/``compile_*``
@@ -487,19 +487,21 @@ _stock(
     ).compile(),
 )
 
-#: The two stock shapes the gate declined before this card and declines as before, each with
-#: the opening of its reason: a mounted child compiled with ``checkpointer=True`` (route 2's
-#: reason until EX-34 lands — its card admits the literal ``True``), and a root schema with a
-#: reducer (route 5).
+#: The stock shape the gate declined before this card and declines as before, with the opening of
+#: its reason: a root schema with a reducer (route 5).
 DECLINED_AS_BEFORE: dict[str, tuple[Callable[[], Any], str]] = {
-    "parent, child checkpointer=True": (
-        lambda: _mounting(_linear().compile(checkpointer=True)),
-        "the subgraph at 'sub' binds the user-defined checkpointer builtins:bool",
-    ),
     "root reducer Annotated[list, operator.add]": (
         lambda: _one(body, state=Annotated[list[Any], operator.add]).compile(),
         "the compiled graph declares a '__root__' channel",
     ),
+}
+
+#: The stock shape the gate declined before and after this card with route 2's reason — "the
+#: subgraph at 'sub' binds the user-defined checkpointer builtins:bool" — and admits since EX-34,
+#: which admits the literal ``True`` by identity, as INTROSPECTION-SPEC §1 rule 3 names it one of
+#: the substrate's own values (DEC-44 §3.3): a mounted child compiled with ``checkpointer=True``.
+DRAWN_SINCE_EX_34: dict[str, Callable[[], Any]] = {
+    "parent, child checkpointer=True": lambda: _mounting(_linear().compile(checkpointer=True)),
 }
 
 

@@ -1242,17 +1242,21 @@ def _member_label(spec: object) -> str:
 def _checkpointer_hazard(checkpointer: object) -> str | None:
     """Route 2: the level's checkpointer, read from its instance dictionary.
 
-    ``None`` and ``False`` draw nothing of a saver. Any other value must be a
+    ``None``, ``False`` and ``True`` are the substrate's own values (INTROSPECTION-SPEC §1 rule
+    3, DEC-44 §3.3), each told apart by ``is`` alone — never ``==``, ``in``, a truth test or
+    ``isinstance``, which a saver's own ``__eq__``, ``__bool__`` or attribute access answers —
+    and none is a saver whose method a drawing could call: LangGraph's drawing takes
+    ``get_next_version`` from the checkpointer only when it is a ``BaseCheckpointSaver`` instance
+    and uses its own ``increment`` otherwise (EX-34; before it, ``True`` — a ``bool`` — was named
+    "the user-defined checkpointer builtins:bool"). Any other value must be a
     ``BaseCheckpointSaver`` — found by identity among its type's unbound MRO, never by
     ``isinstance`` — whose class LangGraph defines, read from the class's own namespace, and
     whose instance dictionary, where it has one, is an exact ``dict`` carrying no method set on
     the instance: the drawing calls its ``get_next_version()`` once per write-application.
-    Interim, as this card leaves it: the literal ``True``, which INTROSPECTION-SPEC §1 rule 3
-    makes the substrate's own value, is declined here with route 2's reason until EX-34 lands,
-    and a value outside ``None | bool | BaseCheckpointSaver`` keeps that reason until EX-38
-    gives it DEC-44 §3.3's.
+    Interim, as EX-34 leaves it: a value outside ``None | bool | BaseCheckpointSaver`` keeps route
+    2's reason until EX-38 gives it DEC-44 §3.3's.
     """
-    if checkpointer is None or checkpointer is False:
+    if checkpointer is None or checkpointer is False or checkpointer is True:
         return None
     kind = type(checkpointer)
     if not (_on_mro(kind, BaseCheckpointSaver) and _defined_by_langgraph(kind)):

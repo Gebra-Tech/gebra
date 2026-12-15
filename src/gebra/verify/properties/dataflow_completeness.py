@@ -102,9 +102,7 @@ upstream writer of the key, exactly as for a graph input (whether such a declare
 is P-03's). **A barrier target is quantified per in-edge, as before** (§4.2 "Barrier targets";
 §0.3 — DEC-40): ``nodes[].barriers`` contributes no member to $G$ and is not read, so a read of a
 key written by only some members of a group is reported as it always was — a precision cost the
-ruling names and does not price; no section in this release reads the all-of semantics. No
-extraction in this build writes ``managed`` or ``barriers``; a document that carries either is
-read so.
+ruling names and does not price; no section in this release reads the all-of semantics.
 
 **The algorithm is the MFP fixpoint** of §4.4 Step 3 — the gen-only, ⊤-initialized,
 ∩-meet forward framework of §4.1, whose iterative solution equals the meet-over-all-paths
@@ -255,8 +253,7 @@ def _contracts(ir: LevelDocument, graph: GraphModel) -> _Contracts:
     declared ``output`` lists say" (§4.2). Nothing else of Step 1 moves: ``writes(v)`` reads the
     declared ``output`` as declared, so a declared upstream writer of a managed key is in $W_k$
     and rides ``satisfied_by`` beside ``START``, exactly as an upstream writer of a graph input
-    does (whether such a write is sound is P-03's to judge). No extraction in this build writes
-    the flag; a document that carries it is read so. ``ir`` is one level (§0.3 — DEC-39): its
+    does (whether such a write is sound is P-03's to judge). ``ir`` is one level (§0.3 — DEC-39): its
     own Σ is $K$ and its own flags are $I_0$.
     """
     declared = ir.state or {}

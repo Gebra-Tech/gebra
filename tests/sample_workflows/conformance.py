@@ -13,8 +13,8 @@ conformance set is a published evidence surface (SOW §2 criterion 3) whose gold
 only under the WA-05 lifecycle. A shared fixture edit must never be able to move a
 conformance golden as a side effect.
 
-**Composition** (the EX-14 ``decisions_to_implementer`` call, extended by EX-27 and EX-21).
-Eleven workflows spanning the three INTROSPECTION-SPEC §2 object families plus annotation
+**Composition** (the EX-14 ``decisions_to_implementer`` call, extended by EX-27, EX-21 and EX-23).
+Fifteen workflows spanning the three INTROSPECTION-SPEC §2 object families plus annotation
 resolution:
 
 * ``builder-linear`` — the minimal builder: normal edges, scalar ``entry``/``finish``, and
@@ -40,6 +40,15 @@ resolution:
 * ``builder-subgraph-nested`` — the same child mounting a second one, so two levels: a
   grandchild whose router's ``END`` is its own, whose ``All`` gate names its nodes only, and
   which holds a saver of its own; its parent's ``runtime`` is absent.
+* ``builder-managed-value`` — the prebuilt agent's ``remaining_steps: NotRequired[RemainingSteps]``,
+  a managed value the builder holds as no channel: the Σ entry ``{type: int, managed: true}``,
+  declared read by a node (DEC-40 §3.4, card EX-23) — an ``ir_version`` ``"1.2"`` document.
+* ``builder-barrier`` — an all-of barrier carried on its target's ``barriers`` beside the two
+  ordinary in-edges, and a one-member ``add_edge`` list that adds no group (DEC-40 §3.3, EX-23).
+* ``builder-codomain`` — a router hinted ``Literal`` over three labels beside a two-label
+  ``path_map``: the hint's set is the edge's ``codomain`` (DEC-40 §3.1, EX-23).
+* ``builder-keyless`` — a state schema with no key: no ``state`` member at all (DEC-43 §3.3's
+  MUST), an ``ir_version`` ``"1.0"`` document every release writes.
 * ``compiled-runtime`` — the §4 compiled path: interrupt gates and checkpointer presence
   land on ``runtime`` (§3.7), which the builder path never carries.
 * ``lcel-composite`` — a model-free stock composition covering six of the seven §5.2
@@ -91,7 +100,7 @@ import operator
 from collections.abc import Hashable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Annotated, Any, Final, TypedDict
+from typing import Annotated, Any, Final, Literal, TypedDict
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -109,8 +118,11 @@ from langchain_core.runnables import (
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.managed import RemainingSteps
 from langgraph.types import RetryPolicy, Send
 from pydantic import BaseModel
+from typing_extensions import NotRequired
+from typing_extensions import TypedDict as ExtTypedDict
 
 import gebra
 from tests import substrate
@@ -725,6 +737,122 @@ def build_subgraph_nested() -> StateGraph[TripState]:
     return _trip_builder(legs.compile())
 
 
+# ── builder-managed-value ────────────────────────────────────────────────────────────────
+
+
+class AgentLoopState(ExtTypedDict):
+    """The prebuilt agent's shape: every ``create_react_agent`` graph carries this key."""
+
+    messages: Annotated[list[str], operator.add]
+    remaining_steps: NotRequired[RemainingSteps]
+
+
+@gebra.contract(reads=["remaining_steps"])
+def _agent(state: AgentLoopState) -> dict[str, Any]:
+    return _trip("builder-managed-value.agent")  # type: ignore[no-any-return]
+
+
+def _tools(state: AgentLoopState) -> dict[str, Any]:
+    return _trip("builder-managed-value.tools")  # type: ignore[no-any-return]
+
+
+def build_managed_value() -> StateGraph[AgentLoopState]:
+    """A managed value the builder holds as no channel: ``remaining_steps`` is the Σ entry
+    ``{type: int, managed: true}`` (DEC-40 §3.4), declared read by ``agent`` — an ``ir_version``
+    ``"1.2"`` document."""
+    builder = StateGraph(AgentLoopState)
+    builder.add_node("agent", _agent)
+    builder.add_node("tools", _tools)
+    builder.add_edge(START, "agent")
+    builder.add_edge("agent", "tools")
+    builder.add_edge("tools", END)
+    return builder
+
+
+# ── builder-barrier ──────────────────────────────────────────────────────────────────────
+
+
+class BookingState(TypedDict):
+    trip: str
+    holds: Annotated[list[str], operator.add]
+
+
+def _booking_node(label: str) -> Any:
+    def node(state: BookingState) -> dict[str, Any]:
+        return _trip(f"builder-barrier.{label}")  # type: ignore[no-any-return]
+
+    node.__name__ = label
+    return node
+
+
+def build_barrier() -> StateGraph[BookingState]:
+    """An all-of barrier: ``confirm`` waits for both searches, carried as its ``barriers`` group
+    beside its two ordinary in-edges (DEC-40 §3.3) — and a one-member ``add_edge`` list into
+    ``notify``, which adds no group (the edge is the whole fact)."""
+    builder = StateGraph(BookingState)
+    for label in ("flights", "hotels", "confirm", "notify"):
+        builder.add_node(label, _booking_node(label))
+    builder.add_edge(START, "flights")
+    builder.add_edge(START, "hotels")
+    builder.add_edge(["flights", "hotels"], "confirm")
+    builder.add_edge(["confirm"], "notify")
+    builder.add_edge("notify", END)
+    return builder
+
+
+# ── builder-codomain ─────────────────────────────────────────────────────────────────────
+
+
+class RequestState(TypedDict):
+    request: str
+    outcome: str
+
+
+def _triage_request(state: RequestState) -> dict[str, Any]:
+    return _trip("builder-codomain.triage")  # type: ignore[no-any-return]
+
+
+def _book_request(state: RequestState) -> dict[str, Any]:
+    return _trip("builder-codomain.book")  # type: ignore[no-any-return]
+
+
+def route_request(state: RequestState) -> Literal["approve", "escalate", "reject"]:
+    """Declares three labels; the ``path_map`` beside it two — so the edge carries the hint's
+    set as its ``codomain`` (DEC-40 §3.1), never merged into the ``path_map``."""
+    return _trip("builder-codomain.route_request")  # type: ignore[no-any-return]
+
+
+def build_codomain() -> StateGraph[RequestState]:
+    builder = StateGraph(RequestState)
+    builder.add_node("triage", _triage_request)
+    builder.add_node("book", _book_request)
+    builder.add_edge(START, "triage")
+    builder.add_conditional_edges("triage", route_request, {"approve": "book", "reject": END})
+    builder.add_edge("book", END)
+    return builder
+
+
+# ── builder-keyless ──────────────────────────────────────────────────────────────────────
+
+
+class KeylessState(TypedDict):
+    """A state schema that declares no key."""
+
+
+def _only(state: KeylessState) -> dict[str, Any]:
+    return _trip("builder-keyless.only")  # type: ignore[no-any-return]
+
+
+def build_keyless() -> StateGraph[KeylessState]:
+    """An empty Σ: no ``state`` member at all, never ``state: {}`` (DEC-43 §3.3's MUST) — an
+    ``ir_version`` ``"1.0"`` document, as every release writes it."""
+    builder = StateGraph(KeylessState)
+    builder.add_node("only", _only)
+    builder.add_edge(START, "only")
+    builder.add_edge("only", END)
+    return builder
+
+
 @dataclass(frozen=True)
 class ConformanceCase:
     """One live extraction fixture: a source program plus what the suite needs to run it."""
@@ -747,6 +875,10 @@ CASES: Final[dict[str, ConformanceCase]] = {
     "builder-enum-labels": ConformanceCase(family="builder", build=build_enum_labels),
     "builder-subgraph": ConformanceCase(family="builder", build=build_subgraph),
     "builder-subgraph-nested": ConformanceCase(family="builder", build=build_subgraph_nested),
+    "builder-managed-value": ConformanceCase(family="builder", build=build_managed_value),
+    "builder-barrier": ConformanceCase(family="builder", build=build_barrier),
+    "builder-codomain": ConformanceCase(family="builder", build=build_codomain),
+    "builder-keyless": ConformanceCase(family="builder", build=build_keyless),
     "compiled-runtime": ConformanceCase(family="compiled", build=build_gated),
     "lcel-composite": ConformanceCase(family="lcel", build=build_composite),
     "lcel-tool-bound": ConformanceCase(family="lcel", build=build_tool_bound, gate=TOOL_BOUND_GATE),

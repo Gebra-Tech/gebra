@@ -1,8 +1,10 @@
 """The extraction-disclosure vocabulary — beside the warnings taxonomy, never inside it.
 
 Normative authority: INTROSPECTION-SPEC §8, "Extraction disclosures" (ratified — DEC-36,
-2026-10-28), for the record and its order; §3 row (iv) and §4.1 for the one record this build
-emits; DEC-19 Ruling 1 as DEC-36 §3.7 amends it; IR-SPEC §4.1's ``disclosures`` row and the
+2026-10-28), for the record and its order; for the three records this build emits, §3 row (iv)
+and §4.1 for the subgraph record, §4.1 for the binding record and §3's ``.waiting_edges`` row
+for the barrier record (DEC-40 §3.3); DEC-19 Ruling 1 as DEC-36 §3.7 amends it; IR-SPEC §4.1's
+``disclosures`` row and the
 ledger's §6 comparator for what "node-id order" means.
 
 **What a disclosure is.** §8: a structured record "of a fact about what a *complete,
@@ -16,8 +18,8 @@ warnings, outside hash scope, where nothing can carry it into a ``graph_version`
 
 **The vocabulary is closed** and grows only by an R-06 decision record. DEC-36 admits two
 codes and DEC-40 a third, and each joins :class:`ExtractionDisclosureCode` with the change that
-emits it; this build emits DEC-36's two — ``subgraph-read-as-one-node`` (EX-20) and
-``recursion-limit-bound-without-justification`` (EX-19).
+emits it; this build emits all three — ``subgraph-read-as-one-node`` (EX-20),
+``recursion-limit-bound-without-justification`` (EX-19) and ``barrier-read-per-edge`` (EX-23).
 
 **One record per level, node and code, in the §8 order** — graph-scoped records first, the top
 level's before each expanded child level's and those in the node-id order of their carriers, then
@@ -75,6 +77,15 @@ defect. It is disjoint from P-02's ``recursion-limit-without-justification`` not
 about a slot that is *present* with an empty justification, a document the ruled surfaces never
 produce, and this record fires only when the slot is *absent*.
 
+**The barrier record.** From ``ir_version`` 1.2 a ``waiting_edges`` all-of barrier is carried on
+its target node's ``barriers`` member beside the node's ordinary in-edges (DEC-40 §3.3), and the
+wedge validators still read those in-edges one by one. One node-scoped ``barrier-read-per-edge``
+record per node carrying ``barriers`` says so, in §8's ruled wording: what the document carries,
+that it does not say whether the node waits on a group alone, the P-04 precision cost and that the
+concurrency reading is P-09's section's, and that the all-of reading is a later record's — never
+that the node is sound or when it runs. Not a warning: carrying a barrier is ordinary substrate
+use, and nothing is flattened at 1.2.
+
 Nothing here imports langgraph, reads a workflow object, opens a socket, or executes anything
 (WA-07). The reads that find a subgraph live with the paths that own them — the direct-mount read
 in :mod:`gebra.extraction.builder`, ``get_subgraphs()`` in :mod:`gebra.extraction.compiled` — and
@@ -84,6 +95,7 @@ this module a number.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
@@ -120,6 +132,9 @@ class ExtractionDisclosureCode(str, Enum):
 
     SUBGRAPH_READ_AS_ONE_NODE = "subgraph-read-as-one-node"
     RECURSION_LIMIT_BOUND_WITHOUT_JUSTIFICATION = "recursion-limit-bound-without-justification"
+    BARRIER_READ_PER_EDGE = "barrier-read-per-edge"
+    """A node carrying ``barriers`` (ir ≥ 1.2 — DEC-40 §3.3): the validators read its in-edges one
+    by one. Node-scoped, one per such node; retired by the record that reads the all-of semantics."""
 
 
 class UnexpandedReason(str, Enum):
@@ -186,14 +201,15 @@ class DisclosureRule:
     detail_required: frozenset[str] = frozenset()
 
 
-#: The two rows this build emits, with the requirement the ruling states for each. The subgraph
+#: The three rows this build emits, with the requirement the ruling states for each. The subgraph
 #: row has two forms, and :class:`ExtractionDisclosure` holds a record to one of them: the
 #: ``reason`` its mount was left unexpanded (DEC-39 §3.4), which is the form of every record a
 #: 1.2 emitter writes, whatever its document's stamp (DEC-48 §3.4), and so of every record this
 #: build writes; or the pointer DEC-36 §3.6 gave 1.0/1.1 output, which belongs to that output's
 #: records alone (DEC-44 §3.8 row 3) — those ``gebra`` 0.2.0 wrote, the release the record came
 #: in — and which the model still accepts, so a record 0.2.0 wrote still validates. The binding row is
-#: graph-scoped, so it names no node — an expanded child's names its level, in ``detail``.
+#: graph-scoped, so it names no node — an expanded child's names its level, in ``detail``. The
+#: barrier row is node-scoped: its node's full path places it at its level (DEC-40 §3.3).
 DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = {
     ExtractionDisclosureCode.SUBGRAPH_READ_AS_ONE_NODE: DisclosureRule(
         origin="INTROSPECTION §8 (§3 row (iv), §4.1); DEC-19 Ruling 1 as amended by DEC-36, DEC-39",
@@ -212,6 +228,16 @@ DISCLOSURE_RULES: Final[Mapping[ExtractionDisclosureCode, DisclosureRule]] = {
             "the level; that no witness is read from the binding alone"
         ),
         detail_required=frozenset({"bound_value", "declaration_surfaces", "witness"}),
+    ),
+    ExtractionDisclosureCode.BARRIER_READ_PER_EDGE: DisclosureRule(
+        origin="INTROSPECTION §8 (§3 `.waiting_edges`); DEC-40 §3.3",
+        carries=(
+            "the node id and its groups; that the wedge validators read its in-edges one by one — "
+            "P-04 may report a read of a key only some members of a group write, and P-09's "
+            "concurrency reading is its section's; that the all-of reading is a later record's"
+        ),
+        node_required=True,
+        detail_required=frozenset({"groups", "per_edge_reading", "all_of_reading"}),
     ),
 }
 
@@ -254,7 +280,11 @@ class ExtractionDisclosure(ExtractionModel):
             ``recursion-limit-bound-without-justification``: ``bound_value``,
             ``declaration_surfaces`` (the surfaces that declare the slot at that level) and
             ``witness`` (that none is read from the binding alone) — with, where the level is an
-            expanded child's, ``level``, the id of the node that mounts it.
+            expanded child's, ``level``, the id of the node that mounts it. For
+            ``barrier-read-per-edge``: ``groups`` (the node's ``barriers`` as the document carries
+            it), ``per_edge_reading`` (that the validators read its in-edges one by one, and what
+            that costs P-04 and leaves to P-09) and ``all_of_reading`` (that the all-of reading is
+            a later record's).
     """
 
     code: ExtractionDisclosureCode
@@ -710,5 +740,44 @@ def recursion_limit_binding_disclosure(
             "bound_value": bound_value,
             "declaration_surfaces": DECLARATION_SURFACES,
             "witness": NO_WITNESS_FROM_A_BINDING,
+        },
+    )
+
+
+# ── The barrier record ───────────────────────────────────────────────────────────────────
+
+#: What the validators read of a barrier target (§8's ``barrier-read-per-edge`` row).
+PER_EDGE_READING: Final = (
+    "the validators read its in-edges one by one: a key written by only some members "
+    "of a group may be reported as never written on a path into this node (P-04), and whether "
+    "a group's members are concurrent branches is P-09's section's"
+)
+
+#: Who reads a barrier's all-of semantics (§8; DEC-40 §3.3): a later record.
+ALL_OF_READING: Final = "the all-of reading is a later record's"
+
+
+def barrier_read_per_edge(node: str, groups: tuple[tuple[str, ...], ...]) -> ExtractionDisclosure:
+    """The ``barrier-read-per-edge`` record of a node carrying ``barriers`` (§8; DEC-40 §3.3).
+
+    In §8's ruled wording, its ``<groups>`` clause the node's ``barriers`` member as the document
+    carries it — each group's member ids, the groups in canonical order. ``node`` and every member
+    are node ids the caller escaped, exact ``str``s, so rendering them runs nothing of the source.
+    """
+    shown = json.dumps([list(group) for group in groups], ensure_ascii=False)
+    return ExtractionDisclosure(
+        code=ExtractionDisclosureCode.BARRIER_READ_PER_EDGE,
+        message=(
+            f"node `{node}` carries a barrier: the builder declares each group of `{shown}` as an "
+            "all-of wait into this node, and this document carries each group beside the node's "
+            "ordinary in-edges, one per member — it does not say whether the node is wired to wait "
+            "on a group alone (a plain edge from a member is the same edge) — and "
+            f"{PER_EDGE_READING}; {ALL_OF_READING}."
+        ),
+        node=node,
+        detail={
+            "groups": [list(group) for group in groups],
+            "per_edge_reading": PER_EDGE_READING,
+            "all_of_reading": ALL_OF_READING,
         },
     )

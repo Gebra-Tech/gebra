@@ -6,7 +6,8 @@ whose declared read has never been supplied?**
 The quantifier is the whole property. For every node and every key that node declares it reads,
 *every* path from `START` to it must contain a **predecessor** that declares it writes that key — or
 the key must be a declared graph input — or, from `ir_version` 1.2, a key flagged `managed`,
-which no extraction in this release writes — which counts as written at `START` (§4). The node's own
+which extraction writes for a managed value such as LangGraph's `RemainingSteps` — which counts
+as written at `START` (§4). The node's own
 declaration does not count, and one covered path is not enough. (A path that enters the node through
 a `send` edge is the one exception: along it the node reads the payload that edge hands it rather
 than the graph state, so no write is required there — [a section
@@ -60,8 +61,8 @@ It is a description of the path the finding names.
 is a graph input *or carries a default* (IR-SPEC §2) — is supplied before any node runs, so it is
 treated as written at `START`. So is a key flagged `managed: true` (`ir_version` 1.2; DEC-40), a
 value the runtime computes for every task, such as a remaining-step budget, whatever the nodes'
-declared outputs say; no extraction in this release writes the flag, so this is the reading of a
-document that carries it. A witness row reading `satisfied_by: ["START"]` is one of those two
+declared outputs say — extraction writes the flag for a managed value the builder holds as no
+channel (DEC-40). A witness row reading `satisfied_by: ["START"]` is one of those two
 rules, and nothing else.
 
 **Reads and writes are the declared annotations.** `annotations.input` and `annotations.output`,
@@ -1008,8 +1009,7 @@ wiring, re-run, and read the report you get then.
 `annotations.output`, and each edge's `from`/`to`/`kind`/`path_map` (§4.3), at every level of
 the document, a node's `subgraph` followed only to find the levels. That is the whole list,
 and everything else in a document is read by some other property or by none — a node's
-`barriers` among them (§0.3, DEC-40; no extraction in this release writes `barriers` or
-`managed`, so those are the readings of a document that carries them). The example below
+`barriers` among them (§0.3, DEC-40). The example below
 checks the list on a flat corpus document; the level walk, the `managed` flag and the unread
 `barriers` are pinned by the test suite (`tests/verify/test_subgraph_levels.py`):
 
@@ -1134,7 +1134,7 @@ directions.
 **A mounted graph's level is decided as a graph of its own.** Where the document carries a
 mounted graph's own nodes and edges (`ir_version` 1.2), each of that level's readers is decided
 over that level's `START`-paths, its own state schema and its own `START`-written keys — its
-keys flagged `optional` or `managed` (no extraction in this release writes `managed`) — while
+keys flagged `optional` or `managed` — while
 the mounting node is a reader and writer of its
 own level by its own declared annotations, never by its inside (§0.3's subgraph-levels
 convention; DEC-39). Nothing is inferred across levels: a key of the level above is not a key of
@@ -1150,8 +1150,8 @@ keys a mount supplies is P-10's question, which no validator in this release ans
 1.2; DEC-40) records each group of predecessors the builder declared into the node together,
 beside its ordinary in-edges; the document does not say whether the node waits on a group
 alone. P-04 does not read it, so a read of a key that only some members of a group write is reported as it would be
-without the member — a precision cost the ruling names and does not price. No extraction in
-this release writes the member, so this is the reading of a document that carries it.
+without the member — a precision cost the ruling names and does not price, and which extraction
+discloses on each such node (`barrier-read-per-edge`).
 
 So the reading of a P-04 pass is "every declared read of the graph state is covered by a declared
 write on every route that can reach it", with the `send`-edge reads `payload_readers` names left

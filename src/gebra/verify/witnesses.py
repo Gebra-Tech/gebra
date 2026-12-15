@@ -410,7 +410,7 @@ class DataflowWitness(ReportModel):
     Over the levels of an ir 1.2 document (§0.3's subgraph-levels convention; ratified — DEC-39,
     2026-11-03) ``coverage`` and each diagnostic are the union over levels, each level decided
     over its own START-paths, Σ and START-written set (its own ``optional`` and, from ir 1.2,
-    ``managed`` flags — DEC-40; no extraction in this release writes ``managed``), and "top-level"
+    ``managed`` flags — DEC-40), and "top-level"
     and "contained" are read within each level. No member is added.
     """
 

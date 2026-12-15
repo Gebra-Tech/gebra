@@ -144,8 +144,8 @@ def expand_mounts(reading: _Reading, *, sidecar: SidecarReading, path: Expansion
     """Expand each direct mount of one level that has been read (§3 row (iv); §4.1).
 
     Each child lands on ``reading`` — its subdocument and its provenance record under its carrier's
-    id, its warnings after the level's own, its disclosures, unexpanded mounts and router codomains
-    beside the level's. Mounts are taken in the order of their ids.
+    id, its warnings after the level's own, its disclosures and unexpanded mounts beside the
+    level's. Mounts are taken in the order of their ids.
 
     Args:
         reading: The level, every §3 row of it read.
@@ -268,7 +268,6 @@ def _adopt(
     )
     reading.disclosures.extend((*binding.disclosures, *child.disclosures))
     reading.unexpanded.extend((*child.unexpanded, *found))
-    reading.router_codomains.extend(child.router_codomains)
 
 
 def _of_the_level(

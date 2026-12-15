@@ -611,11 +611,15 @@ STATE_CASES: dict[str, StateCase] = {
         },
     ),
     "managed": StateCase(
-        why="a managed value is provenance, never a Σ member (§3; §7.3 item 4)",
+        why=(
+            "a managed value is a Σ entry marked managed from ir 1.2, its type the manager's value "
+            "parameter, and its key stays listed in provenance (§3; DEC-40 §3.4)"
+        ),
         make=lambda: build(ManagedState),
         state={
             "task": StateField(type="str", optional=True),
             "answer": StateField(type="str", optional=True),
+            "remaining": StateField(type="int", managed=True),
         },
         managed=("remaining",),
     ),

@@ -293,10 +293,14 @@ LEDGERS: tuple[str, ...] = (
 #: CI runs each on (1.0.10, 1.1.10 and 1.2.22, CPython 3.10 to 3.13), but for the two factories
 #: :data:`NEEDS_THE_SUBSTRATE` names, extracted on 1.2.22 alone.
 OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "conformance.build_barrier": (PERFORMED, ()),
+    "conformance.build_codomain": (PERFORMED, ()),
     "conformance.build_dynamic": ("declined: the document carries a `kind: dynamic` edge", ()),
     "conformance.build_enum_labels": (PERFORMED, ()),
     "conformance.build_gated": (PERFORMED, ()),
+    "conformance.build_keyless": (PERFORMED, ()),
     "conformance.build_linear": (PERFORMED, ()),
+    "conformance.build_managed_value": (PERFORMED, ()),
     "conformance.build_resolved": ("declined: the compiled graph binds, at the node", ()),
     "conformance.build_send": (PERFORMED, ()),
     "conformance.build_subgraph": (PERFORMED, ()),

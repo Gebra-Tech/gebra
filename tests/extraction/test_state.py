@@ -209,7 +209,8 @@ def test_the_emitted_representation_is_the_canonical_one(name: str) -> None:
 
 @pytest.mark.parametrize("name", CASE_NAMES)
 def test_no_emitted_object_form_could_collapse_further(name: str) -> None:
-    """Every object-form value carries a ``reducer`` or an ``optional`` — the "iff", one way.
+    """Every object-form value carries a ``reducer``, an ``optional`` or, from 1.2, ``managed`` —
+    the "iff", one way (IR-SPEC §6.3's collapse rule, the managed flag DEC-40 §3.4 adds).
 
     Emitting an object that canonicalization would collapse is not a byte-level defect (the
     digest is the same, which the test above shows) but it *is* a model-level one: goldens,
@@ -218,7 +219,8 @@ def test_no_emitted_object_form_could_collapse_further(name: str) -> None:
     """
     for key, value in (state_of(name) or {}).items():
         if isinstance(value, StateField):
-            assert value.reducer is not None or value.optional is not None, key
+            carried = (value.reducer, value.optional, value.managed)
+            assert any(member is not None for member in carried), key
 
 
 @pytest.mark.parametrize("name", CASE_NAMES)
@@ -229,7 +231,11 @@ def test_no_emitted_value_that_carries_neither_stayed_expanded(name: str) -> Non
     have collapsed" rather than a restatement of what the emitter did.
     """
     for key, value in (expanded(state_of(name)) or {}).items():
-        collapsible = value.reducer is None and value.optional is None  # type: ignore[union-attr]
+        collapsible = (
+            value.reducer is None  # type: ignore[union-attr]
+            and value.optional is None  # type: ignore[union-attr]
+            and value.managed is None  # type: ignore[union-attr]
+        )
         emitted = (state_of(name) or {})[key]
         assert collapsible == isinstance(emitted, str), key
 
@@ -315,19 +321,22 @@ def test_what_the_flag_costs_and_what_declaring_the_input_schema_buys() -> None:
     assert check_dataflow_completeness(ir_for("declared-input")).result == "fail"
 
 
-# ── Managed values: provenance, never Σ (§3; §7.3 item 4) ────────────────────────────────
+# ── Managed values: marked Σ entries from ir 1.2, still listed in provenance (DEC-40 §3.4) ─
 
 
-def test_a_managed_key_is_recorded_in_provenance_and_is_not_a_state_key() -> None:
-    """Both halves of §3's sentence, on one graph.
+def test_a_managed_key_is_a_marked_state_key_and_stays_in_provenance() -> None:
+    """Both halves of §3's sentence as DEC-40 §3.4 rules it, on one graph.
 
-    "ir 1.0 has no managed marker slot — extraction records presence in provenance as P-02
-    corroborating evidence only." So the key is absent from Σ (there is no slot that could
-    say what it is) and present on the envelope, where P-02's witness reasoning can see it.
+    From ``ir_version`` 1.2 the key is the Σ entry ``{type: int, managed: true}`` — no
+    ``optional``, though the single-schema builder lists it as a graph input, and no ``reducer``
+    — and its key stays on the envelope (DEC-40 §4: no envelope member retired). Before EX-23 the
+    key was absent from Σ and present on the envelope alone.
     """
     envelope = extract(ss.STATE_CASES["managed"].make())
 
-    assert set(envelope.ir.state or {}) == {"task", "answer"}
+    assert set(envelope.ir.state or {}) == {"task", "answer", "remaining"}
+    assert (envelope.ir.state or {})["remaining"] == StateField(type="int", managed=True)
+    assert envelope.ir.ir_version == "1.2"
     assert envelope.extracted_from.managed_state_keys == ("remaining",)
 
 
@@ -340,8 +349,9 @@ def test_a_managed_key_emits_no_warning() -> None:
     assert state_warnings(extract(ss.STATE_CASES["managed"].make())) == ()
 
 
-def test_a_managed_key_does_not_move_the_digest() -> None:
-    """Provenance is outside hash scope (§6.4), which the envelope makes structural."""
+def test_a_managed_keys_provenance_record_does_not_move_the_digest() -> None:
+    """Provenance is outside hash scope (§6.4), which the envelope makes structural: the
+    ``managed_state_keys`` list moves no byte, whatever the Σ entry beside it does."""
     envelope = extract(ss.STATE_CASES["managed"].make())
     without = envelope.model_copy(
         update={
@@ -473,13 +483,18 @@ def test_read_state_reads_nothing_off_an_object_that_declares_nothing() -> None:
     """The row's own entry point is total: no channels, no managed values, no Σ.
 
     ``read_state`` is public — a caller that has a builder can ask for the state row alone —
-    so it answers rather than raising for an object that carries neither mapping.
+    so it answers rather than raising for an object that carries neither mapping. Its one
+    record is DEC-46 §3.3's: a level whose ``builder.managed`` is not a ``dict`` instance — here
+    none at all — is not compared with the channels, warned ``state-managed-not-compared``
+    (from EX-23; before it, nothing was compared and nothing warned).
     """
     reading = read_state(SimpleNamespace())  # type: ignore[arg-type]
 
     assert reading.state is None
     assert reading.managed == ()
-    assert reading.warnings == ()
+    assert [record.detail["construct"] for record in reading.warnings] == [
+        "state-managed-not-compared"
+    ]
 
 
 # ── WA-07 — the tripwire for the path this card lands ────────────────────────────────────

@@ -271,7 +271,10 @@ def extract(
         discovery — ``get_subgraphs()``, or the order's own read where INTROSPECTION-SPEC §1 rule
         3's order withholds the getter (DEC-44 §3.1) — finds mounting or reaching a compiled
         subgraph the document carries as that one node, a set that is a lower bound and never a
-        census (INTROSPECTION-SPEC §8; DEC-36). Reading a ``graph_version`` off it is
+        census (INTROSPECTION-SPEC §8; DEC-36); one
+        ``recursion-limit-bound-without-justification`` record per level that binds a limit no
+        surface declares (DEC-36; DEC-48 §3.2); and one ``barrier-read-per-edge`` record per node
+        carrying ``barriers`` (DEC-40 §3.3). Reading a ``graph_version`` off it is
         :meth:`~gebra.extraction.envelope.ExtractionEnvelope.graph_version`; neither the
         warnings nor the disclosures reach that digest (IR-SPEC §6.4). If the installed substrate is outside
         gebra's supported version range, the warnings carry an ``unsupported-construct``

@@ -136,8 +136,7 @@ T-W-SPEC §2.1; ratified DEC-40, 2026-11-10). A ``state`` entry flagged ``manage
 candidate counter key (form (a)) and variant key (form (c)) under exactly the tests any Σ key
 meets — a recognized guard over a managed ``int`` key with a wired exit discharges as over any Σ
 ``int`` — while the flag itself contributes no witness of any form and is never form (b): a
-managed key that no guard or ``variant`` names leaves its cycle as unwitnessed as any other. No
-extraction in this build writes the flag; a document that carries it is read so.
+managed key that no guard or ``variant`` names leaves its cycle as unwitnessed as any other.
 
 **The P-01-clean precondition, and the hard model boundary on dirty topology.** §0.3 defines
 P-02 results only over P-01-clean topology; its named degradation convention is "P-02's

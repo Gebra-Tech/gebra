@@ -28,10 +28,10 @@ nothing.
 | Path (module) | INTROSPECTION § | Tripwire test | Armed control |
 |---|---|---|---|
 | `dispatch.py` — object-family dispatch + boundary errors | §2 | `tests/extraction/test_dispatch.py` | socket/name-resolution/`compile` raisers |
-| `builder.py` — `StateGraph` (§3) extraction | §3 | `tests/extraction/test_builder.py`; the direct-mount read behind the child expansion and the subgraph disclosure also `tests/extraction/test_disclosures.py` | `compile` replaced by a raiser before first extract; the disclosure child also arms `Pregel.invoke`/`stream` |
+| `builder.py` — `StateGraph` (§3) extraction | §3 | `tests/extraction/test_builder.py`; the direct-mount read behind the child expansion and the subgraph disclosure also `tests/extraction/test_disclosures.py`; the barrier read, the branch name and the labels (EX-23) also `tests/extraction/test_derived_slots_tripwires.py` | `compile` replaced by a raiser before first extract; the disclosure child also arms `Pregel.invoke`/`stream` |
 | `children.py` — a mounted compiled graph, expanded (§3 row (iv)), its level's binding and provenance record (DEC-48 §3.2), and its level's own subgraph discovery (DEC-48 §3.6) | §3/§4.1 | `tests/extraction/test_child_tripwires.py`; what the binding and provenance reads reach, `tests/extraction/test_child_provenance_tripwires.py`; the discovery, a protocol mount and the routes one and two levels down, `tests/extraction/test_child_discovery.py` | each recorder fired by the barred read, made by the test; a guarded child arms sockets, `compile`, `Pregel.invoke`/`stream`/`get_graph`/`with_config` and `Runnable.invoke`, nothing allow-listed (§4's EX-21 and EX-45 entries; EX-22's vectors run in process, §4's EX-22 entry) |
-| `routing.py` — §6 edge classification (reads return hints) | §6 | `tests/extraction/test_routing.py` | router/node bodies record before they raise (`TRIPPED`) |
-| `state.py` — Σ (state-schema) projection | §3 | `tests/extraction/test_state.py` | pydantic validators, `__init_subclass__`, `ValueType`, reducers armed |
+| `routing.py` — §6 edge classification (reads return hints) and, from 1.2, the codomain walk | §6 | `tests/extraction/test_routing.py`; the codomain walk also `tests/extraction/test_derived_slots_tripwires.py` | router/node bodies record before they raise (`TRIPPED`) |
+| `state.py` — Σ (state-schema) projection, and from 1.2 the managed values | §3 | `tests/extraction/test_state.py`; the managed values' reads also `tests/extraction/test_derived_slots_tripwires.py` | pydantic validators, `__init_subclass__`, `ValueType`, reducers armed |
 | `contracts.py` — §3/§6 precedence + §6 wrapper walk | §3/§6 | `tests/extraction/test_contracts.py` | `StateNodeSpec.runnable` wrapper-chain reads armed (`TRIPPED`/`PROBED`) |
 | `inference.py` — §4 engine-side warning records | §4 | `tests/extraction/test_contracts.py` (shares) | reaches no substrate of its own; shares the contract path's guard |
 | `compiled.py` — `CompiledStateGraph`/`Pregel` (§4) + `get_graph()` gate | §4 | `tests/extraction/test_compiled.py`; the subgraph disclosure's union and getter also `tests/extraction/test_disclosures.py` | six drawing routes armed (table 2), and the routing labels a drawing would hash recorded with the module that read them (§4's EX-28 entry); `Runnable.invoke` armed with a counted `ChannelWrite` allow-list |
@@ -3007,6 +3007,176 @@ reads the committed vector `02-two-level-nesting.canonical.json` through `gebra.
 edits its parsed JSON and runs `run_property`/`verify` over the result under the harness guard; it
 imports no sample-workflow module and writes none, so its ledger sweep has nothing to sweep. No
 existing example's code or output block changed (all 141 examples green on the landing tree).
+
+### EX-23 — the derived ir 1.2 slots: managed values, `nodes[].barriers`, the router codomain
+
+No path is added. Five reads are, each where an existing path stands (DEC-40 §3.1, §3.3, §3.4;
+DEC-46 §3.3; DEC-50 §3.1–§3.10):
+
+12. **the barrier read** — `extraction/builder.py`'s `_read_waiting_edges`, `_waiting_group` and
+    `_waiting_name`. Each group, and each group's member holder, is read only where
+    `issubclass(type(x), tuple)`, through the unbound `tuple.__iter__` — never its own `__iter__`,
+    `__len__` or `__getitem__` — and a holder of any other type is refused, its type named through
+    `type`'s own descriptors; each member and the target only where `issubclass(type(name), str)`,
+    as its exact copy (`"".join`), before anything sorts, compares, hashes, escapes or renders it,
+    a name that is no `str` refused the same way. Which names a group holds is tested on the ids,
+    exact `str`s, against the ids the node reading took. A group's members and the groups are
+    sorted by `node_id_order` and `canonical_foreign_bytes` over ids. A group of a length other than
+    two raises the untyped `ValueError` of unpacking the list its items make (DEC-50 §3.11;
+    PD-114), pinned as found.
+13. **the branch name and the label** — `builder._condition` and `_refuse_unencodable_labels`: the
+    exact copy of the `builder.branches` key an edge writes as `condition`, and each label a
+    `conditional` edge writes (the dispatch's NFC spelling), are scanned for a lone surrogate by
+    `extraction/base.py`'s `holds_lone_surrogate` — a regular-expression search of the exact
+    copy's code points, which asks no codec (the card's duty: no `str.encode`-and-catch, no sort
+    key through a codec, so none joins EX-46's census).
+14. **the codomain walk** — `extraction/routing.py`'s `_declared_codomain`, with `_unannotated`,
+    `_alias_args`, `_spelled` and `_identity`: the hint is walked by exact type of the stdlib alias
+    classes, compared by identity (never `in`, whose `==` the metaclass of the hint's class
+    answers), `__origin__` and `__args__` read through `object.__getattribute__`; a `Literal`
+    argument is handed to the label dispatch and to nothing else, and `Annotated` metadata is never
+    read; a reason names a member through `type_identity` or `class_identity`. The walk the send
+    classification and the needs-evaluation test share, `_expression`, hands an `Annotated`
+    alias's first argument on as before and each metadata object — the author's own — as a member
+    reached through metadata, asked nothing but its exact type and identity: descended into only
+    where its exact type is one of the alias classes `typing.get_args` reads (`list[...]`'s,
+    typing's generic alias's, a union alias's, both `Callable[...]` aliases', `Concatenate`'s and
+    `Unpack`'s), its arguments read through `object.__getattribute__` as `get_args` gives them —
+    a `Callable`'s first argument asked whether it is a parameter expression by `is Ellipsis`
+    and its type alone (`_parameter_expression`), never `isinstance` as typing's own test asks —
+    and tested by the two questions on its type alone (`issubclass(type(x), …)`, `x is Send`); an
+    alias of an author's own subclass of such a class is a leaf. The metadata is no longer walked
+    by `typing.get_origin`/`get_args` (DEC-40 §4 tripwire (vi)), and what it counts for is what it
+    counted for before — `Send`, `list[Send]`, `Callable[[], Send]` or a string as metadata
+    (measured, the development line's documents and warnings).
+15. **the managed values** — `extraction/state.py`'s `_read_managed`, `_holds_a_member`, `_compare`,
+    `_held_both_ways` and `_not_compared` (their rendering of spellings: `ascii()` of the exact
+    copies), `_write_managed`, `_manager_value`, `_managed_type` and `_managed_keys`. `read_state`
+    reads `builder.channels` and `builder.managed` once each and hands both to every reading of
+    them. Each mapping is admitted by `issubclass(type(m), dict)` and read only through the unbound
+    `dict.items` — no bound method, `len`, truth test or hashing probe; a key is taken only where
+    `issubclass(type(key), str)`, through `str.__str__`, and its NFC form compared; a key that is no
+    `str` is named through `type_identity`. A manager's value parameter is read off its MRO through
+    `type`'s own `__mro__` and `__dict__` descriptors and the namespace proxy's unbound `items`, an
+    entry counting only where `type(entry) is typing._GenericAlias` and its `__origin__`, read
+    through `object.__getattribute__`, is `ManagedValue`; nothing is read of a manager for a key
+    the comparison found held both ways. The value parameter is rendered by the shared type
+    renderer, whose `_type_name` now decides whether an object is spelled at all on its type
+    (`_RENDERABLE`), before `typing.get_origin`'s `isinstance` would read an object's `__class__`
+    (DEC-40 §4 tripwire (vii)) — a change that reaches a channel's declared type in the code, though
+    not the outcome measured for one whose `__class__` raises (below) — and whose
+    `_argument_name` reads a parameter list through `list.__iter__`; the rendering's lone-surrogate
+    test is made on `str.__str__` of it, after the renderer's own reads.
+16. **the disclosure** — `extraction/disclosures.py`'s `barrier_read_per_edge` renders the node's
+    groups, exact-`str` ids, with `json.dumps`.
+
+**What may run an author's code** — left as found, as DEC-50 §3.4, §3.7 and §3.14 name them:
+the renderer's f-strings, which call a `str`-subclass name's `__format__` (`state.py`'s
+`_parameterized_name` and `_callable_name`), on a managed value's type as on a channel's; the
+unreadable-hint warning's formatting of the exception the hint's evaluation raised, which runs an
+author's exception's `__format__` and `__str__` and reads its class's `__name__` through its
+metaclass (`routing.py`'s `_evaluated_return_hint`; the same form in `declared_return_hint` and
+`_read_hint`, read, not measured); and the holders the reads iterate by their own methods —
+`builder.waiting_edges`, `builder.branches` and each source's routers. Two more, named at the
+pre-reviews and measured: the renderer's own `typing.get_origin`/`get_args` probes read the
+`__class__` of a manager's value parameter `V` through `V`'s metaclass — six reads, for a class
+under a metaclass recording `__class__` (none before: `V` was not read) — DEC-40 §3.4's "the channel
+renderer's own reads", which a managed value's `V` now reaches, as it reaches two comparisons of the
+same renderer (measured at the never-invokes pre-review's fourth round, on three paths):
+`_parameterized_name`'s `origin in _UNION_ORIGINS`, which runs the `__eq__` of the metaclass of a
+generic `V`'s origin, and `_literal_name`'s `type(value) in _LITERAL_SCALARS`, which runs the
+`__eq__` of a `Literal` member's class's metaclass — each landed on a channel's declared type in
+every release; and a channel's declared type whose
+`__class__` raises has that hook run by `_strip_annotated`'s `typing.get_origin` before the
+renderer's type gate is reached, its exception leaving `gebra.extract()` on this line as on the one
+before it — EX-36's. Also unchanged and not this
+card's: the Σ reading's own landed reads of the same mappings and keys (`_channels`' bound
+`items`, a channel key's `encode`, hashing and `!r`, `_optional_keys`' hashing of schema keys) —
+EX-40's (DEC-46 §3.10); the compiled path's folded-defaults read, which sorts the raw node names
+(PD-099); and `typing`'s own `Literal` construction on the evaluated hint path, which hashes an enum
+member (DEC-40 §3.1). The sort key `node_id_order` encodes through the UTF-16 codec, on ids already
+validated, never on a string that holds a lone surrogate — no test for one asks a codec.
+
+**The vectors** are `tests/extraction/test_derived_slots_tripwires.py`'s, run in process, each with
+its armed control in the same test:
+
+- *DEC-40 §4 (i)–(iv), (vii), (viii)* — a manager under a metaclass that raises on `__orig_bases__`,
+  `__mro__`, `__dict__` and `__bases__`, armed after the class, the builder and the compiled graph
+  are built (`{type: int, managed: true}`, no hook run; the metaclass shown raising); an
+  `__orig_bases__` entry, and a planted exact `ManagedValue[V]` alias's `V`, whose `__class__`,
+  `__origin__` and `__args__` raise once armed (omitted and warned, no hook run; `get_origin` and
+  `isinstance` shown reaching them); a subclass of the stock manager (`int`, `get_original_bases`
+  shown answering otherwise where the interpreter has it, its own `get` armed), a bare manager
+  and a generic intermediate (omitted and warned) — on the builder path, the compiled path and a
+  child level;
+- *DEC-40 §4 (v) as DEC-46 §3.9 re-reads it, and DEC-46 §3.3's reads* — windows opened on
+  `_read_managed` and `_managed_keys` (where the recorders stand noted on entry, what they gained
+  read on return — a slice, never a clearing, so a window inside another erases nothing; the
+  windows named in each test), so what is asserted is what those reads ran and nothing the Σ
+  reading's landed reads run: a `str`-subclass key recording `__hash__`, `__eq__`, `__lt__`,
+  `__repr__`, `__str__`, `__format__` and `encode`, in `builder.managed` through
+  `gebra.extract()` on every path and in `builder.channels` against the comparison directly; a key
+  that is no `str` both ways; a recording `dict` subclass (`__len__`, `__bool__`, `__iter__`,
+  `__contains__`, `__getitem__`, `get`, `items`, `keys`, `values`, `__getattribute__`) and a
+  recording mapping that is no `dict`, planted as both mappings; two instruments that can fail —
+  the module's `unicodedata.normalize` reference, recording and failing on anything but an exact
+  `str` inside the comparison, and the value-parameter reader, armed to raise, which a key held
+  both ways never reaches and a plain managed key does; a key whose `__hash__` raises, against the
+  comparison and the whole managed read directly;
+- *DEC-40 §4 (vi), as DEC-50 §3.7 reads it* — `Annotated[Literal['a'], Meta()]` with a raising
+  `__class__` on the metadata (`codomain ('a',)`, no hook run), and `Literal['a', E.A]` with
+  `E.__getattribute__` armed after the hint is built: on the raw path spelled `'a'` with no hook
+  run, on the evaluated path no codomain, none of the codomain rule's warnings, nothing raised and
+  one `router-hint-unevaluable`; and a return hint that is an instance of a class under a
+  metaclass whose `__eq__` records (no codomain, no warning, no record; the walk's own tuple of
+  union classes shown running it under `in`);
+- *DEC-40 §4 (ix)* — barrier member names that are `str` subclasses with raising `__hash__`, `__eq__`
+  and `__lt__`, armed after the build: nothing raised and no hook run on the builder path; on the
+  compiled path and a child level, where the folded-defaults read sorts the raw names (PD-099), the
+  names record and never raise: windows on the three barrier-read functions record nothing, and
+  nothing outside the folded-defaults read records anything; the controls are the same
+  extraction's where the substrate keeps node defaults (langgraph 1.2 and later) — a window on
+  that read records `__lt__`; on 1.0 and 1.1 it sorts nothing and nothing records — and, on every
+  line, the name's own hooks shown recording when called;
+- *DEC-50 §4's recorders* — two branch names on one node (ordered over their copies), a `path_map`
+  label and a group's names that are recording `str` subclasses, read through their copies, the
+  compiled path's and a child level's one recorded hook shown inside the folded-defaults read; a
+  recording `tuple`-subclass group and member holder, none of whose `__iter__`, `__len__` or
+  `__getitem__` runs, a three-item one raising the untyped `ValueError` as found;
+- *the refusals' and the metadata walk's subjects* (the second never-invokes round) — a
+  recording `frozenset` subclass as a group and as a member holder (`__iter__`, `__len__`,
+  `__contains__`, `__repr__`, `__format__`), and an object that is no `str` as a member and as
+  the target (`__repr__`, `__str__`, `__format__`, `__eq__`, `__lt__`, `__hash__`, `__class__`, armed after it
+  is planted), each refused with none of them run; an object whose `__class__`, `__origin__` and
+  `__args__` raise, inside the metadata aliases the walk descends (`list[...]`,
+  `typing.List[...]`, a union, both `Callable[...]` aliases' return types and parameters,
+  `Concatenate[...]`), asked nothing; and a
+  mixed union whose other member is a class under a metaclass recording `__eq__`, `__repr__`,
+  `__format__`, `__subclasscheck__` and `__instancecheck__`, named in the reason by
+  `class_identity` with none of them run; and (the fourth round) a planted exact
+  `ManagedValue[V]` alias whose `V` is a hand-built `Callable[[int], str]` around a recording
+  `list` subclass (`__iter__`, `__len__`, `__getitem__`, `__repr__`), written
+  `{type: 'Callable[[int], str]', managed: true}` with none of them run — the renderer reads the
+  parameter list through `list.__iter__` — on three paths, each with its armed control.
+
+A mutation table over these vectors (the card's artifacts, `mutants23`) breaks one guarded read at
+a time on a copy of the landing tree's library — the union dispatch by `in`, the metadata walked
+by `get_origin` or tested by `isinstance` or dropped, its descended children walked as type
+expressions, the `Callable` aliases left undescended, their parameter list read or their
+parameters tested by `isinstance`, a barrier name hashed or ordered raw in each of the three
+barrier-read functions, a branch name read raw, a refused name hashed, a refused holder or name
+and a mixed union's member rendered with `repr()`, a `Callable`'s parameter list iterated by its
+own methods — and the vectors and the classification pins kill each.
+
+`tests/extraction/test_derived_slots.py` asserts the documents on the three paths with every
+body, router, reducer and manager armed (`derived_slot_sources.RAN`, empty after each test).
+
+**What moved with it.** EX-21's child-builder ledgers (`tests/extraction/test_child_tripwires.py`'s
+`BUILDER_READS` and `HELD`): `builder.channels` and `builder.managed` are each read once, by
+`state:read_state`, and `builder.managed`'s own iteration no longer runs — `HELD` records no method
+for it, its armed control in the same test. `tests/extraction/test_message_paths.py`'s box sites
+name the three barrier-read functions with every hook, where the `barrier-flattened` record's
+rendering was watched before.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

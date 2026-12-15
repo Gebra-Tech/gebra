@@ -57,7 +57,22 @@ DEC-32 and amended by DEC-38). :func:`spell_routing_label` is that rule:
    accessors only — no attribute lookup on the member, no method of the member or of its
    class, no hashing probe and no bound method of either dictionary (DEC-38 §3.1–§3.2);
 3. every other key has no spelling, and the caller decides what that means: the builder path
-   refuses the object at the boundary, while the codomain read leaves the member out.
+   refuses the object at the boundary, while the codomain read gives the hint no codomain at all
+   (below).
+
+**The codomain read** (INTROSPECTION-SPEC §6's codomain-capture rule; ratified — DEC-40 §3.1).
+A ``Literal[...]`` hint beside a declared ``path_map`` declares the router's codomain, which
+from ``ir_version`` 1.2 is written on the edge as ``codomain`` where it differs from the
+``path_map`` keys. :func:`_declared_codomain` walks the hint **by exact type of the stdlib alias
+classes**, reading ``__origin__``/``__args__`` through ``object.__getattribute__`` and never
+applying ``typing.get_origin``/``get_args`` — an ``isinstance``, which reads a user object's
+``__class__`` — to a ``Literal`` argument or to ``Annotated`` metadata: the top-level
+``Literal``; the ``Literal`` members of a top-level union; the first argument of an
+``Annotated[...]`` at any of those positions; the first argument of ``Command[...]``, which must
+itself be a ``Literal``; no deeper nesting. All or nothing: a member the dispatch cannot spell —
+a member whose spelling holds a lone surrogate among them (DEC-50 §3.5) — or a union holding a
+``Literal`` beside a member that is neither a ``Literal`` nor ``None`` declares no codomain, and
+:attr:`RouterHint.codomain_refusal` says why, for the warning the builder path writes.
 
 Nothing in this module invokes a router, a node, an LLM or a network connection (WA-07). The
 hazard it *does* carry — annotation evaluation, §1 rule 4's named tripwire obligation — has its
@@ -70,6 +85,7 @@ it; what a *refusal message* then reads is the label's type name, through
 
 from __future__ import annotations
 
+import collections.abc
 import enum
 import types
 import typing
@@ -77,9 +93,11 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast, get_args, get_origin
 
-from langgraph.types import Send
+from langgraph.types import Command, Send
 
+from gebra.extraction.base import holds_lone_surrogate
 from gebra.extraction.contracts import walk
+from gebra.naming import class_identity, type_identity
 
 __all__ = ["LabelSpelling", "RouterHint", "declared_return_hint", "spell_routing_label"]
 
@@ -103,6 +121,47 @@ _MRO: Final = type.__dict__["__mro__"]
 _NAMESPACE: Final = type.__dict__["__dict__"]
 _MEMBER_DICT: Final = enum.Enum.__dict__["__dict__"]
 _PROXY_ITEMS: Final = types.MappingProxyType.items
+
+#: The stdlib alias classes §6's codomain walk dispatches on, by exact type (DEC-40 §3.1), each
+#: taken from an object typing builds itself: ``Literal[...]``; a top-level union —
+#: ``typing._UnionGenericAlias`` (``Union``, ``Optional`` and the ``|`` form over typing aliases)
+#: and ``types.UnionType``, which both spell from Python 3.14; ``Annotated[...]``; and the generic
+#: alias ``Command[...]`` is.
+_LITERAL_ALIAS: Final[type] = type(Literal["a"])
+_UNION_ALIASES: Final[tuple[type, ...]] = (
+    type(typing.Union[int, str]),  # noqa: UP007 - typing's own alias class, not the `|` form's
+    types.UnionType,
+)
+_ANNOTATED_ALIAS: Final[type] = type(typing.Annotated[int, "a"])
+_GENERIC_ALIAS: Final[type] = type(typing.List[int])  # noqa: UP006 - typing's own alias class
+_NONE_TYPE: Final[type] = type(None)
+
+#: ``typing.Concatenate[...]``'s alias class, one of :func:`_parameter_expression`'s forms.
+_CONCATENATE_ALIAS: Final[type] = type(typing.Concatenate[int, typing.ParamSpec("_P")])
+
+#: The alias classes, by exact type, whose ``__args__`` the hint walk reads off an object reached
+#: through ``Annotated`` metadata (:func:`_expression`) — every class ``typing.get_args`` reads
+#: arguments off, typing's and ``collections.abc``'s own, but the ``Literal`` alias the walk never
+#: descends into: ``list[...]``, typing's own generic alias (``typing.List[...]``,
+#: ``Sequence[...]``, ``Command[...]``), the two union classes, both ``Callable[...]`` aliases,
+#: ``Concatenate[...]`` and, from Python 3.11, ``Unpack[...]``.
+_METADATA_DESCENT: Final[tuple[type, ...]] = tuple(
+    dict.fromkeys(
+        (
+            types.GenericAlias,
+            _GENERIC_ALIAS,
+            *_UNION_ALIASES,
+            type(typing.Callable[[], int]),
+            type(collections.abc.Callable[[], int]),
+            _CONCATENATE_ALIAS,
+            *(
+                (type(typing.Unpack[tuple[int]]),)  # type: ignore[attr-defined, unused-ignore]
+                if hasattr(typing, "Unpack")
+                else ()
+            ),
+        )
+    )
+)
 
 #: The one instance-dictionary key the enum machinery stores a member's value under.
 _STORED_VALUE: Final = "_value_"
@@ -212,11 +271,18 @@ class RouterHint:
             both are the no-hint case.
         names_send: Whether the declared hint names ``Send`` — §6's classification bit. Only
             ever ``True`` on a hint that was actually read; a degraded read is ``False``.
-        codomain: The ``Literal`` labels the hint declares, each spelled by
-            :func:`spell_routing_label` — the dispatch a ``path_map`` key takes, so a key and
-            its codomain member carry one spelling — in declaration order, deduplicated, or
-            ``()`` when it declares none. A member the dispatch cannot spell is left out, as a
-            non-string member always was. §6's codomain-capture rule is what reads this.
+        codomain: The ``Literal`` labels the hint declares at a position §6's walk admits, each
+            spelled by :func:`spell_routing_label` — the dispatch a ``path_map`` key takes, so a
+            key and its codomain member carry one spelling — NFC-normalized, in declaration
+            order, deduplicated; ``()`` when the hint declares no codomain. Never a partial set:
+            where one member has no spelling, there is no codomain (``codomain_refusal``). §6's
+            codomain-capture rule is what reads this.
+        codomain_refusal: Why a ``Literal`` hint declares no codomain — a member the dispatch
+            cannot spell, a lone surrogate in a member's spelling among them (DEC-50 §3.5), or
+            a top-level union holding a ``Literal[...]`` beside a member that is neither a
+            ``Literal[...]`` nor ``None`` — or ``None``. Where it is set, ``codomain`` is ``()``
+            (DEC-40 §3.1's all-or-nothing rule). It names the member by its position and its
+            type, never by a rendering of the member.
         degraded: Why the read fell back to "no hint", or ``None`` when it did not. Present iff
             an annotation was declared and could not be turned into a hint — which is a fact
             about *this* declaration and is worth reporting, unlike the absence of one.
@@ -225,6 +291,7 @@ class RouterHint:
     declared: bool = False
     names_send: bool = False
     codomain: tuple[str, ...] = ()
+    codomain_refusal: str | None = None
     degraded: str | None = None
 
     @property
@@ -308,10 +375,12 @@ def _read_hint(callable_object: object, raw: object) -> RouterHint:
             return RouterHint(declared=True, degraded=resolved)
         hint = resolved
     try:
+        labels, refusal = _declared_codomain(hint)
         return RouterHint(
             declared=True,
             names_send=_names_send(hint),
-            codomain=_literal_labels(hint),
+            codomain=labels,
+            codomain_refusal=refusal,
         )
     # A hint is an arbitrary object, and reading its shape means reading `__origin__` and
     # `__args__` off it — members a user type can implement however it likes. §1 rule 3's
@@ -334,8 +403,13 @@ def _needs_evaluation(raw: object) -> bool:
     top-level test catches; an explicitly quoted inner hint (``list["Leg"]``) arrives as a
     :class:`typing.ForwardRef` nested inside the expression, which the walk catches.
     """
-    for member in _expression(raw):
-        if isinstance(member, (str, typing.ForwardRef)):
+    for member, in_metadata in _expression(raw):
+        # Reached through `Annotated` metadata, the author's own object is tested on its type
+        # alone: `isinstance` would read its `__class__` through its own attribute access.
+        if in_metadata:
+            if issubclass(type(member), (str, typing.ForwardRef)):
+                return True
+        elif isinstance(member, (str, typing.ForwardRef)):
             return True
     return False
 
@@ -386,73 +460,154 @@ def _names_send(hint: object) -> bool:
     that the router may return a ``Send``.
 
     A subclass of ``Send`` counts: it *is* a ``Send``, and ``issubclass`` dispatches on
-    ``Send``'s own metaclass (plain ``type``), so no user hook runs on this test.
+    ``Send``'s own metaclass (plain ``type``), so no user hook runs on this test. A member
+    reached through ``Annotated`` metadata is asked whether it is a class on its type alone
+    (:func:`_expression`).
     """
-    for member in _expression(hint):
+    for member, in_metadata in _expression(hint):
         if member is Send:
             return True
-        if isinstance(member, type) and issubclass(member, Send):
+        if in_metadata:
+            if issubclass(type(member), type) and issubclass(cast(type, member), Send):
+                return True
+        elif isinstance(member, type) and issubclass(member, Send):
             return True
     return False
 
 
-def _literal_labels(hint: object) -> tuple[str, ...]:
-    """The ``Literal`` labels ``hint`` declares, spelled by §6's dispatch, in order, deduplicated.
+def _declared_codomain(hint: object) -> tuple[tuple[str, ...], str | None]:
+    """§6's codomain walk (DEC-40 §3.1): the labels the hint declares, or none and why none.
 
-    §6's codomain-capture rule reads this: a ``Literal[...]`` return hint declares the router's
-    codomain, and when a ``path_map`` is declared beside it the substrate gives the ``path_map``
-    precedence and the hint "never reaches ``BranchSpec.ends``".
+    By exact type of the stdlib alias classes, ``__origin__``/``__args__`` read through
+    ``object.__getattribute__``: the top-level ``Literal``; the ``Literal`` members of a
+    top-level union (a ``None`` member passed over); the first argument of an
+    ``Annotated[...]`` at any of the admitted positions, its metadata never read; the first
+    argument of ``Command[...]``, which must itself be a ``Literal``; no deeper nesting.
+    ``typing.get_origin``/``get_args`` are never applied to a ``Literal`` argument or to
+    ``Annotated`` metadata — each runs an ``isinstance``, which reads a user object's
+    ``__class__`` through its own attribute access (DEC-38 §3.6, §5 row 19).
 
-    Each member is spelled by :func:`spell_routing_label`, the same dispatch a ``path_map`` key
-    takes, so a declaration's key and its codomain member carry one spelling (INTROSPECTION-SPEC
-    §6, DEC-38): a ``str`` member verbatim, an admitted plain ``Enum`` member by its stored
-    value, both NFC-normalized. A member the dispatch cannot spell is left out — this is
-    provenance evidence, never a routing declaration the substrate enforces, so it is no ground
-    to refuse the object. Deduplication compares the spelled labels, which are exact ``str``
-    objects, so no member's own ``__eq__`` runs here.
+    A hint whose walk meets no ``Literal`` at an admitted position — a plain ``str``,
+    ``Optional[str]``, ``Command[str]``, a ``Command`` whose first argument is a union — is no
+    ``Literal`` hint: ``((), None)``, no codomain and no reason. Otherwise all or nothing: a
+    member the dispatch cannot spell, or a union member beside a ``Literal`` that is neither a
+    ``Literal`` nor ``None``, gives ``((), reason)``.
+    """
+    top = _unannotated(hint)
+    kind = type(top)
+    if kind is _LITERAL_ALIAS:
+        return _spelled(_alias_args(top))
+    # By identity, never `in`: a tuple's membership test runs `==`, which the metaclass of the
+    # hint's class answers (INTROSPECTION-SPEC §1).
+    if any(kind is alias for alias in _UNION_ALIASES):
+        arguments: list[object] = []
+        literal = False
+        other: tuple[int, object] | None = None
+        for position, member in enumerate(_alias_args(top)):
+            unwrapped = _unannotated(member)
+            if type(unwrapped) is _LITERAL_ALIAS:
+                literal = True
+                arguments.extend(_alias_args(unwrapped))
+            elif unwrapped is not _NONE_TYPE and other is None:
+                other = (position, unwrapped)
+        if not literal:
+            return (), None
+        if other is not None:
+            position, member = other
+            return (), (
+                f"its top-level union holds a `Literal[...]` beside member {position}, a "
+                f"{_identity(member)}, which is neither a `Literal[...]` nor `None`"
+            )
+        return _spelled(tuple(arguments))
+    if kind is _GENERIC_ALIAS and object.__getattribute__(top, "__origin__") is Command:
+        command_arguments = _alias_args(top)
+        if command_arguments:
+            first = _unannotated(command_arguments[0])
+            if type(first) is _LITERAL_ALIAS:
+                return _spelled(_alias_args(first))
+    return (), None
+
+
+def _unannotated(member: object) -> object:
+    """``Annotated[X, …]`` → ``X``, by exact type; the metadata is never read."""
+    if type(member) is _ANNOTATED_ALIAS:
+        return object.__getattribute__(member, "__origin__")
+    return member
+
+
+def _alias_args(alias: object) -> tuple[object, ...]:
+    """An exact stdlib alias's ``__args__`` through ``object.__getattribute__`` — an exact
+    ``tuple``, or ``()`` for anything else."""
+    arguments = object.__getattribute__(alias, "__args__")
+    return cast(tuple[object, ...], arguments) if type(arguments) is tuple else ()
+
+
+def _metadata_arguments(alias: object) -> tuple[object, ...]:
+    """What ``typing.get_args`` gives of an alias of :data:`_METADATA_DESCENT` reached through
+    ``Annotated`` metadata, read through ``object.__getattribute__`` alone.
+
+    Its ``__args__`` — but where its origin is ``collections.abc.Callable`` and its parameters are
+    not ``...`` or a parameter-spec expression, ``get_args`` hands the parameter list back as one
+    ``list``, which the walk does not descend into, so the return type is the one member.
+    """
+    arguments = _alias_args(alias)
+    if type(alias) is types.UnionType:  # no `__origin__` to read
+        return arguments
+    origin = object.__getattribute__(alias, "__origin__")
+    if (
+        origin is collections.abc.Callable
+        and arguments
+        and not (len(arguments) == 2 and _parameter_expression(arguments[0]))
+    ):
+        return (arguments[-1],)
+    return arguments
+
+
+def _parameter_expression(argument: object) -> bool:
+    """``typing``'s own test of a ``Callable``'s parameters (``...``, a list or tuple, a
+    ``ParamSpec`` or ``Concatenate[...]``), made on the argument's type."""
+    return argument is Ellipsis or issubclass(
+        type(argument), (tuple, list, typing.ParamSpec, _CONCATENATE_ALIAS)
+    )
+
+
+def _spelled(arguments: tuple[object, ...]) -> tuple[tuple[str, ...], str | None]:
+    """``Literal`` arguments spelled by §6's dispatch, NFC, deduplicated — all or none.
+
+    Each argument is a leaf, handed to :func:`spell_routing_label` and to nothing else. A
+    spelling is the NFC form of an exact ``str`` (a ``str`` member's copy, an admitted enum
+    member's stored value), so the lone-surrogate test (DEC-50 §3.5) and the deduplication read
+    it with ``str``'s own methods and run nothing of the member.
     """
     labels: list[str] = []
-    for member in _literal_arguments(hint):
-        label = spell_routing_label(member).label
-        if label is not None and label not in labels:
-            labels.append(label)
-    return tuple(labels)
+    for position, member in enumerate(arguments):
+        spelling = spell_routing_label(member)
+        if spelling.label is None:
+            return (), (
+                f"its `Literal[...]` member {position} is a {type_identity(member)}, which the "
+                f"routing-label dispatch cannot spell: {spelling.refusal}"
+            )
+        if holds_lone_surrogate(spelling.label):
+            return (), (
+                f"its `Literal[...]` member {position} spells a label holding a lone surrogate, "
+                "which IR-SPEC §6.1 step 6 cannot encode, so the label has no canonical form"
+            )
+        if spelling.label not in labels:
+            labels.append(spelling.label)
+    return tuple(labels), None
 
 
-def _literal_arguments(hint: object) -> tuple[object, ...]:
-    """Every ``Literal[...]`` argument in a type expression, in walk order — read as leaves.
-
-    The same bounded, cycle-guarded breadth-first walk as :func:`_expression`, with one
-    difference that is the point of having it: a ``Literal``'s arguments are **values**, not
-    type expressions, so they are collected and never walked. ``typing.get_origin`` and
-    ``typing.get_args`` each run an ``isinstance`` on what they are given, and an ``isinstance``
-    that fails reads the object's ``__class__`` through its own attribute access — a user
-    ``__getattribute__`` on an enum member would run, ten times per member on the pinned
-    substrate (DEC-38 §3.6, §5 row 19). Applied to the ``Literal`` alias they read the alias,
-    which is the hint's own typing object; applied to its arguments they would read the author's
-    objects, so they never are.
-    """
-    arguments: list[object] = []
-    frontier: list[object] = [hint]
-    seen: set[int] = set()
-    depth = 0
-    while frontier and depth < _MAX_DEPTH:
-        depth += 1
-        next_frontier: list[object] = []
-        for member in frontier:
-            if id(member) in seen:
-                continue
-            seen.add(id(member))
-            if get_origin(member) is Literal:
-                arguments.extend(get_args(member))
-                continue
-            next_frontier.extend(get_args(member))
-        frontier = next_frontier
-    return tuple(arguments)
+def _identity(member: object) -> str:
+    """A union member as a reason names it: a class by its own identity, anything else by its
+    type's — both through ``type``'s own descriptors, so no hook of the member runs."""
+    if issubclass(type(member), type):
+        return class_identity(cast(type, member))
+    return type_identity(member)
 
 
-def _expression(hint: object) -> tuple[object, ...]:
-    """Every member of a type expression, outermost first, bounded and cycle-guarded.
+def _expression(hint: object) -> tuple[tuple[object, bool], ...]:
+    """Every member of a type expression, outermost first, bounded and cycle-guarded — each with
+    whether it was reached through ``Annotated`` metadata.
 
     A breadth-first flattening of ``typing.get_args`` — the read-only introspection accessor
     for a parametrized generic — so that the two questions §6 asks of a hint's *types* ("does
@@ -461,23 +616,47 @@ def _expression(hint: object) -> tuple[object, ...]:
 
     ``Literal`` is the one construct whose arguments are *values* rather than types
     (``Literal["a"]``'s argument is the string ``"a"``), so the walk never descends into it:
-    the alias is a member, its arguments are not. :func:`_literal_arguments` is the walk that
-    collects them, as leaves.
+    the alias is a member, its arguments are not. :func:`_declared_codomain` is the walk that
+    reads them, as leaves.
+
+    ``Annotated[...]``'s metadata is the author's own objects, which ``get_origin``/``get_args``
+    would ask for their ``__class__`` through their own attribute access (an ``isinstance``). So
+    an ``Annotated`` alias — told by exact type — hands the walk its first argument as a member
+    and each metadata object as a member *reached through metadata*, which nothing here asks
+    anything but its exact type and identity: it is descended into only where its exact type is
+    one of the stdlib alias classes whose arguments ``object.__getattribute__`` reads
+    (:data:`_METADATA_DESCENT`, :func:`_metadata_arguments`), and :func:`_needs_evaluation` and
+    :func:`_names_send` test it on its type alone (DEC-40 §4 tripwire (vi)). The members are the
+    ones ``get_args`` gave for every alias class ``typing`` and ``collections.abc`` define, so for
+    metadata of those forms — a string, a class, ``Send``, ``list[...]``, a union,
+    ``Callable[...]``, any other object — the two answers are the ones every earlier release
+    gave; an alias of an author's own subclass of such a class is asked nothing, a leaf.
     """
-    members: list[object] = []
-    frontier: list[object] = [hint]
+    members: list[tuple[object, bool]] = []
+    frontier: list[tuple[object, bool]] = [(hint, False)]
     seen: set[int] = set()
     depth = 0
     while frontier and depth < _MAX_DEPTH:
         depth += 1
-        next_frontier: list[object] = []
-        for member in frontier:
+        next_frontier: list[tuple[object, bool]] = []
+        for member, in_metadata in frontier:
             if id(member) in seen:
                 continue
             seen.add(id(member))
-            members.append(member)
+            members.append((member, in_metadata))
+            if type(member) is _ANNOTATED_ALIAS:
+                origin = object.__getattribute__(member, "__origin__")
+                next_frontier.append((origin, in_metadata))
+                metadata = object.__getattribute__(member, "__metadata__")
+                if type(metadata) is tuple:
+                    next_frontier.extend((each, True) for each in tuple.__iter__(metadata))
+                continue
+            if in_metadata:
+                if any(type(member) is alias for alias in _METADATA_DESCENT):
+                    next_frontier.extend((each, True) for each in _metadata_arguments(member))
+                continue
             if get_origin(member) is Literal:
                 continue
-            next_frontier.extend(get_args(member))
+            next_frontier.extend((each, False) for each in get_args(member))
         frontier = next_frontier
     return tuple(members)

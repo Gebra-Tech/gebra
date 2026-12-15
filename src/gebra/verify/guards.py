@@ -579,8 +579,7 @@ def is_integer_compatible(declared: str | StateField | None) -> bool:
     "``{type: int, managed: true}`` qualifies by its ``type`` member exactly as ``{type: int}``
     does", so a managed ``int`` under a recognized guard with a wired exit is a form-(a) source
     as any Σ ``int`` is, while the flag alone contributes no witness — this function reads
-    ``type`` and never the flag. No extraction in this release writes the flag; this is the
-    reading of a document that carries it.
+    ``type`` and never the flag.
     """
     if isinstance(declared, StateField):
         return declared.type == _INTEGER_TYPE

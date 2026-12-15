@@ -66,8 +66,6 @@ per member". So the model is built from ``edges[]`` exactly as for a 1.1 documen
 :data:`EdgeKind` widens, and every section's $G$ over a 1.2 document is the 1.1 $G$; a barrier
 target's in-edges are read one by one, as the flattened form always was. Nor does a ``conditional``
 edge's ``codomain`` (DEC-40) add or narrow anything: label expansion runs over ``path_map`` alone.
-No extraction in this release writes ``barriers`` or ``codomain``; these are the readings of a
-document that carries the member.
 
 **The P-01-clean precondition, which is why "one shared graph" is not "one shared answer".**
 §0.3: topology-consuming validators "have results **normatively defined only over P-01-clean

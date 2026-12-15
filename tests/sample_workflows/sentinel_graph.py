@@ -171,7 +171,7 @@ def build_conditional_entry_graph(*, declared: bool) -> StateGraph[SentinelState
 
 
 def build_barrier_graph() -> StateGraph[SentinelState]:
-    """Two `waiting_edges` groups — the all-of barrier §3 flattens, one warning each."""
+    """Two `waiting_edges` groups — each carried on its target's `barriers` from ir 1.2 (DEC-40 §3.3)."""
     builder = StateGraph(SentinelState)
     for name in ("plan_step", "act_step", "summarize_step", "review_step"):
         builder.add_node(name, raiser(name))
@@ -686,7 +686,9 @@ def build_literal_hinted_enum_label_graph(*, stringly: bool = False) -> StateGra
     """An enum-keyed ``path_map`` beside a wider ``Literal`` return hint — the codomain read.
 
     The hint declares three members and the ``path_map`` two, so §6's codomain-capture rule
-    records the hint in provenance — spelled by the same dispatch as the keys (DEC-38 §3.6).
+    writes the hint's label set as the edge's ``codomain`` (ir 1.2; DEC-40 §3.1) — spelled by
+    the same dispatch as the keys (DEC-38 §3.6) — and no ``router_codomains`` record (DEC-50
+    §3.11).
     The annotations are set explicitly so that both forms are what they say on every
     interpreter this module runs under (it is written ``from __future__ import annotations``):
     with ``stringly=False`` the return hint is an evaluated ``Literal`` object, which nothing

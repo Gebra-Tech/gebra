@@ -2,7 +2,7 @@
 
 Normative authority: INTROSPECTION-SPEC §3 (the ``.channels``/state-schema row), §7.1 (the
 knowability entries for ``state`` keys/types/reducers and for ``state.optional``), §7.3 item
-4 (managed values land in provenance, not the core IR) and §8 (the warnings taxonomy);
+4 (managed values: marked Σ entries from ir 1.2 — DEC-40 §3.4) and §8 (the warnings taxonomy);
 IR-SPEC §2.2 (the Σ shape), §6.3 (representation-normalization, which this path emits
 directly) and §7 (H4: "σ's keys, types, ``Annotated[T, reducer]`` reducers, and optionality
 map to Σ verbatim"), all under §1's never-invokes discipline.
@@ -15,7 +15,7 @@ Reading them costs no evaluation, which keeps the §1 rule 3 caveat ("``get_type
 managed on it. ``tests/extraction/test_state.py`` arms ``typing.get_type_hints``, ``eval``
 and ``exec`` after the builders are built, so that is checked rather than reviewed.
 
-**Three things are read, and each is read at arm's length.**
+**Four things are read, and each is read at arm's length.**
 
 * A **channel** object. Its ``ValueType`` is an abstract property, so on a user-written
   ``BaseChannel`` subclass it is arbitrary code. Only langgraph's own stock channel classes
@@ -27,6 +27,9 @@ and ``exec`` after the builders are built, so that is checked rather than review
   unbound ``type.__qualname__`` accessor, so a hostile metaclass cannot observe the read.
 * A **reducer**. Named the same way, from the ``Annotated`` metadata the binop channel
   carries; the object is never called and never rendered.
+* A **manager class** (``ir_version`` 1.2): its value parameter ``V``, read off the MRO through
+  ``type``'s own descriptors, never by attribute access on the class (DEC-40 §3.4), and
+  rendered by :func:`_type_name`.
 
 **Where a value has no ir 1.0 spelling, the key survives with a marker.** Σ membership is
 what P-03 and P-04 quantify over, so dropping a key would turn "this type has no spelling"
@@ -51,14 +54,19 @@ nothing" would be too strong for a surface that reads objects the caller built:
   model/JSON-schema introspection" §1 rule 3 permits by name; what comes *back* from either
   is type-checked before anything is read out of it.
 
-**Managed values are not in Σ.** §3: "ir 1.0 has no managed marker slot — extraction records
-presence in provenance as P-02 corroborating evidence only", and §7.3 item 4 repeats it
-("lands only in provenance, not the core IR"). ``builder.managed`` holds the manager class,
-not the annotation, so there is no type to carry either way. The top level's are recorded on
-:attr:`~gebra.extraction.envelope.ExtractedFrom.managed_state_keys`; no warning is emitted,
-because §8's vocabulary is closed and has no row for a managed value — a borrowed code would
-put every ``RemainingSteps`` graph outside the strict-mode bar for declaring something the
-substrate supports.
+**Managed values are marked Σ entries from ir 1.2** (ratified — DEC-40 §3.4; §7.3 item 4
+RESOLVED). ``builder.managed`` holds the manager class, not the annotation, and a key it holds that
+the builder holds as no channel is written as ``{type: V, managed: true}``, ``V`` the value
+parameter of the manager's ``ManagedValue[V]`` base, read off the class's MRO through ``type``'s
+own descriptors — so ``int`` for ``RemainingSteps``, ``bool`` for ``IsLastStep``. The flag records
+that the substrate computes the key per task, and it is never a termination witness by itself. A
+key the builder also holds as a channel stays its channel's plain entry, warned (DEC-46); a level
+whose mappings are not ``dict`` instances writes no managed entry, warned (DEC-46 §3.3); and a key
+DEC-50 rules has no form — two spellings of one NFC identifier, a lone surrogate, a ``V`` with no
+spelling, a key that is no ``str`` — gets no entry, warned (:func:`_read_managed`). The top
+level's managed keys stay listed in provenance on
+:attr:`~gebra.extraction.envelope.ExtractedFrom.managed_state_keys` (DEC-40 §4: no envelope member
+retired). A managed entry is written with no warning: carrying one is ordinary substrate use.
 
 Nothing here invokes a node, a router, a reducer or a channel; nothing opens a connection.
 """
@@ -83,12 +91,14 @@ from langgraph.channels.named_barrier_value import (
 )
 from langgraph.channels.topic import Topic
 from langgraph.channels.untracked_value import UntrackedValue
+from langgraph.managed.base import ManagedValue
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
-from gebra.extraction.base import type_identity
+from gebra.extraction.base import holds_lone_surrogate, type_identity
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
 from gebra.ir.models import StateField
+from gebra.naming import class_identity
 
 if TYPE_CHECKING:
     from langgraph.graph.state import StateGraph
@@ -158,6 +168,33 @@ _CARRIED_CHANNELS: Final[frozenset[type]] = frozenset({LastValue, BinaryOperator
 #: ``typing.Union`` and the PEP 604 ``|`` form, which are distinct objects for ``get_origin``.
 _UNION_ORIGINS: Final = (typing.Union, types.UnionType)
 
+#: The types an annotation :func:`_type_name` spells can have: a class (whatever its metaclass),
+#: a string, or one of the interpreter's and typing's alias classes. Anything else is decided
+#: unspellable on its type alone (DEC-40 §4 tripwire (vii)), before any ``isinstance`` — which
+#: ``typing.get_origin`` runs, and which reads an object's ``__class__`` through its own
+#: attribute access — could ask the object anything.
+_RENDERABLE: Final[tuple[type, ...]] = (
+    type,
+    str,
+    types.GenericAlias,
+    types.UnionType,
+    typing._BaseGenericAlias,  # type: ignore[attr-defined]  # typing's own alias base
+    typing.ForwardRef,
+)
+
+#: ``type``'s own descriptors for a class's MRO and its own namespace, and the namespace proxy's
+#: unbound ``items`` (DEC-40 §3.4, the DEC-38 pattern): applying them runs no hook of the class
+#: or of its metaclass.
+_MRO: Final = type.__dict__["__mro__"]
+_NAMESPACE: Final = type.__dict__["__dict__"]
+_PROXY_ITEMS: Final = types.MappingProxyType.items
+
+#: The class of a parameterized alias such as ``ManagedValue[int]``, taken from one typing builds.
+_GENERIC_ALIAS: Final[type] = type(typing.List[int])  # noqa: UP006 - typing's own alias class
+
+#: The namespace key a class subscripted from a generic base records its bases under.
+_ORIG_BASES: Final = "__orig_bases__"
+
 #: The two function types whose ``__module__``/``__qualname__`` are read unbound, each keyed
 #: to the type that carries its own descriptors — ``FunctionType``'s do not work on a builtin.
 _FUNCTION_TYPES: Final[Mapping[type, type]] = {
@@ -179,13 +216,16 @@ class StateReading:
 
     Attributes:
         state: The IR ``state`` block in canonical representation (IR-SPEC §6.3: a value
-            carrying neither ``reducer`` nor ``optional`` is already collapsed to its bare
-            type-name string), or ``None`` when the schema declares no keys at all. ``None``
-            rather than ``{}`` because canonical form **preserves** an empty object, so
-            ``state: {}`` is the positive claim "Σ is empty" and reaches ``graph_version``
-            as one.
-        managed: The managed-value keys, in declaration order — §3's "records presence in
-            provenance", carried out of the core IR (§7.3 item 4).
+            carrying no ``reducer``, no ``optional`` and no ``managed`` flag is already
+            collapsed to its bare type-name string), or ``None`` when it would hold no entry —
+            the schema declares no
+            key, or every key it declares is one this reading writes in no form (DEC-43 §3.3:
+            an empty Σ is written as no ``state`` member). ``None`` rather than ``{}`` because
+            canonical form **preserves** an empty object, so ``state: {}`` would be the
+            positive claim "Σ is empty" and reach ``graph_version`` as one.
+        managed: The managed-value keys of ``builder.managed`` that are ``str`` instances, each
+            as its exact ``str`` copy, in declaration order — the provenance record
+            ``managed_state_keys`` (DEC-40 §3.4: the top level's list, kept).
         warnings: The ``unsupported-construct`` records for what Σ could not carry.
     """
 
@@ -201,22 +241,35 @@ class _Collector:
     state: dict[str, str | StateField] = field(default_factory=dict)
     warnings: list[ExtractionWarning] = field(default_factory=list)
 
-    def warn(self, construct: str, why: str, *, key: str, ir_partial: bool) -> None:
+    def warn(self, construct: str, why: str, *, key: str, ir_partial: bool, **more: Any) -> None:
         """Record one ``unsupported-construct`` carrying its §8 row's four facts.
 
         The location is the state key rather than a node or an edge: §8's row asks for "the
         location (node/edge)" of the construct, and a state key is neither — naming the key
         is the honest answer to the same question.
         """
+        self.record(construct, why, location={"state_key": key}, ir_partial=ir_partial, **more)
+
+    def record(
+        self,
+        construct: str,
+        why: str,
+        *,
+        location: Mapping[str, Any],
+        ir_partial: bool,
+        **more: Any,
+    ) -> None:
+        """One ``unsupported-construct`` at any location — a key, or a mapping of the builder."""
         self.warnings.append(
             ExtractionWarning(
                 code=ExtractionWarningCode.UNSUPPORTED_CONSTRUCT,
                 message=f"{construct}: {why}",
                 detail={
                     "construct": construct,
-                    "location": {"state_key": key},
+                    "location": dict(location),
                     "why": why,
                     "ir_partial": ir_partial,
+                    **more,
                 },
             )
         )
@@ -239,8 +292,12 @@ def read_state(builder: StateGraph[Any]) -> StateReading:
     """
     collector = _Collector()
     optional_keys = _optional_keys(builder)
+    # Each mapping read once, here, and handed to every reading of it: the channel reading, the
+    # comparison with the managed values and the provenance list.
+    channels = getattr(builder, "channels", None)
+    managed = getattr(builder, "managed", None)
     seen: dict[str, str] = {}
-    for declared_key, channel in _channels(builder).items():
+    for declared_key, channel in _channels(channels).items():
         key = unicodedata.normalize("NFC", declared_key)
         if not _is_serializable(key):
             # A key canonical form cannot serialize is a key no IR can carry: §6.1 step 6
@@ -274,11 +331,256 @@ def read_state(builder: StateGraph[Any]) -> StateReading:
         collector.state[key] = _value(
             channel, key=key, optional=key in optional_keys, collector=collector
         )
+    _read_managed(managed, channels, collector)
     return StateReading(
         state=collector.state or None,
-        managed=tuple(_managed_keys(builder)),
+        managed=_managed_keys(managed),
         warnings=tuple(collector.warnings),
     )
+
+
+# ── The managed values (DEC-40 §3.4; DEC-46; DEC-50 §3.2–§3.4, §3.9) ─────────────────────
+
+
+@dataclass(frozen=True)
+class _Comparison:
+    """DEC-46 §3.3's comparison of ``builder.managed`` with ``builder.channels``, complete before
+    any manager's ``V`` is read.
+
+    Attributes:
+        plain: The channel keys that are ``str`` instances, by NFC identifier: each one's exact
+            ``str`` copies, in declaration order.
+        managed: The managed keys that are ``str`` instances, by NFC identifier, in declaration
+            order: each one's exact copy beside its manager, which the comparison never reads.
+        foreign: The managed keys that are no ``str``, each named by its type's identity
+            (DEC-50 §3.9) — the key itself is not kept.
+    """
+
+    plain: dict[str, list[str]]
+    managed: dict[str, list[tuple[str, object]]]
+    foreign: tuple[str, ...]
+
+
+def _read_managed(managed: object, channels: object, collector: _Collector) -> None:
+    """``builder.managed`` → the managed Σ entries ``{type: V, managed: true}`` (§3 ``.channels``).
+
+    From ``ir_version`` 1.2 (DEC-40 §3.4) a managed key the builder holds as no channel is the Σ
+    entry ``{type: <the manager's value parameter V>, managed: true}`` — no ``optional``, no
+    ``reducer``. What comes first is DEC-46 §3.3's comparison of the two mappings
+    (:func:`_compare`), complete before any ``V`` is read; then, per NFC identifier:
+
+    * held as a channel too (DEC-46's shape): no managed entry — the channel reading's plain
+      entry stands, or none where it wrote none — ``V`` not read, one
+      ``state-key-managed-and-channel`` naming the key and its spellings;
+    * holding a lone surrogate (DEC-50 §3.3): no entry, its manager unread, one
+      ``state-key-unserializable`` — the one warning where two spellings share it, too;
+    * two or more spellings (DEC-50 §3.2): no managed entry, no manager read, one
+      ``state-managed-key-collision`` naming the identifier and its spellings;
+    * otherwise the manager's ``V`` (:func:`_manager_value`), spelled by :func:`_managed_type`;
+      with none — no ``ManagedValue[V]`` alias on the MRO, a ``V`` the renderer cannot spell, or
+      a rendering holding a lone surrogate (DEC-50 §3.4) — the entry is omitted with
+      ``state-type-unrepresentable``.
+
+    A managed key that is no ``str`` gets no entry and one ``state-key-not-a-string`` (DEC-50
+    §3.9). At a level whose ``builder.managed`` is no ``dict``, or is a ``dict`` holding a member
+    while ``builder.channels`` is no ``dict``, no comparison is made and no managed entry is
+    written, warned ``state-managed-not-compared`` (DEC-46 §3.3). The rule reads per level; the
+    caller places a child level's records (DEC-48 §3.3). ``managed`` and ``channels`` are the
+    builder's two mappings as :func:`read_state` read them, once each.
+    """
+    if not issubclass(type(managed), dict):
+        _not_compared(collector, "`builder.managed` is not a dict instance")
+        return
+    if not _holds_a_member(cast("dict[object, object]", managed)):
+        return
+    if not issubclass(type(channels), dict):
+        _not_compared(
+            collector,
+            "`builder.managed` holds a member while `builder.channels` is not a dict instance",
+        )
+        return
+    comparison = _compare(
+        cast("dict[object, object]", managed), cast("dict[object, object]", channels)
+    )
+    for named in comparison.foreign:
+        collector.record(
+            "state-key-not-a-string",
+            f"a key of `builder.managed` is a {named}, which is no `str`, so no Σ key can name "
+            "it: no entry is written for it and no provenance list names it",
+            location={"mapping": "builder.managed", "key_type": named},
+            ir_partial=True,
+        )
+    for identifier, held in comparison.managed.items():
+        spellings = [text for text, _manager in held]
+        shown = _shown(identifier)
+        if identifier in comparison.plain:
+            _held_both_ways(collector, shown, comparison.plain[identifier], spellings)
+        elif holds_lone_surrogate(identifier):
+            collector.warn(
+                "state-key-unserializable",
+                f"the managed key {_spelled_list(spellings)} holds a code point IR-SPEC §6.1 "
+                "step 6 cannot encode, a lone surrogate, so no canonical serialization of it "
+                "exists: no entry is written for it and its manager is not read",
+                key=shown,
+                ir_partial=True,
+                spellings=[ascii(text) for text in spellings],
+            )
+        elif len(held) > 1:
+            collector.warn(
+                "state-managed-key-collision",
+                f"the managed keys {_spelled_list(spellings)} normalize to one NFC identifier "
+                f"{shown!r} that the builder holds as no channel; a Σ key is one identifier, "
+                "so no managed entry is written for it and no manager is read — the identifier "
+                "is absent from the state schema, as in ir 1.0/1.1 output",
+                key=shown,
+                ir_partial=True,
+                spellings=[ascii(text) for text in spellings],
+            )
+        else:
+            _write_managed(collector, identifier, held[0][1])
+
+
+def _holds_a_member(mapping: dict[object, object]) -> bool:
+    """Whether a ``dict`` holds a member, read through the unbound ``dict.items`` — never ``len``
+    or a truth test, which a ``dict`` subclass answers with its own code (DEC-46 §3.3)."""
+    for _member in dict.items(mapping):
+        return True
+    return False
+
+
+def _compare(managed: dict[object, object], channels: dict[object, object]) -> _Comparison:
+    """DEC-46 §3.3's comparison: both mappings through the unbound ``dict.items``, a key taken only
+    if ``issubclass(type(key), str)``, its characters through ``str.__str__`` — an exact ``str`` —
+    and the NFC forms of those copies compared. No bound method, ``len``, truth test or hashing
+    probe on either mapping, no method of a key, and nothing of a manager: every set and mapping
+    built here hashes exact ``str``s. A channel key that is no ``str`` is passed over; a managed one
+    is named by its type's identity alone (DEC-50 §3.9)."""
+    plain: dict[str, list[str]] = {}
+    for key, _channel in dict.items(channels):
+        if issubclass(type(key), str):
+            text = str.__str__(cast(str, key))
+            plain.setdefault(unicodedata.normalize("NFC", text), []).append(text)
+    spelled: dict[str, list[tuple[str, object]]] = {}
+    foreign: list[str] = []
+    for key, manager in dict.items(managed):
+        if issubclass(type(key), str):
+            text = str.__str__(cast(str, key))
+            spelled.setdefault(unicodedata.normalize("NFC", text), []).append((text, manager))
+        else:
+            foreign.append(type_identity(key))
+    return _Comparison(plain=plain, managed=spelled, foreign=tuple(foreign))
+
+
+def _shown(identifier: str) -> str:
+    """An identifier as a record names it: itself, or — where it holds a lone surrogate, which
+    the envelope could not encode — its ``ascii`` rendering, made from the exact copy."""
+    return ascii(identifier) if holds_lone_surrogate(identifier) else identifier
+
+
+def _spelled_list(spellings: list[str]) -> str:
+    """Spellings as a message lists them: each exact copy's ``ascii`` rendering, which shows an
+    NFC and an NFD spelling apart and encodes whatever the spelling holds."""
+    return ", ".join(ascii(text) for text in spellings)
+
+
+def _held_both_ways(
+    collector: _Collector, shown: str, plain: list[str], managed: list[str]
+) -> None:
+    """DEC-46 §3.2: the key's channel entry stands; one warning names it and its spellings."""
+    collector.warn(
+        "state-key-managed-and-channel",
+        f"the builder holds the key {shown!r} both as a channel ({_spelled_list(plain)}) and "
+        f"as a managed value ({_spelled_list(managed)}); it is written as its channel's plain "
+        "entry, or not at all where the channel reading writes none, never as a managed entry, "
+        "and the manager's value type is not read",
+        key=shown,
+        ir_partial=True,
+        spellings={
+            "channel": [ascii(text) for text in plain],
+            "managed": [ascii(text) for text in managed],
+        },
+    )
+
+
+def _not_compared(collector: _Collector, why: str) -> None:
+    """DEC-46 §3.3: the level writes no managed entry, warned ``state-managed-not-compared``."""
+    collector.record(
+        "state-managed-not-compared",
+        f"{why}, so the managed values are not compared with the channels and no managed entry "
+        "is written for this level; its state schema is the channel reading's, as in ir "
+        "1.0/1.1 output",
+        location={"mapping": "builder.managed"},
+        ir_partial=True,
+    )
+
+
+def _write_managed(collector: _Collector, identifier: str, manager: object) -> None:
+    """One managed key the builder holds as no channel: ``{type: V, managed: true}``, or omitted
+    and warned where ``V`` has no spelling (DEC-40 §3.4; DEC-50 §3.4)."""
+    found, value = _manager_value(manager)
+    rendered = _managed_type(value) if found else None
+    if rendered is None:
+        named = class_identity(cast(type, manager)) if issubclass(type(manager), type) else None
+        collector.warn(
+            "state-type-unrepresentable",
+            f"the key is a managed value whose manager{f' {named}' if named else ''} carries no "
+            "`ManagedValue[V]` alias on its MRO, or whose `V` has no type-name spelling this "
+            "build renders; a managed entry without its type can be neither compared nor "
+            "canonicalized, so the entry is omitted and the key is absent from the state "
+            "schema, as in ir 1.0/1.1 output",
+            key=identifier,
+            ir_partial=True,
+        )
+        return
+    collector.state[identifier] = StateField(type=rendered, managed=True)
+
+
+def _manager_value(manager: object) -> tuple[bool, object]:
+    """The value parameter ``V`` of the manager's ``ManagedValue[V]`` base, read unbound.
+
+    INTROSPECTION-SPEC §3's read, exactly (DEC-40 §3.4): the MRO through ``type``'s own
+    descriptor, each class's own namespace likewise, iterated — never probed by hashing — for an
+    exact-``str`` key ``'__orig_bases__'`` holding an exact ``tuple``; an entry counts iff
+    ``type(entry) is typing._GenericAlias`` and its ``__origin__``, through
+    ``object.__getattribute__``, is ``ManagedValue``; the first class on the MRO whose own
+    namespace carries one wins, its ``V`` taken as declared. ``typing.get_origin``/``get_args``,
+    attribute access on the class and ``types.get_original_bases`` are never used. ``(False,
+    None)`` for a manager that is no class, or carries no such entry (a bare ``ManagedValue``
+    subclass).
+    """
+    if not issubclass(type(manager), type):
+        return False, None
+    for klass in _MRO.__get__(manager):
+        for name, bases in _PROXY_ITEMS(_NAMESPACE.__get__(klass)):
+            if type(name) is not str or name != _ORIG_BASES or type(bases) is not tuple:
+                continue
+            for entry in tuple.__iter__(bases):
+                if (
+                    type(entry) is _GENERIC_ALIAS
+                    and object.__getattribute__(entry, "__origin__") is ManagedValue
+                ):
+                    arguments = object.__getattribute__(entry, "__args__")
+                    if type(arguments) is tuple and tuple.__len__(arguments) > 0:
+                        return True, tuple.__getitem__(arguments, 0)
+                    return False, None
+    return False, None
+
+
+def _managed_type(value: object) -> str | None:
+    """A manager's ``V`` as the entry's ``type``, or ``None`` where it has no spelling.
+
+    Rendered by :func:`_type_name`, the closed renderer a channel's declared type passes through,
+    whose reads it makes and no more (DEC-40 §3.4); then, after those reads and with no second
+    read of ``V``, tested on ``str.__str__`` of the rendering, taken only where
+    ``issubclass(type(rendering), str)``: a rendering holding a lone surrogate — in a class's
+    qualified name, or in a member of a parameterized ``V`` — is no spelling in hash scope
+    (DEC-50 §3.4). The exact copy is what the entry carries.
+    """
+    rendered = _type_name(value, depth=0)
+    if rendered is None or not issubclass(type(rendered), str):
+        return None
+    text = str.__str__(rendered)
+    return None if holds_lone_surrogate(text) else text
 
 
 def _is_serializable(key: str) -> bool:
@@ -295,22 +597,30 @@ def _is_serializable(key: str) -> bool:
     return True
 
 
-def _channels(builder: StateGraph[Any]) -> Mapping[str, Any]:
+def _channels(channels: object) -> Mapping[str, Any]:
     """``builder.channels`` — the state keys, in declaration order.
 
-    Managed keys are deliberately absent from this mapping: the substrate splits them into
-    ``builder.managed`` (A1 §8), which is the split §3 and §7.3 item 4 ask extraction to keep.
+    Managed keys are absent from this mapping: the substrate splits them into
+    ``builder.managed`` (A1 §8), which :func:`_read_managed` reads.
     """
-    channels = getattr(builder, "channels", None)
     return channels if isinstance(channels, Mapping) else {}
 
 
-def _managed_keys(builder: StateGraph[Any]) -> tuple[str, ...]:
-    """``builder.managed`` — the managed-value keys, for the provenance record."""
-    managed = getattr(builder, "managed", None)
-    if not isinstance(managed, Mapping):  # pragma: no cover - the substrate always sets one
+def _managed_keys(managed: object) -> tuple[str, ...]:
+    """``builder.managed`` — the managed-value keys, for the provenance record.
+
+    Read as the comparison reads it (DEC-46 §3.3): a ``dict`` instance through the unbound
+    ``dict.items``, a key taken only if ``issubclass(type(key), str)`` and as its exact
+    ``str.__str__`` copy, so neither the test nor the list runs a method of a key (DEC-50 §3.9);
+    a mapping that is no ``dict`` is not read, and lists none.
+    """
+    if not issubclass(type(managed), dict):
         return ()
-    return tuple(key for key in managed if isinstance(key, str))
+    return tuple(
+        str.__str__(cast(str, key))
+        for key, _manager in dict.items(cast("dict[object, object]", managed))
+        if issubclass(type(key), str)
+    )
 
 
 def _value(
@@ -553,7 +863,10 @@ def _type_name(annotation: object, *, depth: int) -> str | None:
     None of the branches calls anything on the annotation: ``typing.get_origin``/``get_args``
     read ``__origin__``/``__args__`` off typing's own alias classes, a class is named through
     the unbound ``type.__qualname__`` accessor, and a ``Literal`` member is rendered only
-    when its type is exactly ``str``/``int``/``bool``.
+    when its type is exactly ``str``/``int``/``bool``. Whether an object is spelled at all is
+    decided on ``type(annotation)`` — :data:`_RENDERABLE` — before ``typing.get_origin`` runs its
+    ``isinstance``, which would read an object's ``__class__`` through its own attribute access
+    (DEC-40 §4 tripwire (vii)).
     """
     if depth > _MAX_TYPE_DEPTH:
         return None
@@ -561,15 +874,17 @@ def _type_name(annotation: object, *, depth: int) -> str | None:
         return "None"
     if annotation is typing.Any:
         return "Any"
-    if isinstance(annotation, str):
+    if not issubclass(type(annotation), _RENDERABLE):
+        return None
+    if issubclass(type(annotation), str):
         # An annotation the substrate left as text — a string annotation is already a
         # declared type name, and rendering it as anything else would be inventing one.
-        return annotation
+        return cast(str, annotation)
     origin = typing.get_origin(annotation)
     if origin is not None:
         return _parameterized_name(origin, typing.get_args(annotation), depth=depth)
-    if isinstance(annotation, type):
-        return _qualname(annotation)
+    if issubclass(type(annotation), type):
+        return _qualname(cast(type, annotation))
     return None
 
 
@@ -600,9 +915,13 @@ def _argument_name(argument: object, *, depth: int) -> str | None:
     """One type argument — ``...`` for the ``Ellipsis`` of ``tuple[T, ...]``/``Callable``."""
     if argument is Ellipsis:
         return "..."
-    if isinstance(argument, list):
-        # `Callable[[int], str]`'s parameter list, which is an ordinary list of types.
-        members = [_type_name(item, depth=depth + 1) for item in argument]
+    if issubclass(type(argument), list):
+        # `Callable[[int], str]`'s parameter list, which is an ordinary list of types — read
+        # through `list`'s own iterator, so a subclass's `__iter__` does not answer.
+        members = [
+            _type_name(item, depth=depth + 1)
+            for item in list.__iter__(cast("list[object]", argument))
+        ]
         if any(member is None for member in members):
             return None
         return f"[{', '.join(member for member in members if member is not None)}]"

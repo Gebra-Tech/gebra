@@ -23,14 +23,34 @@ Nothing here imports langgraph, opens a socket, or executes anything (WA-07).
 
 from __future__ import annotations
 
+import re
 from enum import Enum
-from typing import Any
+from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict
 
 from gebra.naming import type_identity
 
 __all__ = ["ExtractionModel", "ObjectFamily", "type_identity"]
+
+#: Any one UTF-16 surrogate code point, U+D800–U+DFFF — none is a Unicode scalar value.
+_SURROGATE: Final = re.compile(r"[\ud800-\udfff]")
+
+
+def holds_lone_surrogate(text: str) -> bool:
+    """Whether ``text`` holds a code point IR-SPEC §6.1 step 6 cannot encode — a lone surrogate.
+
+    The test DEC-50 §3.1 defines by content, made on the text's code points: a search of the
+    exact ``str`` for any code point in U+D800–U+DFFF, which no codec answers. A ``str`` cannot
+    hold a surrogate *pair* — a character beyond U+FFFF is one code point — so every surrogate
+    code point in one is lone. Asking a codec instead (``str.encode`` and catching the error) can
+    answer "it encodes" in a process that has replaced Python's ``strict`` error handler (DEC-49
+    §5 row N5; DEC-50 §5 row 12), so this test never does.
+
+    ``text`` must be an exact ``str`` — the caller's ``str.__str__`` copy — so the search runs
+    nothing a caller supplied.
+    """
+    return _SURROGATE.search(text) is not None
 
 
 class ObjectFamily(str, Enum):

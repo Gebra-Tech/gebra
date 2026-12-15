@@ -35,7 +35,8 @@ from langgraph.types import Send
 from gebra.extraction import extract
 from gebra.extraction.builder import _router_hint
 from gebra.extraction.routing import RouterHint, declared_return_hint, spell_routing_label
-from gebra.ir.models import ConditionalEdge, DynamicEdge, Edge, SendEdge
+from gebra.ir.canonical import canonical_bytes
+from gebra.ir.models import ConditionalEdge, DynamicEdge, Edge, SendEdge, down_project
 from tests.extraction.test_builder import constructs
 from tests.sample_workflows import sentinel_graph as sg
 from tests.sample_workflows import sentinel_routing as sr
@@ -298,26 +299,24 @@ def test_the_hint_is_found_through_the_wrappers_the_substrate_adds(
     assert (send.from_, send.to) == ("plan_step", "act_step")
 
 
-# ── the codomain, where ir 1.0 has no slot ───────────────────────────────────────────────
+# ── the codomain, the edge's member from ir 1.2 ──────────────────────────────────────────
 
 
-def test_a_literal_codomain_beside_a_path_map_lands_in_provenance_only() -> None:
-    """§6's codomain-capture rule, both halves.
+def test_a_literal_codomain_beside_a_path_map_is_the_edges_codomain() -> None:
+    """§6's codomain-capture rule, both halves, from ``ir_version`` 1.2 (DEC-40 §3.1).
 
-    "Extraction MUST still read that hint … and record it in provenance as … router-codomain
-    evidence, **never merged into ``path_map``**." So the edge is unchanged — one label, the one
-    the author declared — and the wider codomain the return hint declares is beside the IR, where
-    it cannot reach ``graph_version``.
+    The hint's label set differs from the ``path_map``'s keys, so it is written as the edge's
+    ``codomain`` — "**never merged into ``path_map``**": the edge's ``path_map`` is unchanged, one
+    label, the one the author declared — and no provenance record rides beside it, one carrier per
+    fact (DEC-50 §3.11; before EX-23 the codomain was this record, beside the IR).
     """
     envelope = extract(sr.build_codomain_distinct_graph())
     (conditional,) = edges_of(envelope, ConditionalEdge)
-    (codomain,) = envelope.extracted_from.router_codomains
 
     assert conditional.path_map == {"go": "act_step"}
-    assert codomain.node == "plan_step"
-    assert codomain.condition == "route_literal_wider"
-    assert codomain.labels == ("act_step", "plan_step")
-    assert codomain.path_map_labels == ("go",)
+    assert conditional.codomain == ("act_step", "plan_step")
+    assert envelope.ir.ir_version == "1.2"
+    assert envelope.extracted_from.router_codomains == ()
     # "never merged into `path_map`", checked on the label the codomain adds: `plan_step` is a
     # declared node of this graph, so it *could* have been merged in as a label or a target
     # without anything else looking wrong. It is neither.
@@ -326,34 +325,41 @@ def test_a_literal_codomain_beside_a_path_map_lands_in_provenance_only() -> None
 
 
 def test_a_codomain_the_path_map_already_states_is_not_recorded_twice() -> None:
-    """The record is for a codomain *distinct* from ``path_map``, which is §7.3 item 5's case.
+    """No ``router_codomains`` record is written for any hint (DEC-50 §3.11).
 
-    Where the two agree the hint is already in the IR — the substrate itself fills ``ends`` from
-    a ``Literal`` hint when no ``path_map`` was declared — so a record would restate the edge and
-    every ``Literal``-hinted router in every workflow would carry one.
+    A distinct label set is the edge's ``codomain``; an agreeing one — the substrate itself
+    fills ``ends`` from a ``Literal`` hint when no ``path_map`` was declared — would restate the
+    edge and is written nowhere (IR-SPEC §6.3).
     """
     envelope = extract(sr.build_conditional_forms_graph())
 
     assert envelope.extracted_from.router_codomains == ()
 
 
-def test_the_codomain_record_never_moves_the_digest() -> None:
-    """The envelope is outside hash scope (IR-SPEC §6.4), and this record is in the envelope.
-
-    Held by construction rather than by inspection: the same graph with and without the wider
-    return hint differs in ``path_map`` nowhere, so if the codomain reached the IR the two
-    digests would differ.
-    """
+def test_the_codomain_moves_the_digest_and_only_by_its_member() -> None:
+    """From ``ir_version`` 1.2 the codomain is in hash scope (DEC-40 §3.1) — the converse of the
+    pin this test held before EX-23, when it rode the envelope: the same graph with and without
+    the wider return hint differs in ``path_map`` nowhere, and their documents differ by the
+    member and its stamp alone — down-projected to 1.1, they are one document."""
     wider = extract(sr.build_codomain_distinct_graph())
+
+    def route_literal_wider(state: sg.SentinelState) -> None:
+        sg.raiser("route_literal_wider")(state)
+
     narrow: StateGraph[sg.SentinelState] = StateGraph(sg.SentinelState)
     narrow.add_node("plan_step", sg.raiser("plan_step"))
     narrow.add_node("act_step", sg.raiser("act_step"))
     narrow.add_edge(START, "plan_step")
     narrow.add_edge("act_step", END)
-    narrow.add_conditional_edges("plan_step", sr.route_literal_wider, {"go": "act_step"})
+    narrow.add_conditional_edges("plan_step", route_literal_wider, {"go": "act_step"})
+    plain = extract(narrow)
 
-    assert wider.extracted_from.router_codomains != ()
-    assert wider.graph_version() == extract(narrow).graph_version()
+    assert wider.ir.ir_version == "1.2" and plain.ir.ir_version == "1.0"
+    assert wider.graph_version() != plain.graph_version()
+    stripped = down_project(wider.ir, "1.0")
+    assert canonical_bytes(stripped).replace(b'"ir_version":"1.2"', b'"ir_version":"1.0"') == (
+        canonical_bytes(plain.ir)
+    )
 
 
 # ── §6's non-string-labels dispatch, shared by keys and codomain members (DEC-38) ────────
@@ -674,11 +680,13 @@ def test_the_barred_reads_do_reach_the_hooks_the_dispatch_avoids() -> None:
 def test_a_literal_hint_s_members_are_spelled_by_the_same_dispatch_with_no_read() -> None:
     """The codomain read takes the key dispatch, with ``Literal`` arguments as leaves (DEC-38 §3.6).
 
-    A member the dispatch spells is collected under its stored value; one it cannot spell is
-    left out (provenance evidence never refuses the object); and the walk applies
-    ``typing.get_origin``/``get_args`` to the ``Literal`` alias only, never to an argument — on
-    the substrate each of those would read the member's ``__class__`` through its own attribute
-    access. The hint is set as an evaluated object, so nothing is evaluated during the read.
+    A member the dispatch spells is collected under its stored value; one it cannot spell — the
+    ``int`` here — gives the hint no codomain at all, never a partial set, and the reason names
+    the member by its position (DEC-40 §3.1's all-or-nothing rule; before EX-23 the member was
+    left out of a partial set); and the walk applies no ``typing.get_origin``/``get_args`` to an
+    argument — on the substrate each of those would read the member's ``__class__`` through its
+    own attribute access. The hint is set as an evaluated object, so nothing is evaluated during
+    the read.
     """
 
     def route(state: object) -> object:
@@ -698,7 +706,9 @@ def test_a_literal_hint_s_members_are_spelled_by_the_same_dispatch_with_no_read(
 
     hint = declared_return_hint(route)
 
-    assert hint.codomain == ("tool", "plain", "waiting")
+    assert hint.codomain == ()
+    assert hint.codomain_refusal is not None
+    assert "member 2 is a builtins:int" in hint.codomain_refusal
     assert hint.kind == "conditional"
     assert hint.degraded is None
     assert sg.LABEL_READS == []

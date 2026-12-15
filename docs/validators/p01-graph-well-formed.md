@@ -623,8 +623,7 @@ P-01 is topology-only. It reads `entry`, `finish`, `nodes[].id` and each edge's
 `from`/`to`/`kind`/`path_map` — at every level, following a node's `subgraph` only to find the
 levels — and it reads nothing else — not the state schema, not node annotations, not the
 runtime block, not the router's condition string (§1.3), and not a node's `barriers` (§0.3,
-DEC-40; no extraction in this release writes that member, so this is the reading of a document
-that carries it). The example below removes the state schema, every node's annotations and
+DEC-40). The example below removes the state schema, every node's annotations and
 the router's condition string from a flat corpus document, and the report is the same value;
 the level walk and the unread `barriers` are pinned by the test suite
 (`tests/verify/test_subgraph_levels.py`):

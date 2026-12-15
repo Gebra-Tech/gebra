@@ -36,7 +36,6 @@ from gebra.extraction import (
     extract,
 )
 from gebra.extraction import builder as builder_module
-from gebra.extraction.envelope import RouterCodomain
 from gebra.ir.canonical import canonical_bytes, graph_version
 from gebra.ir.models import (
     Annotations,
@@ -260,12 +259,11 @@ def test_an_entry_label_targeting_end_is_dropped_with_a_warning() -> None:
 # ── edges: normal, waiting (the barrier), and the router group ───────────────────────────
 
 
-def test_waiting_edges_flatten_to_normal_edges_with_one_warning_per_group() -> None:
-    """§3: each source in the tuple yields one ``normal`` edge; the barrier itself is warned.
-
-    ir 1.0 cannot express the all-of barrier (§7.3 item 3), so the warning is what keeps the
-    P-04/P-09 conservatism visible instead of silently lost.
-    """
+def test_waiting_edges_expand_to_normal_edges_and_ride_their_targets_as_barriers() -> None:
+    """§3: each source in the tuple yields one ``normal`` edge, at every ``ir_version``; from 1.2
+    the group is also carried on its target as ``barriers`` and disclosed once per target, and
+    nothing is flattened, so ``barrier-flattened`` is never emitted (DEC-40 §3.3 — the pin that
+    counted two such warnings here, inverted at EX-23)."""
     envelope = extract(sg.build_barrier_graph())
 
     assert {
@@ -276,15 +274,23 @@ def test_waiting_edges_flatten_to_normal_edges_with_one_warning_per_group() -> N
         ("plan_step", "review_step"),
         ("act_step", "review_step"),
     }
-    barriers = envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED)
-    assert len(barriers) == 2
-    assert {barrier.detail["target"] for barrier in barriers} == {"review_step", "summarize_step"}
-    assert all(barrier.detail["edges_expanded"] == 2 for barrier in barriers)
-    assert all(barrier.detail["sources"] == ("plan_step", "act_step") for barrier in barriers)
+    assert envelope.ir.ir_version == "1.2"
+    assert envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED) == ()
+    carried = {node.id: node.barriers for node in envelope.ir.nodes if node.barriers}
+    assert carried == {
+        "review_step": (("act_step", "plan_step"),),
+        "summarize_step": (("act_step", "plan_step"),),
+    }
+    assert [(record.code.value, record.node) for record in envelope.disclosures] == [
+        ("barrier-read-per-edge", "review_step"),
+        ("barrier-read-per-edge", "summarize_step"),
+    ]
 
 
 def test_a_waiting_edge_to_end_contributes_finish_members() -> None:
-    """END is a sentinel wherever it is reached from, so a barrier into it derives ``finish``."""
+    """END is a sentinel wherever it is reached from, so a barrier into it derives ``finish`` —
+    and no group and no warning: the substrate attaches no channel for an END target (DEC-40
+    §3.3; the ``barrier-flattened`` such a group drew before EX-23 is gone)."""
     builder: StateGraph[sg.SentinelState] = StateGraph(sg.SentinelState)
     builder.add_node("plan_step", sg.raiser("plan_step"))
     builder.add_node("act_step", sg.raiser("act_step"))
@@ -296,6 +302,9 @@ def test_a_waiting_edge_to_end_contributes_finish_members() -> None:
 
     assert envelope.ir.finish == ("act_step", "plan_step")
     assert [edge for edge in envelope.ir.edges if isinstance(edge, NormalEdge)] == []
+    assert envelope.ir.ir_version == "1.0"
+    assert envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED) == ()
+    assert all(node.barriers is None for node in envelope.ir.nodes)
 
 
 def test_a_router_becomes_one_conditional_edge_carrying_its_declared_name() -> None:
@@ -973,8 +982,10 @@ def test_a_resolved_literal_hint_beside_an_enum_path_map_is_read_with_no_read() 
     The router's ``-> Literal[TOOL, END, WAIT]`` is an evaluated object, so the only reads left
     are the library's own — the walk treats ``Literal`` arguments as leaves and the dispatch
     reads no member — and the ledger is empty across ``extract()`` and ``graph_version()``. The
-    hint declares one label more than the ``path_map``, so §6's codomain-capture rule records it
-    in provenance, under the key spelling: ``"waiting"``, never ``"WAIT"``.
+    hint declares one label more than the ``path_map``, so §6's codomain-capture rule writes it,
+    from ``ir_version`` 1.2, as the edge's ``codomain`` (DEC-40 §3.1), under the key spelling:
+    ``"waiting"``, never ``"WAIT"`` — and no provenance record beside it (DEC-50 §3.11; the
+    ``router_codomains`` record this test pinned before EX-23).
     """
     builder = sg.build_literal_hinted_enum_label_graph()
     sg.LABEL_READS.clear()
@@ -983,14 +994,10 @@ def test_a_resolved_literal_hint_beside_an_enum_path_map_is_read_with_no_read() 
     envelope.graph_version()
 
     assert sg.LABEL_READS == []
-    assert envelope.extracted_from.router_codomains == (
-        RouterCodomain(
-            node="agent",
-            condition="route_decision",
-            labels=("tool", "finished", "waiting"),
-            path_map_labels=("tool", "finished"),
-        ),
-    )
+    (edge,) = (edge for edge in envelope.ir.edges if isinstance(edge, ConditionalEdge))
+    assert edge.codomain == ("finished", "tool", "waiting")
+    assert envelope.ir.ir_version == "1.2"
+    assert envelope.extracted_from.router_codomains == ()
 
 
 def test_the_string_annotation_twin_reads_no_more_than_get_type_hints_itself() -> None:
@@ -1002,7 +1009,8 @@ def test_the_string_annotation_twin_reads_no_more_than_get_type_hints_itself() -
     The claim is therefore relative: extraction makes exactly the reads one ``get_type_hints()``
     call makes, measured in the same cache state. The substrate's build evaluated this hint
     already and the baseline is taken after one more warming call, so both are cache hits. The
-    document and the codomain record are the resolved twin's.
+    document, its ``codomain`` included, is the resolved twin's, and neither envelope carries a
+    ``router_codomains`` record.
     """
     builder = sg.build_literal_hinted_enum_label_graph(stringly=True)
     route = getattr(builder.branches["agent"]["route_decision"].path, "func")  # noqa: B009
@@ -1067,8 +1075,8 @@ def test_a_destinations_dict_is_read_target_to_label_and_records_no_codomain() -
     ``{"review_step": "go review"}`` is the edge to ``review_step`` labelled ``"go review"``. A
     ``Command[Literal[...]]`` hint on the same node names goto *targets*, so comparing it with
     the declaration's labels would record a codomain disagreement on every such node — the
-    ``destinations=`` path no longer records one at all (the record is a ``.branches``
-    router's, PD-069 §2).
+    ``destinations=`` path records none (PD-069 §2), and since EX-23 no router has a record: a
+    ``.branches`` router's distinct hint is its edge's ``codomain`` (DEC-50 §3.11).
     """
 
     def command_step(state: sg.SentinelState) -> Any:
@@ -1602,24 +1610,31 @@ def test_warnings_ride_the_envelope_and_never_move_the_digest() -> None:
     """IR-SPEC §6.4: the envelope is outside hash scope, by construction rather than by rule.
 
     Two builders with the same topology and different warning sets must digest identically —
-    the barrier graph's flattening warnings say something about the *builder*, not about the
-    IR that came out of it.
+    an empty all-of group's warning says something about the *builder*, not about the IR that
+    came out of it (``add_edge([], target)`` has no carrier, DEC-50 §3.8; before EX-23 this test
+    used the barrier graph's ``barrier-flattened`` warnings, and from 1.2 a barrier is carried).
     """
-    warned = extract(sg.build_barrier_graph())
-    plain: StateGraph[sg.SentinelState] = StateGraph(sg.SentinelState)
-    for name in ("plan_step", "act_step", "summarize_step", "review_step"):
-        plain.add_node(name, sg.raiser(name))
-    plain.add_edge(START, "plan_step")
-    plain.add_edge(START, "act_step")
-    for source in ("plan_step", "act_step"):
-        for target in ("summarize_step", "review_step"):
-            plain.add_edge(source, target)
-    plain.add_edge("summarize_step", END)
-    plain.add_edge("review_step", END)
+
+    def plain_builder() -> StateGraph[sg.SentinelState]:
+        plain: StateGraph[sg.SentinelState] = StateGraph(sg.SentinelState)
+        for name in ("plan_step", "act_step", "summarize_step", "review_step"):
+            plain.add_node(name, sg.raiser(name))
+        plain.add_edge(START, "plan_step")
+        plain.add_edge(START, "act_step")
+        for source in ("plan_step", "act_step"):
+            for target in ("summarize_step", "review_step"):
+                plain.add_edge(source, target)
+        plain.add_edge("summarize_step", END)
+        plain.add_edge("review_step", END)
+        return plain
+
+    builder = plain_builder()
+    builder.add_edge([], "summarize_step")
+    warned = extract(builder)
 
     assert warned.warnings != ()
-    assert topology(extract(plain)) == ()
-    assert warned.graph_version() == extract(plain).graph_version()
+    assert topology(extract(plain_builder())) == ()
+    assert warned.graph_version() == extract(plain_builder()).graph_version()
 
 
 def test_every_warning_carries_the_four_facts_its_row_names() -> None:

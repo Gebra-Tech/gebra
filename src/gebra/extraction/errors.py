@@ -69,19 +69,27 @@ class ExtractionErrorReason(str, Enum):
             ``path_map`` whose own ``copy()`` returns something else, or a ``BranchSpec``
             assigned by hand: the declaration binds dispatch and is not read, so it is refused
             by its type alone, empty or not (DEC-45 §3.2); the message names the router, the
-            holder's type and the remedy, a ``dict`` ``path_map``. The same reasoning as
-            :data:`EXTRACTOR_NOT_REGISTERED`, one level in: a caller can do nothing about it
-            short of changing the declaration, so the two share a message shape and differ
-            only in what the message names.
+            holder's type and the remedy, a ``dict`` ``path_map``. From ``ir_version`` 1.2 a
+            ruling leaves three more without a carrier (DEC-50): a ``waiting_edges`` group, or
+            a group's member holder, that is no ``tuple`` — read no further, its wiring unread
+            (§3.6); the ``path_map`` label of a ``conditional`` edge whose NFC form holds a
+            lone surrogate, which IR-SPEC §6.1 step 6 cannot encode (§3.5); and a router's
+            branch name holding one, where the edge's ``condition`` is written (§3.10). The same
+            reasoning as :data:`EXTRACTOR_NOT_REGISTERED`, one level in: a caller can do nothing
+            about it short of changing the declaration, so the two share a message shape and
+            differ only in what the message names.
         UNREPRESENTABLE_NODE_ID: A node name or a declared routing target has no node id under
             the IR-SPEC §5.1 grammar, or no name at all — the substrate admits an empty node
             name, and no grammar admits ``""``; and a routing target that is not a ``str`` (an
             enum member from a ``Literal[E.A]`` hint with no ``path_map``, or one named in a
             node routing declaration or a conditional entry) is no node name, so it is refused
             at every target-reading site before any comparison, hashing or escaping runs on it
-            (DEC-38: the enum admission is for labels only). Unlike the two refusals above
-            this is not about the build: no future version carries it, and the fix is to
-            rename the node or route to its name.
+            (DEC-38: the enum admission is for labels only). A member or the target of a
+            ``waiting_edges`` group placed by hand is refused the same way where it is no
+            ``str``, or a ``str`` with no node id — ``START`` or ``END`` as a member, ``START``
+            as the target, a name holding a lone surrogate (DEC-50 §3.6). Unlike the two refusals above this is not about the build:
+            no future version carries it, and the fix is to rename the node or route to its
+            name.
         LABEL_COLLISION: Two declared routing labels resolve to one ``path_map`` key after
             projection — distinct source strings sharing one NFC normal form (IR-SPEC §6.3
             puts labels in the NFC identifier role, so both authored spellings name the same

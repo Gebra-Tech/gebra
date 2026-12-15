@@ -10,7 +10,8 @@ EX-27's landing, item 4; PD-076 item 2 and its round-2 item 1; CLI-12's never-in
   reading (DEC-38 §3.2); a name UTF-8 cannot encode is substituted outside the digest, and kept
   as it is in the digest's reading (:func:`gebra.naming.digest_type_identity`).
 * **Rendering a name** — the builder's ``where`` strings, the two sorts of the node names, the
-  ``barrier-flattened`` record, the two refusals that render a name, and ``escape_segment``
+  barrier read (the group's member ids on its target's ``barriers`` and its
+  ``barrier-read-per-edge`` record), the two refusals that render a name, and ``escape_segment``
   read a ``str``-subclass name through its built-in ``str`` reading (DEC-38 §3.5).
 
 Every fixture records rather than raises, so a call that should not happen is seen, and each
@@ -37,6 +38,7 @@ from langgraph.graph.state import CompiledStateGraph
 from gebra import naming
 from gebra.extraction import ExtractionEnvelope, ExtractionError, extract, to_json
 from gebra.extraction import builder as builder_module
+from gebra.extraction.disclosures import ExtractionDisclosureCode
 from gebra.ir.canonical import graph_version
 from gebra.ir.identity import escape_segment
 from gebra.naming import class_identity, digest_type_identity, type_identity
@@ -766,8 +768,11 @@ BOX_SITES: dict[str, frozenset[str]] = {
     # the two sorts of the node names
     "gebra.extraction.builder:_read_contracts": _ORDERING,
     "gebra.extraction.builder:_read_digests": _ORDERING,
-    # the `barrier-flattened` record
-    "gebra.extraction.builder:_read_waiting_edges": _RENDERING,
+    # the barrier read (EX-23: the group on its target and its disclosure, no record of a name —
+    # before it, the `barrier-flattened` record's rendering)
+    "gebra.extraction.builder:_read_waiting_edges": _EVERY_HOOK,
+    "gebra.extraction.builder:_waiting_group": _EVERY_HOOK,
+    "gebra.extraction.builder:_waiting_name": _EVERY_HOOK,
     # the two refusals
     "gebra.extraction.builder:_node_id": _EVERY_HOOK,
     "gebra.extraction.builder:_declared_destinations": _EVERY_HOOK,
@@ -819,8 +824,8 @@ _SHAPE_PATHS = [
 
 @pytest.mark.parametrize(("shape", "path"), _SHAPE_PATHS)
 def test_a_recording_name_reaches_none_of_the_boxs_sites(shape: str, path: str) -> None:
-    """The three ``where`` sites, the two sorts of the node names, the ``barrier-flattened``
-    record and ``escape_segment``: no call of a ``str``-subclass node or branch name comes from
+    """The three ``where`` sites, the two sorts of the node names, the three barrier-read
+    functions and ``escape_segment``: no call of a ``str``-subclass node or branch name comes from
     any of them, on the builder path and the compiled path (with the cross-check asked for and
     not). On the builder path no call comes at all; on the compiled path every call that comes
     is the folded-defaults read's (:data:`RESIDUE`)."""
@@ -859,17 +864,23 @@ def test_a_recording_names_document_and_records_are_its_plain_twins(shape: str, 
 
 
 @pytest.mark.parametrize("path", ("builder", "compiled"))
-def test_the_barrier_record_carries_exact_str_names(path: str) -> None:
-    """``barrier-flattened``: its ``detail`` holds the names as exact ``str`` objects, and its
-    message is the text a plain name renders."""
+def test_the_barrier_carries_exact_str_names(path: str) -> None:
+    """A barrier of ``str``-subclass names (DEC-40 §3.3): the target's ``barriers`` and its
+    ``barrier-read-per-edge`` record hold the members' ids as exact ``str`` objects, and the
+    record's message is the text plain names render — where before EX-23 the
+    ``barrier-flattened`` record's ``detail`` and message carried them."""
     envelope, _ = _extract_recording(
         _built(_shapes(RecordingNodeName)["nodes-barrier-router"], path)
     )
 
-    (barrier,) = [w for w in envelope.warnings if w.code.value == "barrier-flattened"]
-    assert [type(name) for name in barrier.detail["sources"]] == [str, str]
-    assert type(barrier.detail["target"]) is str
-    assert barrier.message == "the all-of barrier on ['a', 'b'] → 'c' was expanded to 2 plain edges"
+    assert [w for w in envelope.warnings if w.code.value == "barrier-flattened"] == []
+    (node,) = (node for node in envelope.ir.nodes if node.barriers)
+    assert [type(member) for member in node.barriers[0]] == [str, str]
+    (record,) = envelope.disclosures_of(ExtractionDisclosureCode.BARRIER_READ_PER_EDGE)
+    assert type(record.node) is str and record.node == "c"
+    assert [type(member) for member in record.detail["groups"][0]] == [str, str]
+    assert record.message.startswith("node `c` carries a barrier: the builder declares each group")
+    assert '`[["a", "b"]]`' in record.message
 
 
 def test_a_where_site_renders_the_name_a_plain_name_renders() -> None:
@@ -998,7 +1009,8 @@ class NameAnswersOtherwise(str):
 
 @pytest.mark.parametrize("path", ("builder", "compiled"))
 def test_a_name_whose_own_methods_answer_otherwise_is_read_by_what_it_stores(path: str) -> None:
-    """Node ids, edges and the ``barrier-flattened`` message come from what the name stores, so
+    """Node ids, edges, the ``barriers`` member and the warnings' messages come from what the
+    name stores, so
     the document is its plain twin's (before EX-30 the name's own ``replace`` gave every node one
     id and the document was refused at validation)."""
     names = ("a/x", "b", "c")
@@ -1041,8 +1053,10 @@ def test_a_str_mixin_enum_member_as_a_node_name_renders_as_its_value() -> None:
     envelope = extract(_barrier(members))
     twin = extract(_barrier(("a", "b", "c")))
 
-    (barrier,) = [w for w in envelope.warnings if w.code.value == "barrier-flattened"]
-    assert barrier.message == "the all-of barrier on ['a', 'b'] → 'c' was expanded to 2 plain edges"
+    # From EX-23 the barrier's record is its `barrier-read-per-edge` disclosure, by ids.
+    (record,) = envelope.disclosures_of(ExtractionDisclosureCode.BARRIER_READ_PER_EDGE)
+    assert record.message == twin.disclosures[0].message
+    assert '`[["a", "b"]]`' in record.message
     assert envelope.ir == twin.ir
     assert graph_version(envelope.ir) == graph_version(twin.ir)
 

@@ -114,7 +114,7 @@ def _extraction_is_present() -> None:
     from gebra.ir import IrVersion
 
     assert callable(gebra.extract)
-    # What extraction writes (1.0, 1.1 for a `dynamic` edge, or 1.2 for a mounted graph's level)
+    # What extraction writes (1.0, 1.1 for a `dynamic` edge, or 1.2 for a 1.2 construct)
     # lies inside the models' domain; the domain itself is the IR row's probe.
     assert {"1.0", "1.1", "1.2"} <= set(typing.get_args(IrVersion))
 

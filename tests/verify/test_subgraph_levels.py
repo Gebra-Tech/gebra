@@ -33,8 +33,8 @@ it, or one of the card's acceptance boxes:
   landing now fail — and the run report's ``best_effort`` keyed on P-01's one outcome;
 * nothing else moved: no condition ID, no envelope member, no ``report_format``.
 
-No extraction in this tree writes ``managed``, ``barriers`` or ``codomain``; the readings
-tested here are of a document that carries the member.
+Extraction writes ``managed``, ``barriers`` and ``codomain`` since EX-23; the readings tested
+here are of hand-built documents that carry the member.
 
 WA-07: every document here is hand-built from the IR models, loaded from the committed IR-10
 vectors or extraction-conformance goldens, read from the vendored corpus (``load_corpus``), or

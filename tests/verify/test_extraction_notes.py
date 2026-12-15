@@ -238,9 +238,9 @@ SECTION_8_DISCLOSURES = (
 def test_the_note_vocabulary_is_extraction_s_warnings_then_section_8_s_disclosures() -> None:
     """DEC-35 §3.8: the closed warning vocabulary, or a disclosure code an R-06 record admits —
     §8's table, whose disclosures "reach the run report through the extraction-notes member".
-    The warnings are held to the extractor's own enumeration; the disclosures to §8's rows, of
-    which this build's extractor emits a leading part (DEC-40's `barrier-read-per-edge` is IR
-    1.2's to emit). A code either side gains fails here."""
+    The warnings are held to the extractor's own enumeration; the disclosures to §8's rows, all
+    three of which this build's extractor emits (`barrier-read-per-edge` since EX-23). A code
+    either side gains fails here."""
     from gebra.extraction.disclosures import ExtractionDisclosureCode
     from gebra.extraction.warnings import ExtractionWarningCode
 
@@ -387,9 +387,10 @@ class _RecordingFloat(float):
 def _hostile_record() -> _Warning:
     """A record whose every string, slot and ``detail`` value a workflow could have supplied.
 
-    The shape extraction can make today: a builder's waiting-edge node names are carried into a
-    ``barrier-flattened`` record's ``detail`` as given, so a ``str`` subclass reaches a record
-    as a value, inside a sequence and — here — as a nested key.
+    Built by hand, every value a subclass a workflow could supply — a shape no extraction of
+    this build writes (the ``barrier-flattened`` record that carried waiting-edge names is no
+    longer written, DEC-40 §3.3) — kept as the worst case the note path must survive: a
+    ``str`` subclass as a value, inside a sequence and — here — as a nested key.
     """
     from tests.sample_workflows.sentinel_graph import RecordingName, RecordingTuple
 

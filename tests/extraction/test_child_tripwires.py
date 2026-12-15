@@ -1058,8 +1058,10 @@ BUILDER_READS = Counter(
         ("edges", "gebra.extraction.builder:_read_edges"): 1,
         ("waiting_edges", "gebra.extraction.builder:_read_waiting_edges"): 1,
         ("branches", "gebra.extraction.builder:_read_branches"): 1,
-        ("channels", "gebra.extraction.state:_channels"): 1,
-        ("managed", "gebra.extraction.state:_managed_keys"): 1,
+        # Each read once by the Σ reading, which hands both to the channel reading, the comparison
+        # with the managed values and the provenance list (EX-23; DEC-46 §3.3).
+        ("channels", "gebra.extraction.state:read_state"): 1,
+        ("managed", "gebra.extraction.state:read_state"): 1,
         ("schemas", "gebra.extraction.state:_schemas"): 1,
         ("input_schema", "gebra.extraction.state:_optional_keys"): 1,
         ("state_schema", "gebra.extraction.contracts:state_schema_of"): 1,
@@ -1098,14 +1100,16 @@ class RecordingSet(set[Any]):
 
 
 #: The containers a builder holds, and the method of its own that reading each runs — §1's
-#: residual, at a child as at the top level.
-HELD = {
+#: residual, at a child as at the top level — or ``None`` where no method of the holder runs:
+#: ``builder.managed`` is read only through the unbound ``dict.items`` (EX-23; DEC-46 §3.3,
+#: DEC-50 §3.9), where the reading before it iterated the holder by its own ``__iter__``.
+HELD: dict[str, tuple[str, str] | None] = {
     "nodes": ("dict.items", "gebra.extraction.builder:_read_nodes"),
     "edges": ("set.__iter__", "gebra.extraction.builder:_read_edges"),
     "waiting_edges": ("set.__iter__", "gebra.extraction.builder:_read_waiting_edges"),
     "branches": ("dict.items", "gebra.extraction.builder:_read_branches"),
     "channels": ("dict.items", "gebra.extraction.state:read_state"),
-    "managed": ("dict.__iter__", "gebra.extraction.state:_managed_keys"),
+    "managed": None,
     "schemas": ("dict.items", "gebra.extraction.state:_optional_keys"),
 }
 
@@ -1127,9 +1131,14 @@ def test_a_container_a_childs_builder_holds_runs_the_methods_read(member: str, p
     )
 
     again = SORTED if member == "nodes" and substrate.HAS_NODE_DEFAULTS else []
-    assert seen == [HELD[member], *again]
+    ran = HELD[member]
+    assert seen == [*([] if ran is None else [ran]), *again]
     assert _level(envelope, place) is not None
-    hook = HELD[member][0]
+    if ran is None:
+        # Armed: the holder's own iteration and `items` record when something calls them.
+        assert {"dict.__iter__", "dict.items"} <= _hooks(lambda: (iter(held), held.items()))
+        return
+    hook = ran[0]
     assert hook in _hooks(lambda: held.items() if hook == "dict.items" else iter(held))
 
 

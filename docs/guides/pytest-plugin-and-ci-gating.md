@@ -716,11 +716,13 @@ verification targets, start on `report-only`, and change the one word when you a
 
 The plugin ships a second marker for a different question. `@pytest.mark.gebra_freshness` fails
 when the workflow a function returns is not the snapshot the `.gebra/` store currently holds —
-the CI check for "the definition changed and nobody re-snapshotted it" — and, once, for a
-change of what extraction writes: since DEC-45 a router with an empty `path_map`, or a node
-whose `destinations=` holds a dict keys view, a `deque` or a type extraction does not read,
-extracts with an edge earlier releases did not write, so the marker fails on such an
-unedited workflow until it is re-snapshotted (the CHANGELOG entry names the shapes).
+the CI check for "the definition changed and nobody re-snapshotted it" — and for a change of
+what extraction writes: since DEC-45 a router with an empty `path_map`, or a node whose
+`destinations=` holds a dict keys view, a `deque` or a type extraction does not read, extracts
+with an edge earlier releases did not write, and since EX-23 a managed value is a state entry
+and a router's `Literal` hint that differs from its `path_map` is its edge's `codomain`, so
+beside an earlier release's snapshot the marker fails on such an unedited workflow until it is
+re-snapshotted (the CHANGELOG entries name the shapes).
 
 ```python
 @pytest.mark.gebra_freshness(name="travel_agent")
@@ -770,12 +772,13 @@ or record it after a real change when the stored snapshot carries the higher sta
 extraction never over-stamps). A suite that wants the warning to fail the run promotes it the
 way pytest promotes any warning: `-W error::gebra.pytest_plugin.GebraFreshnessWarning`.
 
-A graph mounted as a node is the case to read carefully. Extraction now writes its nodes and
-edges, at `ir_version` 1.2, into the digest this check compares, and no counter reads them. Beside
-a 1.0 or 1.1 snapshot such a workflow is `restamped`, so the item passes with that warning, or
-fails where the suite promotes it, even after an edit inside the mounted graph; re-stamping does
-not apply. Beside a 1.2 snapshot an edit there alone fails the item. `gebra snapshot` records
-neither until the top level changes too.
+A graph mounted as a node, and an all-of barrier, are the cases to read carefully. Extraction
+now writes the mounted graph's nodes and edges, and a barrier's groups on its target node, at
+`ir_version` 1.2, into the digest this check compares, and no counter reads them. Beside a 1.0 or
+1.1 snapshot such a workflow is `restamped`, so the item passes with that warning, or fails where
+the suite promotes it, even after an edit inside the mounted graph; re-stamping does not apply.
+Beside a 1.2 snapshot an edit inside the mounted graph alone fails the item. `gebra snapshot`
+records neither until the top level changes too.
 
 Put it on its own function. The two markers ask different questions of the same graph, and the
 plugin refuses both on one function rather than letting one of them silently not run.

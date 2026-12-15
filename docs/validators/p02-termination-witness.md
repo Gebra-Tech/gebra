@@ -971,9 +971,7 @@ document that carries a mounted graph's level (`ir_version` 1.2) the same list i
 every level, a node's `subgraph` followed only to find the levels; a node's `barriers` and an
 edge's `codomain` are not read (§0.3, DEC-40). A state key flagged `managed: true` is read as
 any other key — a recognized guard over a managed `int` with a wired exit is a form-(a)
-witness — and the flag itself is no witness of any form (§2.3; DEC-40). No extraction in
-this release writes the flag, a `barriers` member or a `codomain`, so these are the readings
-of a document that carries them.
+witness — and the flag itself is no witness of any form (§2.3; DEC-40).
 
 Two boundaries at the edges of that list. P-02's results are defined over **P-01-clean**
 topology (§0.3): a document with a dangling `path_map` target has a graph P-02 cannot trust, so

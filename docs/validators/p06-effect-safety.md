@@ -1018,8 +1018,7 @@ level of the document, a node's `subgraph` followed only to find the levels. Tha
 whole list. In particular the state schema is **not** read at all, and neither is
 `annotations.pure`, which was delisted as a P-06 reader by decision record DEC-13, nor a node's
 `barriers` (`ir_version` 1.2; DEC-40): a barrier target's cycles, regions and `fanout` evidence
-are what they would be without the member. No extraction in this release writes it, so that is
-the reading of a document that carries it.
+are what they would be without the member.
 
 One difference between that list and the specification's is worth naming rather than leaving for a
 reader to trip over: §6.3's field enumeration also includes each edge's `condition`, and **no phase

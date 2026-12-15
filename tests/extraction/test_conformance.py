@@ -41,6 +41,7 @@ import pytest
 
 from gebra.extraction import extract
 from gebra.ir.canonical import canonical_bytes
+from gebra.ir.models import WorkflowIR, down_project, lowest_ir_version
 from tests import substrate
 from tests.sample_workflows import conformance as cf
 
@@ -365,15 +366,76 @@ def test_coverage_spans_the_three_object_families() -> None:
 
 
 def test_coverage_spans_all_four_edge_kinds_and_every_ir_version() -> None:
-    """``normal``/``conditional``/``send`` (ir 1.0), ``dynamic`` (ir 1.1, DEC-28) and a child's
-    level (ir 1.2, DEC-39) — and the stamp is each document's own need, no other case's."""
+    """``normal``/``conditional``/``send`` (ir 1.0), ``dynamic`` (ir 1.1, DEC-28) and, at ir 1.2,
+    a child's level (DEC-39) and the three derived slots of DEC-40 — and the stamp is each
+    document's own need, no other case's."""
     kinds = {edge.get("kind", "normal") for name in CASE_NAMES for edge in document(name)["edges"]}
     versions = {document(name)["ir_version"] for name in CASE_NAMES}
 
     assert kinds == {"normal", "conditional", "send", "dynamic"}
     assert versions == {"1.0", "1.1", "1.2"}
-    expanded = {name for name in CASE_NAMES if document(name)["ir_version"] == "1.2"}
-    assert expanded == {"builder-subgraph", "builder-subgraph-nested"}
+    newer = {name for name in CASE_NAMES if document(name)["ir_version"] == "1.2"}
+    assert newer == {
+        "builder-subgraph",
+        "builder-subgraph-nested",
+        "builder-managed-value",
+        "builder-barrier",
+        "builder-codomain",
+    }
+
+
+def test_the_derived_slot_goldens_carry_one_slot_each() -> None:
+    """DEC-40's three slots as the committed documents carry them (card EX-23): the managed
+    marker, a ``barriers`` group beside its target's ordinary in-edges, and a ``codomain`` the
+    ``path_map`` does not restate — each golden carrying its slot and no other 1.2 construct, and
+    each re-stamped at its floor when the slot is taken away (IR-SPEC §8's minimal stamp)."""
+    managed = document("builder-managed-value")
+    assert managed["state"]["remaining_steps"] == {"managed": True, "type": "int"}
+    assert managed["nodes"][0]["annotations"]["input"] == ["remaining_steps"]
+
+    barrier = document("builder-barrier")
+    carried = {node["id"]: node["barriers"] for node in barrier["nodes"] if "barriers" in node}
+    assert carried == {"confirm": [["flights", "hotels"]]}
+    into = {(edge["from"], edge["to"]) for edge in barrier["edges"]}
+    assert {("flights", "confirm"), ("hotels", "confirm"), ("confirm", "notify")} <= into
+
+    (routed,) = (edge for edge in document("builder-codomain")["edges"] if "codomain" in edge)
+    assert routed["codomain"] == ["approve", "escalate", "reject"]
+    assert set(routed["path_map"]) == {"approve", "reject"}
+
+    for name in ("builder-managed-value", "builder-barrier", "builder-codomain"):
+        ir = WorkflowIR.model_validate_json(json.dumps(document(name)))
+        assert lowest_ir_version(ir) == "1.2"
+        assert lowest_ir_version(down_project(ir, "1.0")) == "1.0", name
+
+
+def test_the_keyless_golden_writes_no_state_member() -> None:
+    """DEC-43 §3.3's MUST at the top level, under IR-SPEC §1.2's extractor-conformance check: a
+    state schema with no key is written as no ``state`` member, never ``state: {}``."""
+    keyless = document("builder-keyless")
+
+    assert "state" not in keyless
+    assert keyless["ir_version"] == "1.0"
+
+
+@pytest.mark.parametrize("path", ["builder", "compiled"])
+def test_the_derived_slot_goldens_envelopes(path: str) -> None:
+    """What rides beside each slot's document, on both paths (DEC-40 §4; DEC-50 §3.11): the
+    barrier target's one ``barrier-read-per-edge`` disclosure and no ``barrier-flattened``; no
+    ``router_codomains`` record beside the carried codomain; and the managed key still listed in
+    ``managed_state_keys``, the top level's provenance list."""
+    made = {
+        name: (cf.CASES[name].build().compile() if path == "compiled" else cf.CASES[name].build())
+        for name in ("builder-managed-value", "builder-barrier", "builder-codomain")
+    }
+    barrier = extract(made["builder-barrier"])
+    assert [(record.code.value, record.node) for record in barrier.disclosures] == [
+        ("barrier-read-per-edge", "confirm")
+    ]
+    assert all(warning.code.value != "barrier-flattened" for warning in barrier.warnings)
+    assert extract(made["builder-codomain"]).extracted_from.router_codomains == ()
+    managed = extract(made["builder-managed-value"])
+    assert managed.extracted_from.managed_state_keys == ("remaining_steps",)
 
 
 def test_the_subgraph_goldens_cover_one_level_and_two() -> None:

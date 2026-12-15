@@ -655,7 +655,13 @@ DEC-45 a router with an empty `path_map`, or a node whose `destinations=` holds 
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
 S move; the CHANGELOG entry names the shapes). A workflow that mounts a compiled graph is another:
 its document now carries that graph's nodes and edges at `ir_version` 1.2, so its digest moves and
-no counter does.
+no counter does. So is a workflow with an all-of barrier (`add_edge([...], node)` over two or
+more distinct members), a managed value such as `RemainingSteps`, or a router whose `Literal`
+return hint's label set differs from the `path_map` keys of its `conditional` edge: its document
+now carries the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest
+moves. Beside a snapshot an earlier release recorded, a barrier moves no counter, as a mounted
+graph does not, while a managed entry is counted an E move (a state key added) and a codomain an
+S move.
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
 often. It does not say what changed — that is what a diff report is for — and it does not say
@@ -683,10 +689,12 @@ compare extracted documents against committed goldens once per cell.
 
 **`ir_version` is a format migration, and a different thing from your workflow's version.**
 The IR schema has its own version — `1.0`; `1.1` for a document holding a router whose targets
-are decided at run time; and `1.2` for one holding a mounted graph's own nodes and edges. A change
+are decided at run time; and `1.2` for one holding a mounted graph's own nodes and edges, an
+all-of barrier, a managed value or a router's distinct `Literal` codomain. A change
 to that number is a change to the *format*; a V.S.F.E bump is a
-change to a *workflow*. The two are never conflated, and an `ir_version` change moves no
-V.S.F.E counter.
+change to a *workflow*, and the stamp itself moves no V.S.F.E counter. This release does not
+keep the two apart everywhere: beside a snapshot an earlier release recorded, the managed entry
+or the `codomain` a re-extraction newly writes is counted as an E or an S move.
 
 ## Where this page is checked
 

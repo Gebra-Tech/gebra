@@ -306,7 +306,9 @@ def extract_compiled(
         of the builder's direct-mount read and §4.1's discovery when a builder is reachable, of
         the discovery's parents alone when it is not (DEC-36 §3.6); the discovery is
         ``get_subgraphs()``, or the order's own read where §1 rule 3's order withholds the getter
-        (DEC-44 §3.1).
+        (DEC-44 §3.1) — one ``recursion-limit-bound-without-justification`` record per level
+        that binds a limit no surface declares (DEC-36; DEC-48 §3.2), and one
+        ``barrier-read-per-edge`` record per node carrying ``barriers`` (DEC-40 §3.3).
 
     Raises:
         ExtractionError: at the object boundary only — a §3 refusal reached through the

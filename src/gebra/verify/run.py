@@ -207,8 +207,7 @@ class Subject(RunReportModel):
     #: document carrying a ``dynamic`` edge, or ``"1.2"`` for one carrying a 1.2 member — each
     #: read by the validators as PROPERTY-CATALOG-SPEC §0.3 rules it: every subgraph level
     #: evaluated as a document of its own, a managed key in P-04's START-written set, the other
-    #: members carried and not read (IR-SPEC §8; DEC-28, DEC-39, DEC-40; no extraction in this
-    #: release writes ``managed``, ``barriers`` or ``codomain``). It is inside the
+    #: members carried and not read (IR-SPEC §8; DEC-28, DEC-39, DEC-40). It is inside the
     #: ``graph_version`` hash scope (IR-SPEC §6.4), so it is part of the identity reported here,
     #: and it is read off the document rather than re-derived from its constructs: the stamp's
     #: relation to the constructs is the emitter's obligation (minimal stamping, PD-044 D10),
@@ -373,10 +372,10 @@ PropertyOutcome: TypeAlias = Annotated[
 #: The closed vocabulary an :class:`ExtractionNote` carries (DEC-35 §3.8): the ten
 #: extraction-warning codes of INTROSPECTION-SPEC §8 and ANNOTATION-API-SPEC §4, then every
 #: disclosure code an R-06 record admits as a note — §8's disclosures "reach the run report
-#: through the extraction-notes member". DEC-36 admitted the first two, which this build's
-#: extraction emits; DEC-40 admitted ``barrier-read-per-edge``, which no extraction in this
-#: release emits (its emitter is IR 1.2's) and which is spelled here already, so the build that
-#: first emits it moves no report member. Spelled rather than imported, because
+#: through the extraction-notes member". DEC-36 admitted the first two and DEC-40
+#: ``barrier-read-per-edge``, and this build's extraction emits all three (the third from EX-23,
+#: whose landing moved no report member: the code was spelled here already). Spelled rather than
+#: imported, because
 #: :mod:`gebra.extraction` imports the substrate and nothing on the verify path may (WA-07);
 #: ``tests/verify/test_extraction_notes.py`` holds this list to the extractor's warning
 #: vocabulary and to §8's disclosure table.
@@ -972,8 +971,7 @@ def _subject(ir: WorkflowIR, reference: SubjectRef | None) -> Subject:
     Every admitted ``ir_version`` stamp is verified. ``"1.2"`` is read as §0.3 rules it: every
     section evaluates every subgraph level as a document of its own (DEC-39), P-04 reads a
     ``managed`` key as written at START, and the other 1.2 members — ``barriers``, ``codomain``,
-    ``projection``, ``join_key`` — are carried and read by none of the five (DEC-39, DEC-40); no
-    extraction in this release writes ``managed``, ``barriers`` or ``codomain``.
+    ``projection``, ``join_key`` — are carried and read by none of the five (DEC-39, DEC-40).
     ``"1.1"`` — the ``dynamic`` edge kind (ratified — DEC-28, 2026-08-09) — is read by every
     wedge validator under §0.3's one convention (the shared model of :mod:`gebra.verify.graph`
     inserts no member for such an edge and records its source), so nothing here keys on the
@@ -1063,8 +1061,7 @@ def verify(ir: WorkflowIR, policy: RunPolicy | None = None) -> RunReport:
             the fields its own §P-nn.3 I/O contract lists, at every level of the document — a
             mounted graph's ``subgraph`` level evaluated as a document of its own
             (PROPERTY-CATALOG-SPEC §0.3; DEC-39) — and of the other members ``"1.2"`` adds, P-04
-            reads ``managed`` (DEC-40) and none of the five reads the rest — readings of a
-            document that carries the member, which no extraction in this release writes.
+            reads ``managed`` (DEC-40) and none of the five reads the rest.
         policy: The §0.2 strict-mode request and the caller's subject label. ``None`` is
             strict off over an unnamed in-process IR.
 

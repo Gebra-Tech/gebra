@@ -29,6 +29,7 @@ from langgraph.channels.last_value import LastValue
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.managed import RemainingSteps
+from langgraph.managed.base import ManagedValue
 from langgraph.pregel import NodeBuilder, Pregel
 from langgraph.types import RetryPolicy, Send
 
@@ -52,7 +53,14 @@ from gebra.extraction.disclosures import (
     NO_GETTER_ON_A_BUILDER,
 )
 from gebra.ir.canonical import canonical_bytes
-from gebra.ir.models import Compensation, Node, Subgraph, WorkflowIR, down_project
+from gebra.ir.models import (
+    Compensation,
+    Node,
+    StateField,
+    Subgraph,
+    WorkflowIR,
+    down_project,
+)
 from tests import cross_check_census as sample_census
 from tests.extraction.test_cross_check_census import EXCLUDED, NODE_BODY_LEDGERS, OUTCOMES
 
@@ -205,6 +213,9 @@ def _as_a_level(document: dict[str, Any]) -> dict[str, Any]:
     nodes, edges = [], []
     for node in document["nodes"]:
         moved = {**node, "id": _path(node["id"])}
+        if node["barriers"] is not None:
+            # A group's members are node ids, so a child level writes them by full path (EX-23).
+            moved["barriers"] = [[_path(member) for member in group] for group in node["barriers"]]
         declared, mounted = node["annotations"], node["subgraph"]
         if declared is not None and declared["compensation"] is not None:
             hook = _path(declared["compensation"]["hook"])
@@ -385,8 +396,12 @@ def test_mounts_are_read_in_the_order_of_their_ids(path: str) -> None:
     assert unwired < [record.node for record in records].index("left/search")
 
 
-def test_a_childs_router_codomain_is_recorded_by_full_path() -> None:
-    """§6's capture rule at a child's level: the record names the router's node by its path."""
+@BOTH_PATHS
+def test_a_childs_router_codomain_rides_its_edge_at_the_childs_level(path: str) -> None:
+    """§6's capture rule at a child's level (DEC-40 §3.1; DEC-50 §3.11): the hint's distinct label
+    set is the child edge's ``codomain``, the edge named by its source's full path, and no
+    provenance record is written — where before EX-23 the builder path recorded one by full path
+    and the compiled path dropped it."""
 
     def route(state: Any) -> Literal["on", "off"]:
         _ran("route")
@@ -395,13 +410,12 @@ def test_a_childs_router_codomain_is_recorded_by_full_path() -> None:
     graph = _leg()
     graph.add_conditional_edges("search", route, {"on": "write"})
 
-    (record,) = extract(_around(graph.compile())).extracted_from.router_codomains
+    envelope = _extract(_around(graph.compile()), path)
+    (edge,) = (edge for edge in _child(envelope, "sub").edges if edge.kind == "conditional")
 
-    assert (record.node, record.labels, record.path_map_labels) == (
-        "sub/search",
-        ("on", "off"),
-        ("on",),
-    )
+    assert (edge.from_, edge.codomain) == ("sub/search", ("off", "on"))
+    assert envelope.ir.ir_version == "1.2"
+    assert envelope.extracted_from.router_codomains == ()
 
 
 def test_the_two_paths_carry_one_child_byte_for_byte() -> None:
@@ -491,9 +505,11 @@ def test_a_key_of_the_parents_name_is_the_childs_own_key(path: str) -> None:
 
 
 @BOTH_PATHS
-def test_a_childs_managed_value_is_no_key_of_either_level(path: str) -> None:
-    """§3's ``state`` row at the child's level: the managed key is outside its Σ, and the list of
-    the top level's managed keys stays the top level's."""
+def test_a_childs_managed_value_is_a_marked_key_of_its_own_level(path: str) -> None:
+    """§3's ``state`` row at the child's level (DEC-40 §3.4): from 1.2 the managed key is the
+    child's own Σ entry ``{type: int, managed: true}``, and the list of the top level's managed
+    keys stays the top level's — the child's key is in no provenance list (before EX-23 the key
+    was outside the child's Σ)."""
 
     class Budgeted(TypedDict):
         notes: str
@@ -507,19 +523,37 @@ def test_a_childs_managed_value_is_no_key_of_either_level(path: str) -> None:
     envelope = _extract(_around(child.compile()), path)
     level = _child(envelope, "sub").state
 
-    assert level is not None and set(level) == {"notes"}
+    assert level is not None and set(level) == {"notes", "remaining"}
+    assert level["remaining"] == StateField(type="int", managed=True)
+    assert "remaining" not in (envelope.ir.state or {})
     assert envelope.extracted_from.managed_state_keys == ()
 
 
+class _Bare(ManagedValue):  # type: ignore[type-arg]  # a manager naming no value parameter
+    """A bare user manager; its ``get`` records and raises."""
+
+    @staticmethod
+    def get(scratchpad: Any) -> Any:
+        _ran("_Bare.get")
+        raise AssertionError("a manager ran")
+
+
+@pytest.mark.parametrize("schema", ["keyless", "bare-managed-only"])
 @BOTH_PATHS
-def test_a_child_that_declares_no_key_has_no_state_member(path: str) -> None:
+def test_a_child_that_declares_no_key_has_no_state_member(schema: str, path: str) -> None:
     """DEC-43 §3.3's MUST at a child's level: an empty Σ is written as absence, never as ``{}`` —
-    here a schema whose one key is a managed value."""
+    for a schema with no key, and for one whose only key is managed by a manager naming no value
+    parameter, which the 1.2 reading omits, warned (INTROSPECTION-SPEC §3; the card's box: "a Σ
+    this card's omissions leave empty … writes no member"). Before EX-23 this test's one schema
+    held a ``RemainingSteps`` key, which is now a managed entry of the child's Σ."""
 
-    class OnlyManaged(TypedDict):
-        remaining: RemainingSteps
+    class Keyless(TypedDict):
+        """No key at all."""
 
-    child: StateGraph[Any] = StateGraph(OnlyManaged)
+    class OnlyBare(TypedDict):
+        steps: Annotated[int, _Bare]
+
+    child: StateGraph[Any] = StateGraph(Keyless if schema == "keyless" else OnlyBare)
     child.add_node("spend", _body("spend"))
     child.add_edge(START, "spend")
     child.add_edge("spend", END)
@@ -529,6 +563,9 @@ def test_a_child_that_declares_no_key_has_no_state_member(path: str) -> None:
     assert _child(envelope, "sub").state is None
     carrier = next(node for node in _document(envelope)["nodes"] if node["id"] == "sub")
     assert "state" not in carrier["subgraph"]
+    constructs = [record.detail.get("construct") for record in envelope.warnings]
+    if schema == "bare-managed-only":
+        assert constructs.count("state-type-unrepresentable") == 1
 
 
 def _document(envelope: ExtractionEnvelope) -> dict[str, Any]:
@@ -1029,9 +1066,12 @@ def test_a_record_about_a_childs_node_is_placed_by_the_nodes_path(name: str, pat
 
 @pytest.mark.parametrize("target", ["x/y", END], ids=["a-node", "end"])
 @BOTH_PATHS
-def test_a_childs_flattened_barrier_is_named_by_full_paths(target: str, path: str) -> None:
-    """DEC-49 §3.6's second note: each source, and the target unless it is ``__end__``, is a full
-    path, a name the grammar escapes written escaped; and the record carries no ``level``."""
+def test_a_childs_barrier_is_carried_by_full_paths(target: str, path: str) -> None:
+    """A barrier at a child's level (DEC-40 §3.3; DEC-50 §3.11): the group rides its target node
+    by the members' full paths, a name the grammar escapes written escaped, and the one
+    ``barrier-read-per-edge`` disclosure names the target by its full path, with no ``level``; a
+    group into END is ``finish`` wiring, carried nowhere and disclosed nowhere. Before EX-23 both
+    were one ``barrier-flattened`` warning named by full paths (DEC-49 §3.6's second note)."""
     graph: StateGraph[Any] = StateGraph(Leg)
     for name in ("a", "b/c", "x/y"):
         graph.add_node(name, _body(name))
@@ -1041,37 +1081,57 @@ def test_a_childs_flattened_barrier_is_named_by_full_paths(target: str, path: st
     graph.add_edge("x/y", END)
 
     envelope = _extract(_around(graph.compile()), path)
+    level = _child(envelope, "sub")
 
-    (record,) = envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED)
-    assert record.detail["sources"] == ("sub/a", "sub/b%2Fc")
-    assert record.detail["target"] == ("sub/x%2Fy" if target != END else END)
+    assert envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED) == ()
+    carried = {node.id: node.barriers for node in level.nodes if node.barriers}
+    disclosed = [record for record in envelope.disclosures if record.code.value.startswith("bar")]
+    if target == END:
+        assert carried == {}
+        assert disclosed == []
+        assert {"sub/a", "sub/b%2Fc"} <= set(level.finish)
+        return
+    assert carried == {"sub/x%2Fy": (("sub/a", "sub/b%2Fc"),)}
+    (record,) = disclosed
+    assert record.node == "sub/x%2Fy"
     assert "level" not in record.detail
-    assert "['sub/a', 'sub/b%2Fc']" in record.message
+    assert record.detail["groups"] == (("sub/a", "sub/b%2Fc"),)
+    assert '[["sub/a", "sub/b%2Fc"]]' in record.message
 
 
 @BOTH_PATHS
-def test_a_flattened_barrier_that_names_no_node_names_the_level(path: str) -> None:
-    """The groups whose record no path places: no source, and for a target END or, in a builder
-    edited by hand, a name with no id — which refuses nothing there, as it refuses nothing
-    extracted alone."""
-
-    def placed(graph: StateGraph[Any], child: Any) -> dict[Any, Any]:
-        extract(graph)  # raises nothing
-        envelope = _extract(_around(child), path)
-        records = envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED)
-        return {record.detail["target"]: record.detail.get("level") for record in records}
-
+def test_an_empty_or_unnamed_group_at_a_childs_level(path: str) -> None:
+    """DEC-50 §3.8 and §3.6 at a child's level: ``add_edge([], END)`` is nothing at all,
+    ``add_edge([], "a")`` is one ``unsupported-construct`` naming ``sub/a`` by its full path, with
+    no ``level``; a group planted by hand whose target has no representable id — ``""``, or ``7``,
+    which is no ``str`` — refuses the child at the boundary, disclosed ``child-refused``, as it
+    refuses the graph extracted alone. Before EX-23 each of these drew a ``barrier-flattened``
+    warning and none refused."""
     graph = _one_node()
     graph.add_edge([], END)
     graph.add_edge([], "a")
-    child = graph.compile()
-    graph.waiting_edges.add(((), ""))
-    assert placed(graph, child) == {END: "sub", "": "sub", "sub/a": None}
+    envelope = _extract(_around(graph.compile()), path)
+    assert envelope.warnings_of(ExtractionWarningCode.BARRIER_FLATTENED) == ()
+    (empty,) = (
+        record
+        for record in envelope.warnings
+        if record.detail.get("construct") == "waiting-edge-group-empty"
+    )
+    assert (empty.node, empty.detail["location"]) == ("sub/a", {"node": "sub/a"})
+    assert "level" not in empty.detail
 
-    graph = _one_node()
-    child = graph.compile()
-    graph.waiting_edges.add(((), 7))  # type: ignore[arg-type]
-    assert placed(graph, child) == {7: "sub"}
+    for planted, reason in (("", "unrepresentable-node-id"), (7, "unrepresentable-node-id")):
+        graph = _one_node()
+        child = graph.compile()
+        graph.waiting_edges.add(((), planted))  # type: ignore[arg-type]
+        with pytest.raises(ExtractionError) as alone:
+            extract(graph)
+        assert type(alone.value) is ExtractionError
+        assert alone.value.reason.value == reason
+        refused = _extract(_around(child), path)
+        (record,) = refused.disclosures
+        assert (record.node, record.detail["reason"]) == ("sub", "child-refused")
+        assert record.detail["child_reason"] == reason
 
 
 # ── What is left unexpanded, and why ─────────────────────────────────────────────────────

@@ -100,6 +100,7 @@ tests/ir/golden/vector-001.canonical.json#	1.0	sha256:5db68464c736069f7213902a1f
 tests/extraction/golden/conformance/annotations-resolved.canonical.json#	1.0	sha256:6f7db78b3e201b7829bfe6d01c66279380cda2f4f65921980fe62051ab2b52d4	1189
 tests/extraction/golden/conformance/builder-dynamic.canonical.json#	1.1	sha256:e7b7f6a24df8ac3a8610e5d077bc355828d91ff5c8f575dbb8ff8bec73da4a2b	365
 tests/extraction/golden/conformance/builder-enum-labels.canonical.json#	1.0	sha256:3e424b59e158c6cbc31bb2822a4883545e102d5e31fcec155206156906f4729f	421
+tests/extraction/golden/conformance/builder-keyless.canonical.json#	1.0	sha256:38a321434ab04113cac7557b146e765f78b667258fa1744dcea3826d7fb4289e	114
 tests/extraction/golden/conformance/builder-linear.canonical.json#	1.0	sha256:4fff872ae0f39258733f02220555133cbbc29202ac318e67efd1f2969a705669	287
 tests/extraction/golden/conformance/builder-send.canonical.json#	1.0	sha256:cf04ccbccfd0d7f9049986ef7fda2aa89f659300b3f4756058185089660c92e7	529
 tests/extraction/golden/conformance/builder-surface.canonical.json#	1.0	sha256:235b25e3aa5b95f1a07aeaa1cccfadc3332060d39bfe252337ff056de60734d7	653

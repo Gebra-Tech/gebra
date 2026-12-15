@@ -301,8 +301,8 @@ PropertyOutcome = Annotated[
 #: The closed vocabulary of a note's `code` (added at `1.4`; PROPERTY-CATALOG-SPEC §0.6 item 8,
 #: DEC-35 §3.8): the ten extraction-warning codes of INTROSPECTION-SPEC §8 / ANNOTATION-API-SPEC
 #: §4, then the disclosure codes an R-06 record admits as notes — INTROSPECTION-SPEC §8's table,
-#: DEC-36's two and DEC-40's `barrier-read-per-edge`, which no extraction in this release
-#: emits. A code a later record admits joins on its release's §1.6 row.
+#: DEC-36's two and DEC-40's `barrier-read-per-edge`, all three of which this release's
+#: extraction emits. A code a later record admits joins on its release's §1.6 row.
 ExtractionNoteCode = Literal[
     "contract-inferred",
     "contract-defaulted",
@@ -424,7 +424,7 @@ class RunReport(RunReportModel):
   INTROSPECTION-SPEC §8 and ANNOTATION-API-SPEC §4, then the disclosures an R-06 record admits
   as notes (INTROSPECTION-SPEC §8 "Extraction disclosures": DEC-36 admits
   `subgraph-read-as-one-node` and `recursion-limit-bound-without-justification`, and DEC-40
-  `barrier-read-per-edge`, which no extraction in this release emits), as structured records in
+  `barrier-read-per-edge`), as structured records in
   emission order — the warnings first, then the disclosures, graph-scoped before node-scoped
   and these in node-id order, the order the extraction envelope holds them in. Each note
   carries the record's `code`, its display-only `message`, its `node` and `slots` when it names

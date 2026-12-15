@@ -78,7 +78,9 @@ __all__ = [
 
 
 class ExtractionWarningCode(str, Enum):
-    """The closed warning vocabulary ``gebra.extract()`` emits (INTROSPECTION §8; ANNOTATION §4).
+    """The closed warning vocabulary of ``gebra.extract()`` (INTROSPECTION §8; ANNOTATION §4) —
+    ``barrier-flattened`` among it, which this build never emits and an envelope an earlier
+    release wrote may carry (DEC-40 §3.3).
 
     Closed: a construct extraction cannot map is reported with one of these ten codes or it
     is not reported at all, and "warnings are never silently droppable — ``gebra verify``

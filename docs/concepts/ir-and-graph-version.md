@@ -480,8 +480,8 @@ to identical documents and carry identical versions (§6.6).
 Two minors exist. `ir_version` `"1.1"` adds a fourth edge kind, `dynamic`, for a source whose
 target set is not statically knowable — a router that declares no targets (§8; DEC-28), or,
 since DEC-45, a node whose routing declaration extraction does not read. `gebra.extract()` stamps
-`"1.1"` only if the document actually contains such an edge (`"1.2"` if a node of it carries a
-mounted graph, below), and `"1.0"` otherwise — §8's minimal-stamping rule, which binds
+`"1.1"` only if the document actually contains such an edge (`"1.2"` if it carries a 1.2 member,
+below), and `"1.0"` otherwise — §8's minimal-stamping rule, which binds
 **emitters** and not documents (a hand-written document may stamp higher; see the floor below). In
 this release a 1.1 document is **extracted, verified, snapshotted and diffed** like any other:
 P-01, P-02, P-04 and P-06 read the `dynamic` edge under one ruled convention, described in
@@ -497,13 +497,15 @@ and its `barriers` (all-of groups over its in-edges); a router edge's declared `
 `%assign[…]`, `%each[…]` and `%leaf[…]`. A document needs `"1.2"` if any of them is present at
 any level — an empty `barriers`, or a `codomain` equal to its edge's `path_map` keys, is absence
 (§6.3). In this release the models load, canonicalize and digest such a document and floor its
-stamp like any other, and `gebra.extract()` writes one of the 1.2 members: `subgraph`, for a
-compiled `StateGraph` mounted directly as a node. The members are carried in the document and its
-digest, and the validators read two of them: every property checks a `subgraph` level as a
-document of its own, and P-04 treats a `managed` state key as written at `START`; `barriers`,
-`codomain`, `projection` and `join_key` are read by no validator in this release. No extraction
-in this release writes `managed`, `barriers` or `codomain`, so those readings are of a
-document that carries the member.
+stamp like any other, and `gebra.extract()` writes four of the 1.2 members: `subgraph`, for a
+compiled `StateGraph` mounted directly as a node; `barriers`, for an all-of
+`add_edge([...], node)` group of two or more distinct members into a node; `codomain`, on a
+router's `conditional` edge, for a `Literal` return hint whose label set differs from the edge's
+`path_map` keys (the conditional entry has no edge to carry one); and `managed`, for a managed value
+(`RemainingSteps`, say) the builder holds as no channel. The members are carried in the document
+and its digest, and the validators read two of them: every property checks a `subgraph` level as
+a document of its own, and P-04 treats a `managed` state key as written at `START`; `barriers`,
+`codomain`, `projection` and `join_key` are read by no validator in this release.
 
 **The stamp has a floor, and the floor is your document's own constructs** (§2.5 note 7;
 DEC-34). `ir_version` must be at least the lowest minor the document needs, so a file stamped

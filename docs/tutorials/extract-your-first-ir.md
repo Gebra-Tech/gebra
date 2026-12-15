@@ -317,14 +317,18 @@ emitted. That is the annotation surface, and it has its own tutorial —
 
 The full vocabulary is ten codes, fixed jointly by INTROSPECTION-SPEC §8 and
 ANNOTATION-API-SPEC §4, which states the relationship outright: its annotation-surface rows
-*are* part of the single §8 taxonomy. This page shows four of them. The other six cover an
+*are* part of the single §8 taxonomy. This page shows three of them. The other seven cover an
 opaque LCEL lambda body, a disagreement between a compiled graph and its builder, a compiled
-object extracted with no builder to read, and three that only the declaration surfaces raise —
+object extracted with no builder to read, an all-of barrier flattened into plain edges — a
+warning an envelope an earlier release wrote can carry, and which this release, writing the
+barrier itself, never emits — and three that only the declaration surfaces raise —
 a decorator and a sidecar setting one slot to different values, a sidecar entry naming a node
 that is not in the graph, and a resolved contract that breaks an invariant no single surface
-broke. One property of that vocabulary matters even when you never read a warning: a
-**warning-free** extraction is part of what strict mode asks for (§8), so warnings are a gate
-input and not just commentary.
+broke. One property of that vocabulary is worth knowing even when you never read a warning:
+INTROSPECTION-SPEC §8 counts a **warning-free** extraction in its strict-mode bar, while in this
+release no strict flag promotes an extraction warning — `--strict` promotes the validators'
+WARNING-grade findings, never an extraction note ([the CLI
+reference](../reference/cli.md#what-never-moves-an-exit-code)).
 
 ## What extraction can know: the four knowability classes
 
@@ -484,14 +488,16 @@ for edge in ir.edges:
         print("  targets   ", edge.model_dump(mode="json", exclude_none=True, by_alias=True))
 print("  runtime   ", ir.runtime)
 print()
+print("the barrier — carried, and disclosed")
+for node_id in sorted(node):
+    if node[node_id].barriers:
+        print(f"  barriers   on {node_id}: {[list(group) for group in node[node_id].barriers]}")
+for disclosure in envelope.disclosures:
+    print(f"  disclosed  {disclosure.node}: {disclosure.code.value}")
+print()
 print("warnings about the shape of the graph")
 for warning in envelope.warnings:
     detail = warning.detail
-    if warning.code.value == "barrier-flattened":
-        print(
-            f"  barrier-flattened      {list(detail['sources'])} -> {detail['target']}, "
-            f"expanded to {detail['edges_expanded']} normal edges"
-        )
     if warning.code.value == "unsupported-construct":
         print(
             f"  unsupported-construct  {warning.node}: {detail['construct']} "
@@ -502,7 +508,7 @@ report = verify(ir)
 p01 = report.outcome_for("graph-well-formed")
 p04 = report.outcome_for("dataflow-completeness")
 print()
-print("verifying a 1.1 document")
+print(f"verifying the {ir.ir_version} document")
 print("  gate              ", report.gate.outcome, "| exit", report.gate.exit_code)
 print("  ir_version        ", report.subject.ir_version)
 print("  dynamic_dependent ", list(p01.witness.dynamic_dependent))
@@ -511,7 +517,7 @@ print("  outside coverage  ", list(p04.witness.outside_static_coverage))
 
 <!-- gebra:output id=knowability-classes -->
 ```text
-ir_version: 1.1
+ir_version: 1.2
 
 Full — recovered from the object graph, no trust required
   nodes      merge, search_docs, search_web, summarize, triage
@@ -532,13 +538,16 @@ Runtime-only — the definition does not say, so neither does the IR
   targets    {'kind': 'dynamic', 'from': 'triage', 'condition': 'pick_a_source'}
   runtime    None
 
+the barrier — carried, and disclosed
+  barriers   on merge: [['search_docs', 'search_web']]
+  disclosed  merge: barrier-read-per-edge
+
 warnings about the shape of the graph
-  barrier-flattened      ['search_web', 'search_docs'] -> merge, expanded to 2 normal edges
   unsupported-construct  triage: router-without-declared-targets (the IR is partial there: True)
 
-verifying a 1.1 document
+verifying the 1.2 document
   gate               pass | exit 0
-  ir_version         1.1
+  ir_version         1.2
   dynamic_dependent  ['merge', 'search_docs', 'search_web', 'summarize']
   outside coverage   ['merge', 'search_web', 'summarize']
 ```
@@ -568,14 +577,16 @@ IR says so: the edge is `kind: dynamic` and carries **no target fields at all** 
 guessed set (INTROSPECTION-SPEC §6). And `runtime` is absent entirely, which is the next
 section.
 
-### The two warnings about shape
+### The barrier, and the warning about shape
 
-`barrier-flattened` is emitted because `add_edge(["search_web", "search_docs"], "merge")`
-declares an all-of barrier — `merge` waits for both — and the IR edge vocabulary has no way to
-say "waits for both" in this format version. Extraction expands it into two plain edges and
-records the flattening, which makes analyses over the result conservative in a stated
-direction: they may over-report, never under-report. The missing carrier is a recorded gap with
-a candidate edge kind for a later version, not an oversight (INTROSPECTION-SPEC §3, §7.3).
+`add_edge(["search_web", "search_docs"], "merge")` declares an all-of barrier — `merge` waits
+for both. The document carries it twice over: each member's plain edge into `merge`, as for any
+edge, and the group itself on `merge` as its `barriers` member — a node member `ir_version` 1.2
+added (INTROSPECTION-SPEC §3). The analyses do not read the group: they read `merge`'s in-edges
+one by one, so a key only some members of a group write may be reported as never written on a
+path into `merge` — and the `barrier-read-per-edge` record says so. That record is a
+*disclosure*, not a warning — it states what the document carries and how it is read, and like
+every extraction note it moves no exit code, with or without `--strict` (INTROSPECTION-SPEC §8).
 
 `unsupported-construct` is the code for a construct extraction cannot map, and its record says
 where and whether the IR is partial there — here, `ir_partial: True` at `triage`. It is worth
@@ -587,7 +598,8 @@ self-referential composition, a version outside the supported range, and more
 ### A dynamic edge, and what the validators make of it
 
 A `dynamic` edge has a consequence downstream, and it is better met here than in a pipeline.
-The document stamps itself `ir_version: 1.1` because it uses the 1.1 edge kind, and verifying it
+The document stamps itself `ir_version: 1.2` because it carries the barrier, a 1.2 member — the
+`dynamic` edge alone would make it 1.1, the version that added that kind — and verifying it
 reaches a verdict like any other document — here a pass at exit `0` — but the last two lines
 of the transcript are the part to read. The edge contributes **no edge to the graph the
 properties analyse**: its targets are decided at run time, so the definition cannot name them,
@@ -617,7 +629,8 @@ gets this same edge. A router is not the only source of the kind: a node whose
 `list`, `set`, `frozenset`, dict keys view or `deque` there is read. That is a declaration, so it is
 trusted rather than checked; it buys a target set the analysis can see, and both lists empty
 out. The first agent on this page, whose router has a `path_map`, is a 1.0 document and carries
-neither key. Downstream, `gebra snapshot` records a 1.1 document and `gebra diff` compares one:
+neither key. Downstream, `gebra snapshot` records a document with such an edge and `gebra diff`
+compares one:
 the edge appears in a diff as a `[dynamic]` line whose target reads `(targets not statically
 known)`, because the definition declares none, and declaring the targets later is an S move
 the diff reports as that edge leaving — the

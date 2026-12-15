@@ -108,7 +108,7 @@ validated :class:`~gebra.ir.WorkflowIR` and the output is structured values. P-0
 ``nodes[].subgraph`` only to enumerate the levels — nothing else (§1.3 "Not read": ``state``,
 ``annotations``, ``runtime``, and ``condition`` router strings; nor, from ir 1.2,
 ``nodes[].barriers``, which contributes no member to $G^*$, or an edge's ``codomain`` — §0.3,
-DEC-40, members no extraction in this release writes) — every one of them through the shared
+DEC-40) — every one of them through the shared
 model. A fixture's ``source_snippet`` is never read, let alone run.
 """
 

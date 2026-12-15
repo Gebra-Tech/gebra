@@ -169,7 +169,10 @@ HINT_CASES: tuple[tuple[str, Callable[..., object], str, tuple[str, ...]], ...] 
     ("Send | str", route_send_union, "send", ()),
     ("Union[Send, str]", route_send_typing_union, "send", ()),
     ("Optional[list[Send]]", route_send_optional, "send", ()),
-    ("Command[...] | list[Send]", route_send_pep604, "send", ("act_step",)),
+    # A union of `Command[Literal[...]]` and `list[Send]` holds no `Literal` member at a position
+    # §6's walk admits, so it declares no codomain — and is send-classified anyway (DEC-40 §3.1;
+    # the walk before EX-23 collected a `Literal` from any depth).
+    ("Command[...] | list[Send]", route_send_pep604, "send", ()),
     ("Literal[one]", route_literal, "conditional", ("act_step",)),
     ("Literal[two]", route_literal_wider, "conditional", ("act_step", "plan_step")),
     ("str", route_str, "conditional", ()),
@@ -306,7 +309,9 @@ def build_codomain_distinct_graph() -> StateGraph[SentinelState]:
     """A ``Literal`` codomain declared *beside* a ``path_map`` — §6's codomain-capture case.
 
     The substrate gives ``path_map`` precedence, so the hint never reaches ``BranchSpec.ends``;
-    §6 has extraction read it anyway and record it in provenance, never merged into ``path_map``.
+    §6 has extraction read it anyway and, from ir 1.2, write its distinct label set as the
+    edge's ``codomain``, never merged into ``path_map``; no provenance record is written
+    (DEC-50 §3.11).
     """
     builder = _two_node_builder()
     builder.add_conditional_edges("plan_step", route_literal_wider, {"go": "act_step"})

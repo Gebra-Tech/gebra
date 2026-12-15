@@ -56,8 +56,7 @@ and its own level's regions, and its children by theirs.
 **A barrier target is read per in-edge, as before** (ir 1.2 — §0.3; ratified DEC-40, 2026-11-10).
 ``nodes[].barriers`` contributes no member to $G$: the edges into a barrier target are the
 ``normal`` edges the document already carries, so the target's components, regions, anchor and
-``fanout`` evidence are what they are without the member. No extraction in this build writes it;
-a document that carries it is read so.
+``fanout`` evidence are what they are without the member.
 
 **Where §6.4's Phase 0 and the shared model differ in spelling, on P-01-clean topology, never in
 answer.** Two of the differences are pure spelling. Phase 0 builds a sentinel-free graph and

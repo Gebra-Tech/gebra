@@ -97,36 +97,30 @@ class FoldedDefault(ExtractionModel):
 
 
 class RouterCodomain(ExtractionModel):
-    """A router's declared codomain, where ir 1.0 has no slot for it (INTROSPECTION §6).
+    """A router's declared codomain as 1.0/1.1 output recorded it, beside the IR (INTROSPECTION §6).
 
-    §6's codomain-capture rule: "``BranchSpec.from_path`` gives ``path_map`` precedence — a
-    coexisting ``Literal[...]`` return hint never reaches ``BranchSpec.ends``. Extraction MUST
-    still read that hint via ``typing.get_type_hints()`` (§1) and record it in provenance as
-    Inferred-warned router-codomain evidence, **never merged into ``path_map``**." §7.3 item 5
-    is the gap this fills the honest half of: ir 1.0 has no ``codomain`` carrier, so a codomain
-    declared *independently* of ``path_map`` — the exact P-05(i) scenario — can only be recorded
-    beside the IR, and a future carrier is what would promote it.
+    **Written by no extraction of this build.** From ``ir_version`` 1.2 the codomain-capture
+    rule writes a ``Literal`` hint's distinct label set as the edge's own ``codomain``, and no
+    record of this kind is written beside it, or for a hint that declares no codomain (DEC-40
+    §3.1; DEC-50 §3.11). The model stays so that an envelope an earlier release wrote still
+    loads (DEC-40 §4: no envelope member retired). What follows is the record's meaning there.
 
-    Recorded only when the hint's label set **differs** from the edge's ``path_map`` labels: when
-    the two agree the hint is already in the IR (the substrate itself fills ``ends`` from a
-    ``Literal`` hint when no ``path_map`` was declared), and a record would be a restatement.
+    The 1.0/1.1 rule it carried: "``BranchSpec.from_path`` gives ``path_map`` precedence — a
+    coexisting ``Literal[...]`` return hint never reaches ``BranchSpec.ends``", so the hint was
+    read and recorded in provenance, **never merged into ``path_map``** — ir 1.0 had no
+    ``codomain`` carrier (§7.3 item 5), so a codomain declared *independently* of ``path_map``
+    — the exact P-05(i) scenario — could only be recorded beside the IR.
 
-    **No warning rides this** — a deliberate reading, recorded rather than assumed. §6 files
-    the evidence under the Inferred-warned class, whose §0 definition is "a §8 warning always
-    accompanies it", and §8's vocabulary is closed with no row for a router codomain. Borrowing
-    ``unsupported-construct`` would put every workflow that annotates a router with its own
-    return type outside the strict-mode bar for declaring *more* than the IR can carry, which
-    inverts the incentive the class exists to create. This is the same disposition
-    :attr:`ExtractedFrom.managed_state_keys` already took for the same shape of gap, and the
-    tension is filed rather than resolved locally (PD-045).
+    It was recorded only when the hint's label set **differed** from the edge's ``path_map``
+    labels — where the two agree the hint is already in the IR — and no warning rode it (DEC-29's
+    de-labeling; PD-045).
 
     Attributes:
         node: The router's source node id.
         condition: The declared branch name the edge carries. The member stays optional in
-            the model, which is frozen, but extraction no longer writes ``None`` here: a routing
-            declaration with no ``BranchSpec`` behind it — a node's ``destinations=`` or
-            ``Command[Literal[...]]`` — records no codomain at all (EX-27), since its hint names
-            goto targets rather than labels.
+            the model, which is frozen; a routing declaration with no ``BranchSpec`` behind it —
+            a node's ``destinations=`` or ``Command[Literal[...]]`` — had no record after EX-27,
+            its hint naming goto targets rather than labels.
         labels: The ``Literal`` labels the return hint declares, in declaration order, each
             spelled as a ``path_map`` key is (INTROSPECTION-SPEC §6's dispatch, NFC-normalized).
         path_map_labels: The labels the emitted edge actually carries, so the two are readable
@@ -299,18 +293,24 @@ class ExtractedFrom(ExtractionModel):
             loader's step, and this field is the carrier that step writes to — the constraint
             is not enforced here, where there is nothing yet to resolve it against.
         managed_state_keys: The managed-value state keys the source declared at its top level
-            (``RemainingSteps`` and its kind), in declaration order, under the names the
-            schema gave them; a mounted graph's are not recorded. INTROSPECTION §3 puts them
-            exactly here: "ir 1.0 has no managed marker slot — extraction records presence in
-            provenance as P-02 corroborating evidence only", which §7.3 item 4 restates as
-            "lands only in provenance, not the core IR". A **provenance** field rather than a
-            warning because §8's vocabulary is closed and carries no row for a managed value: borrowing one would put every
-            graph that declares ``RemainingSteps`` outside the strict-mode bar for using a
-            construct the substrate supports and the IR simply does not mirror.
-        router_codomains: The router codomains INTROSPECTION §6 has extraction read and record
-            here rather than merge into ``path_map`` (:class:`RouterCodomain`), in emission
-            order. Empty on every workflow whose routers declare no codomain distinct from
-            their declared targets, which is most of them.
+            (``RemainingSteps`` and its kind) — the keys of ``builder.managed`` that are ``str``
+            instances, each as its exact ``str`` copy — in declaration order, under the names
+            the schema gave them; a mounted graph's are not recorded, and nothing is for a
+            ``builder.managed`` that is no ``dict``, a mapping no method of which is run (DEC-46
+            §3.3). INTROSPECTION §3 keeps this list as the top level's provenance record beside
+            the core IR, where from ``ir_version`` 1.2 a managed key the builder holds as no
+            channel is also a Σ entry marked ``managed`` (DEC-40 §3.4; DEC-40 §4: no envelope
+            member retired) — and, beside the warning each draws, the record of a managed key
+            that gets no managed entry: one held both ways (written as its channel's plain entry,
+            DEC-46), two spellings of one identifier, a key with no UTF-8 form, a value parameter
+            with no spelling (DEC-50 §3.2–§3.4). A key that is no ``str`` is in no list (DEC-50
+            §3.9). Recording one is no defect and draws no warning of its own.
+        router_codomains: The record 1.0/1.1 output wrote for a router codomain distinct from
+            the ``path_map``, beside the IR (:class:`RouterCodomain`). Kept as a member (DEC-40
+            §4: no envelope member retired) and written by no extraction of this build: from
+            ``ir_version`` 1.2 the codomain is the edge's own ``codomain``, and no record is
+            written beside it or for a hint that declares none (INTROSPECTION §6; DEC-50 §3.11).
+            Always empty here; an envelope an earlier release wrote may carry records.
         compiled: The §4.1 compiled-level facts with no ir 1.0 carrier, and the §4.2
             cross-check record — ``None`` for a builder-level or LCEL extraction, which have
             no compiled level to read. The top level's alone.
@@ -355,7 +355,9 @@ class ExtractionEnvelope(ExtractionModel):
             ``recursion-limit-bound-without-justification`` record when a compiled graph binds
             a recursion limit through ``with_config`` and no surface declares one, so
             ``runtime.recursion_limit`` is absent (§4.1) — one for each level that is so, an
-            expanded child's naming its level (DEC-48 §3.2). Each subgraph record carries the
+            expanded child's naming its level (DEC-48 §3.2) — and one node-scoped
+            ``barrier-read-per-edge`` record per node carrying ``barriers``, at any level (DEC-40
+            §3.3). Each subgraph record carries the
             reason its mount was left unexpanded and the reads made at its own level — the top
             level's, or an expanded child's own (DEC-48 §3.6). **Not warnings**: no disclosure is
             a row of the §8 warning table, counts against the warning-free strict-mode bar,

@@ -22,10 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canonical bytes and `graph_version` on §6.3's corollary for the members and, for the tokens, on
   no earlier document being able to carry one; it is measured here over the vendored corpus and
   every committed golden, each pinned unchanged. What this release does with the members:
-  `gebra.extract()` writes one, `subgraph` (card EX-21, under Changed); the validators read two —
-  every `subgraph` level, and a `managed` key (card VAL-18, under Changed) — and carry
-  `barriers`, `codomain`, `projection` and `join_key` unread; no extraction writes `managed`,
-  `barriers` or `codomain`, so those readings are of a document that carries the member.
+  `gebra.extract()` writes four, `subgraph` (card EX-21) and `managed`, `barriers` and `codomain`
+  (card EX-23), both under Changed; the validators read two — every `subgraph` level, and a
+  `managed` key (card VAL-18, under Changed) — and carry `barriers`, `codomain`, `projection` and
+  `join_key` unread.
 - **`gebra.ir.down_project`**, the format-migration down-projection IR-SPEC §8 defines: the
   document with every extraction-populated construct above a given minor removed — `subgraph`,
   `barriers`, `codomain`, `managed` entries (the key with them) and the nodes beneath an
@@ -51,9 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1.0 and 1.1 document in a YAML or JSON file under the trees that hold IR goldens and
   fixtures, outside the vector directory — golden vector 001, the round-trip,
   extraction-conformance, parity and drift goldens, the stored pre-DEC-45 documents and every
-  corpus IR block, 129 documents — against the stamp, canonical byte length and
+  corpus IR block, 130 documents — against the stamp, canonical byte length and
   `graph_version` the released `gebra 0.2.0` computes for each, recorded in
-  `tests/ir/invariance-1.0-1.1.tsv`: under the 1.2 models each of the 126 with a
+  `tests/ir/invariance-1.0-1.1.tsv`: under the 1.2 models each of the 127 with a
   canonical form keeps its canonical bytes and digest, and round-trip golden 05's three surfaces
   keep the refusal PD-004 pins. No existing golden file changed; the absolute digest table of
   the IR tests grew by the twenty new authored documents, its 87 earlier rows unchanged.
@@ -123,7 +123,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only, builders LangGraph's `compile()` turns down, builders the builder reading refuses at the
   boundary before the cross-check (each extracted to check that refusal and its reason), compiled
   graphs with no builder, LangChain runnables, and, on langgraph 1.0 and 1.1, two factories that
-  need a 1.2 API: 109 factories on langgraph 1.2.22, 107 on 1.0.10 and 1.1.10. Every extraction
+  need a 1.2 API: 113 factories on langgraph 1.2.22, 111 on 1.0.10 and 1.1.10. Every extraction
   runs inside the compiled path's guarded child, and the test pins per factory the record's
   outcome — performed, or declined with the opening words of its reason —, the delta keys of a
   divergence where one is warned, and what the extraction adds to each of the samples' 26
@@ -154,6 +154,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`gebra.extract()` writes the three derived `ir_version` 1.2 slots — a managed value as a
+  marked state entry, an all-of barrier on its target node, and a router's distinct `Literal`
+  codomain on its edge** (card EX-23; ratified DEC-40, DEC-46 and DEC-50). Each was kept, in
+  part, beside the document — the managed keys in `managed_state_keys`, a barrier in its
+  `barrier-flattened` warning, a distinct hint in a `router_codomains` record on the builder path
+  — and is now in it; a managed entry's type is read for the first time.
+  - *Managed values.* A managed value the builder holds as no channel — LangGraph's
+    `RemainingSteps` and `IsLastStep`, or a `ManagedValue[V]` subclass of your own — is the state
+    entry `{type: V, managed: true}`, its type the manager's value parameter (`int`, `bool`, …),
+    read off the first class in the manager's MRO that names `ManagedValue[...]` (a `V` that is a
+    type variable there, as through a generic intermediate class, is warned
+    `state-type-unrepresentable`); it never carries `optional` or `reducer`. The top level's managed keys stay
+    listed in `managed_state_keys` — none, now, for a `builder.managed` placed by hand that is no
+    `dict`, whose keys were listed before by iterating it. A key the builder also holds as a
+    channel stays its channel's plain entry, warned `state-key-managed-and-channel` (DEC-46). No
+    managed entry is written, each warned, for two keys that normalize to one name
+    (`state-managed-key-collision`), a key holding a lone surrogate (`state-key-unserializable`), a
+    manager naming no value parameter or one with no spelling (`state-type-unrepresentable`), a key
+    that is no `str` (`state-key-not-a-string`), or a level whose `builder.managed` — or, beside a
+    managed key, `builder.channels` — is no `dict` (`state-managed-not-compared`). P-04 reads a
+    managed key as written at `START` and P-02 as any state key (card VAL-18): measured, a loop
+    whose node declares `@gebra.variant(key="remaining_steps", measure="value")` now passes P-02 by
+    that variant, where it failed before with the key outside the state.
+  - *Barriers.* A `waiting_edges` group of two or more distinct members into a node —
+    `add_edge(["a", "b"], "c")` — is carried on `c` as a `barriers` group, beside `c`'s ordinary
+    in-edges, which are written as before, and each such node gets one `barrier-read-per-edge`
+    disclosure saying the validators read its in-edges one by one. `barrier-flattened` is never
+    emitted any more — a group into END or of one distinct member draws no warning, and the code
+    stays in the vocabulary, so an envelope that carries it still loads. `add_edge([], END)` is
+    nothing at all; an empty group into a node is warned `waiting-edge-group-empty`. A group
+    placed in `waiting_edges` by hand, not into END, that names no node is written as its edges
+    and warned `waiting-edge-group-names-no-node`; one into END keeps the END rule, its members
+    `finish` members, warned nowhere. One naming `START`, `END` as a member or a name holding a
+    lone surrogate refuses the object, as before; so now does one naming a name that is no `str`
+    (an untyped `TypeError` before) or held in something other than a `tuple` (a `frozenset` of
+    members or a `list` group, which extracted before).
+  - *Codomain.* The `Literal` return hint of a `.branches` router other than the conditional
+    entry, whose edge is `conditional` beside a non-empty `path_map`, is written as the edge's
+    `codomain` where its labels differ from the `path_map`'s keys — sorted, never merged into the
+    `path_map`; the hint is read by the exact shape `Literal[...]`, a union of them with `None`,
+    `Annotated` or `Command[...]` around one — a `Literal` nested deeper is no codomain. The
+    conditional entry, a `send` router and a router with an empty `path_map` carry none. A hint
+    with a member the label dispatch cannot spell, or a union mixing a `Literal` with another
+    type, declares none and is warned `router-codomain-unspellable`. The `router_codomains` record
+    is no longer written — beside a codomain the edge carries, or for a hint that declares none —
+    and the member stays.
+  - *Strings with no UTF-8 form.* A `path_map` label a `conditional` edge carries, or a branch name
+    an edge carries as `condition`, that holds a lone surrogate refuses the object (inside a mounted
+    graph, the graph is left as one node, `child-refused`), where the document had no
+    `graph_version` before; a conditional entry's labels and name, and a `send` router's labels,
+    are not refused.
+  - *What moves.* A workflow with a managed value, an all-of barrier or a `Literal` hint carried
+    as a `codomain` re-extracts to an `ir_version` 1.2 document with a new `graph_version`, which
+    the released `0.2.0` refuses to load. Every other document is byte for byte what it was, the
+    sources the new warnings name included. The refusals the bullets above call new are new: a
+    `waiting_edges` name that is no `str`, a group or member holder that is no `tuple`, and a
+    `conditional` label or a branch name holding a lone surrogate — `gebra verify` exits 2 on such
+    an object, with or without `--strict`. No exit code moves for a warning: extraction warnings
+    and disclosures are extraction notes, which no strict flag promotes, so `gebra verify --strict`
+    exits as before for every source this entry names a warning for. Reading the slots runs no
+    node, router, reducer or manager of the workflow (`tests/never_invokes_audit.md`, EX-23's
+    entry). Four conformance goldens are added (`builder-managed-value`, `builder-barrier`,
+    `builder-codomain`, `builder-keyless`), and every other golden kept its bytes.
+  - *Stored snapshots.* Beside a 1.0 or 1.1 snapshot of an unedited source, the re-extraction is a
+    format migration (DEC-40 §3.10), which this release's store does not tell apart from an edit:
+    a managed value is counted an E move (a state key added) and a codomain an S move, so
+    `gebra snapshot` records a new label and `gebra diff` shows the key or the regrouped router. A
+    barrier is in the digest and in no counter, so where it is all that differs `gebra snapshot`
+    records nothing and exits 2 and `gebra diff` reports that only the `ir_version` stamp moved,
+    in words that are then wrong ("no content differs"), as for a mounted graph's level (EX-21's
+    entry, below).
 - **The five validators read a document carrying `ir_version` 1.2 members, level by level** (card
   VAL-18; ratified DEC-39 and DEC-40 — PROPERTY-CATALOG-SPEC §0.3's subgraph-levels, barriers,
   `codomain` and managed-value conventions). Where a node carries a mounted graph's level
@@ -178,8 +249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any other — a recognized guard over a managed `int` with a wired exit is a witness, the flag
   alone is none. A node's `barriers`, an edge's `codomain` and the `projection` and `join_key`
   slots are read by none of the five, so a barrier target's reads are decided one in-edge at a
-  time, as before. No extraction in this build writes `managed`, `barriers` or `codomain`; those
-  readings are of a document that carries the member. Every 1.0 and 1.1 document is read exactly
+  time, as before. Every 1.0 and 1.1 document is read exactly
   as before — every 1.0 and 1.1 corpus document and committed golden keeps its reports byte for
   byte (the three committed 1.2 goldens now report their mounted levels), and
   `tools/golden_harness.py --report` and `tools/corpus_green.py --strict` print what they printed.
@@ -242,12 +312,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     is written under the mounting node's path. A mounted graph's `checkpointer` that is none of
     `None`, `True`, `False` and a saver is warned as `unsupported-construct`
     (`checkpointer-outside-domain`) and written as no member. A managed value a mounted graph
-    declares (`RemainingSteps`, say) is in neither its state schema nor `managed_state_keys`.
+    declares (`RemainingSteps`, say) is in no `managed_state_keys` list, which is the top level's;
+    since EX-23 it is a marked entry of the mounted graph's own state schema (above).
   - *Parents that raise now.* Outside the refusals above, what reading a mounted graph raises is
     raised for the graph that mounts it, which extracted before. Such a mounted graph has a
     `checkpointer` read that raises anything but `AttributeError`; an interrupt-list read, or a read
     of its builder, that raises (a property of a subclass of LangGraph's compiled graph or of
-    `StateGraph`, say); a node name, edge end, branch name or state key that is no `str`; two node
+    `StateGraph`, say); a node name, a plain edge's end, a branch name or a state key that is no
+    `str` (a `waiting_edges` member or target that is no `str` is refused since card EX-23, so
+    such a mounted graph is left as one node, `child-refused`, and its parent extracts); two node
     names that are one name after Unicode normalization; or a retry policy, or a contract set by
     hand past its own model, that the IR cannot hold. `gebra verify` exits 2 on such a parent.
 
@@ -688,7 +761,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `END`, its `__hash__` in a lookup, its `__len__` and `replace`. On the compiled path the
   folded-defaults read still sorts the node names, on the langgraph lines whose builder carries
   `_node_defaults` (1.2 and 1.3), and looks each one up where a node default is set. The
-  `barrier-flattened` record's `detail` carries the names as exact `str` objects. A message renders
+  `barrier-flattened` record's `detail` carried the names as exact `str` objects (since EX-23, above,
+  no such record is written; a barrier's ids ride its target node). A message renders
   a plain name as before, and a `str`-mixin enum member used as a node name as the string it is
   (`'a'`), where its own `repr()` gave `<N.A: 'a'>`; its node id and the document's `graph_version`
   are unchanged. A `str`-subclass name whose own methods answer otherwise is read by what it stores,

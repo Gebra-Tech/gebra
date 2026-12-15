@@ -33,7 +33,7 @@ belong to other cards are named where they would go rather than left to be notic
   reason (ratified — DEC-39). Fragment discovery (i) is not wired at this level.
 * ``.channels``/state schema — read here, by :mod:`gebra.extraction.state`, which owns the
   §3 ``state`` row end to end (the type/reducer/optional projection, the §6.3 collapse, and
-  the managed-value split that keeps those keys in provenance rather than in Σ).
+  the managed values, marked Σ entries from ir 1.2 — DEC-40 §3.4, DEC-46, DEC-50).
 * ``runtime`` — interrupts and the checkpointer are compiled-level surfaces that §3 records
   as "absent (never guessed) at builder level" (§7.1). ``recursion_limit`` is the one
   ``runtime`` sub-slot that is declared rather than compiled-level, "emitted at every level
@@ -44,8 +44,8 @@ belong to other cards are named where they would go rather than left to be notic
 
 **Where this path stops — the boundary refusals, and why only these.** §2 puts hard failure
 at the object boundary and nowhere else ("extraction is total over supported objects"), so a
-construct this path cannot map is warned inside the IR rather than raised. Three routing
-shapes are still refused, because for each every other option is ruled out in terms:
+construct this path cannot map is warned inside the IR rather than raised. These routing and
+wiring shapes are still refused, because for each every other option is ruled out in terms:
 
 * A non-string routing label outside the one form INTROSPECTION-SPEC §6 admits. ir 1.0/1.1
   types a ``path_map`` key ``str`` and the substrate types it ``Hashable``; §6 spells a ``str``
@@ -65,6 +65,11 @@ shapes are still refused, because for each every other option is ruled out in te
   carry a declared target set only as read, so a holder this path does not read is refused by
   its type alone, empty or not — never emitted as ``kind: dynamic``, which would state that
   targets the author declared are not statically known.
+* A ``path_map`` label a ``conditional`` edge carries, or a branch name written as its
+  ``condition``, whose NFC form holds a lone surrogate (DEC-50 §3.5, §3.10): IR-SPEC §6.1 step 6
+  cannot encode it, and the declaration binds dispatch, so it has no carrier.
+* A ``waiting_edges`` group or member holder that is no ``tuple``, read no further, or a member
+  or target that is no ``str`` or has no node id (DEC-50 §3.6).
 
 Inside an expanded child each of these is the child's refusal and not the parent's: the child is
 left unexpanded and disclosed (:mod:`gebra.extraction.children`).
@@ -93,14 +98,25 @@ declaration:
   FATAL false positive. The ``dynamic`` kind has no ``path_map`` member to leave empty and is
   in hash scope like any other edge.
 
-**And §6's third rule, which has no ir carrier.** A ``Literal[...]`` return hint declaring a
-codomain *distinct* from the declared ``path_map`` is read and recorded in provenance —
-``extracted_from.router_codomains`` — never merged into ``path_map``. ir 1.0 has no codomain
-slot (§7.3 item 5), so beside the IR is the only place it can go. The record is a ``.branches``
-router's only: a node routing declaration (``StateNodeSpec.ends``) is keyed by its *targets*,
-and the ``Command[Literal[...]]`` hint beside it names goto targets too, so comparing that hint
-with the declaration's labels would record a disagreement on every ``destinations=`` dict whose
-labels are not its targets.
+**And §6's third rule, the codomain.** A ``Literal[...]`` return hint declaring a codomain
+*distinct* from the declared ``path_map`` is written, from ``ir_version`` 1.2, as the edge's
+``codomain`` member (ratified — DEC-40 §3.1) — never merged into ``path_map``; an agreeing hint
+restates the edge and is written nowhere, and a hint that declares no codomain — a member the
+dispatch cannot spell, or a union mixing a ``Literal`` with another member — is warned and
+carries none, never a partial set. The rule is a ``.branches`` router's only: a node routing
+declaration (``StateNodeSpec.ends``) is keyed by its *targets*, and the ``Command[Literal[...]]``
+hint beside it names goto targets too, so comparing that hint with the declaration's labels would
+find a disagreement on every ``destinations=`` dict whose labels are not its targets. The
+provenance record ``extracted_from.router_codomains`` that 1.0/1.1 output wrote for a distinct
+hint is no longer written — beside a carried ``codomain`` or for a hint with none (DEC-50 §3.11);
+the envelope member stays.
+
+**The other two 1.2 slots.** A ``waiting_edges`` all-of barrier is carried on its target node's
+``barriers`` member beside the node's ordinary in-edges, disclosed ``barrier-read-per-edge``, and
+``barrier-flattened`` is never emitted (DEC-40 §3.3; :func:`_read_waiting_edges`); a managed
+value the builder holds as no channel is a Σ entry marked ``managed`` (DEC-40 §3.4;
+:mod:`gebra.extraction.state`). Every 1.2 construct floors the document's stamp at ``"1.2"``, and
+a document carrying none stamps as before (:meth:`_Reading.stamp`).
 """
 
 from __future__ import annotations
@@ -118,7 +134,7 @@ from langgraph.types import RetryPolicy as SubstrateRetryPolicy
 from gebra.annotations.contract import NodeContract
 from gebra.annotations.inference import SourceCache
 from gebra.annotations.sidecar import SidecarReading
-from gebra.extraction.base import ObjectFamily, type_identity
+from gebra.extraction.base import ObjectFamily, holds_lone_surrogate, type_identity
 from gebra.extraction.contracts import resolve_level_node, state_schema_of
 from gebra.extraction.digests import NodeDigests, digests_for
 from gebra.extraction.disclosures import (
@@ -127,6 +143,7 @@ from gebra.extraction.disclosures import (
     ExtractionDisclosure,
     LevelReads,
     UnexpandedMount,
+    barrier_read_per_edge,
     in_disclosure_order,
     node_id_order,
     unexpanded_mount_disclosures,
@@ -135,7 +152,6 @@ from gebra.extraction.envelope import (
     CompiledSurfaces,
     ExtractedFrom,
     ExtractionEnvelope,
-    RouterCodomain,
 )
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
 from gebra.extraction.routing import RouterHint, declared_return_hint, spell_routing_label
@@ -143,12 +159,14 @@ from gebra.extraction.runtime import DeclaredLimit, read_builder_declaration
 from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
 from gebra.extraction.state import read_state
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode, at_level
+from gebra.ir.canonical import canonical_foreign_bytes
 from gebra.ir.identity import RESERVED_SEGMENTS, NodeIdError, escape_segment, join_node_id
 from gebra.ir.models import (
     Annotations,
     ConditionalEdge,
     DynamicEdge,
     Edge,
+    IrVersion,
     Node,
     NormalEdge,
     RetryPolicy,
@@ -219,15 +237,19 @@ def extract_builder(
         ``subgraph-read-as-one-node`` record per mount left unexpanded, at any level (DEC-39) —
         at the top level the direct-mount read is the only subgraph read, since an uncompiled
         builder has no ``get_subgraphs()`` to ask, and at each expanded child level, a compiled
-        object, that level's own discovery is made beside it (DEC-48 §3.6). ``runtime``
-        carries ``recursion_limit`` alone when a declaration resolves, and is absent otherwise.
+        object, that level's own discovery is made beside it (DEC-48 §3.6) — and one
+        ``barrier-read-per-edge`` record per node carrying ``barriers``, at any level (DEC-40
+        §3.3). ``runtime`` carries ``recursion_limit`` alone when a declaration resolves, and is
+        absent otherwise.
 
     Raises:
-        ExtractionError: at the object boundary — a node name or a routing target with no
-            representable node id (a target that is not a string has none), a routing label
-            §6's dispatch cannot spell, or two routing labels that collide after projection.
-            Never a silent partial IR (§2); nothing about the sidecar is ever raised (§2 puts
-            that surface wholly at warning grade).
+        ExtractionError: at the object boundary — a node name, a routing target or a
+            ``waiting_edges`` member or target with no representable node id (a target that is
+            not a string has none), a ``waiting_edges`` group or member holder that is no
+            ``tuple``, a routing label §6's dispatch cannot spell, a ``conditional`` edge's label
+            or a router's branch name holding a lone surrogate, or two routing labels that
+            collide after projection. Never a silent partial IR (§2); nothing about the sidecar
+            is ever raised (§2 puts that surface wholly at warning grade).
     """
     return read_builder(dispatch, sidecar=sidecar).envelope
 
@@ -293,7 +315,6 @@ def read_builder(
             family=ObjectFamily.BUILDER,
             sidecar=None if annotations.path is None else str(annotations.path),
             managed_state_keys=reading.managed_state_keys,
-            router_codomains=tuple(reading.router_codomains),
             child_levels=reading.levels_by_carrier(),
         ),
         warnings=(
@@ -363,6 +384,11 @@ class _Reading:
     """One entry per ``builder.nodes`` key, in the builder's order (§3 row 1)."""
 
     normal_edges: set[tuple[str, str]] = field(default_factory=set)
+    barriers: dict[str, set[tuple[str, ...]]] = field(default_factory=dict)
+    """Each node's ``waiting_edges`` groups of two or more distinct members, by target id — each
+    group its members' ids in node-id order, so a permuted duplicate is the same group (§3
+    ``.waiting_edges``; DEC-40 §3.3)."""
+
     conditional_edges: list[Edge] = field(default_factory=list)
     """Every routing-declaration edge, in reading order — ``conditional``, ``send``, ``dynamic``.
 
@@ -370,9 +396,6 @@ class _Reading:
     what it holds is the whole §6 output for the ``.branches`` and ``ends`` rows, which is a
     single list precisely because the kind is decided per declaration rather than per row.
     """
-
-    router_codomains: list[RouterCodomain] = field(default_factory=list)
-    """§6's codomain evidence, for the provenance envelope — never for ``path_map``."""
 
     entry: set[str] = field(default_factory=set)
     finish: set[str] = field(default_factory=set)
@@ -387,7 +410,7 @@ class _Reading:
     """Σ in canonical representation, or ``None`` when the schema declares no key (§2.2)."""
 
     managed_state_keys: tuple[str, ...] = ()
-    """The managed-value keys, for provenance — never members of Σ (§3, §7.3 item 4)."""
+    """The managed-value keys, for the top level's provenance list (§3; DEC-40 §3.4)."""
 
     carrier: str | None = None
     """The id of the node whose mounted graph this level is; ``None`` at the top level."""
@@ -403,7 +426,9 @@ class _Reading:
     §3.2)."""
 
     disclosures: list[ExtractionDisclosure] = field(default_factory=list)
-    """The binding disclosures of those children — each about a level, which it names."""
+    """The binding disclosures of the expanded children, each naming its level, and the
+    ``barrier-read-per-edge`` record of each node carrying ``barriers``, here and beneath, each
+    naming its node."""
 
     unexpanded: list[UnexpandedMount] = field(default_factory=list)
     """The mounts left unexpanded, here and beneath — §3 row (iv) and each child level's
@@ -466,15 +491,12 @@ class _Reading:
         """
         edges = self._edges()
         return WorkflowIR(
-            # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28; DEC-39 §3.3): the lowest
-            # minor sufficient for what this document actually contains, which is "1.2" iff one
-            # of its nodes carries an expanded child, else "1.1" iff some
-            # `dynamic` edge was emitted — a router that declares no targets, or a node whose
-            # routing declaration this path does not read (DEC-45) — and "1.0" otherwise.
-            # Deriving it from the children and the edges that are written rather
-            # than from a flag on this collector means the stamp cannot disagree with the
-            # document — there is no second place to keep in step.
-            ir_version="1.2" if self.subgraphs else lowest_ir_version(edges),
+            # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28; DEC-39 §3.3; DEC-40 §3.6):
+            # the lowest minor sufficient for what this document actually contains — see
+            # `stamp`. Deriving it from what is written rather than from a flag on this collector
+            # means the stamp cannot disagree with the document: there is no second place to
+            # keep in step.
+            ir_version=self.stamp(edges),
             entry=_collapse(self.entry),
             finish=_collapse(self.finish),
             state=self.state,
@@ -496,6 +518,29 @@ class _Reading:
             runtime=runtime,
         )
 
+    def stamp(self, edges: tuple[Edge, ...]) -> IrVersion:
+        """IR-SPEC §8's lowest sufficient minor for this level and every level it carries.
+
+        ``"1.2"`` iff a node of this level carries an expanded child or ``barriers``, or a Σ
+        entry of it is managed (DEC-39 §3.3; DEC-40 §3.6) — a child level's own constructs are
+        inside its carrier's ``subgraph``, which already floors the document at ``"1.2"`` —
+        else the edges' floor, which reads a ``codomain`` the edges carry as ``"1.2"`` and a
+        ``dynamic`` edge — a router that declares no targets, or a node whose routing
+        declaration this path does not read (DEC-45) — as ``"1.1"``; ``"1.0"`` otherwise.
+        """
+        if self.subgraphs or self.barriers or _carries_managed(self.state):
+            return "1.2"
+        return lowest_ir_version(edges)
+
+    def groups(self, node_id: str) -> tuple[tuple[str, ...], ...] | None:
+        """The node's ``barriers`` in canonical order (IR-SPEC §6.2), or ``None`` for none:
+        each group's members as an identifier set — node-id order, the UTF-16 code units — and
+        the groups by the ``edges[]`` comparator, each group's own canonical serialization."""
+        held = self.barriers.get(node_id)
+        if held is None:
+            return None
+        return tuple(sorted(held, key=_group_order))
+
     def levels_by_carrier(self) -> dict[str, CompiledSurfaces] | None:
         """The expanded children's provenance records in the node-id order of their carriers (the
         ledger §6 comparator), or ``None`` where no child was expanded."""
@@ -512,6 +557,7 @@ class _Reading:
                     self.digests.get(node_id),
                 ),
                 subgraph=self.subgraphs.get(node_id),
+                barriers=self.groups(node_id),
             )
             for node_id in sorted(node.node_id for node in self.nodes)
         )
@@ -522,6 +568,20 @@ class _Reading:
             for source, target in sorted(self.normal_edges)
         )
         return (*normal, *self.conditional_edges)
+
+
+def _carries_managed(state: dict[str, str | StateField] | None) -> bool:
+    """Whether a Σ this level's reading wrote holds a managed entry (DEC-40 §3.4) — its values
+    each a ``str`` or a :class:`StateField` the state reading built itself."""
+    if state is None:
+        return False
+    return any(type(value) is StateField and value.managed for value in state.values())
+
+
+def _group_order(group: tuple[str, ...]) -> bytes:
+    """A ``barriers`` group's sort key: its own canonical JCS serialization (IR-SPEC §6.2's
+    ``edges[]`` comparator), its members node ids — exact ``str``s with a UTF-8 form."""
+    return canonical_foreign_bytes(list(group))
 
 
 def _collapse(wired: set[str]) -> str | tuple[str, ...]:
@@ -888,7 +948,16 @@ def _read_declared_destinations(
             path_map[label] = resolved
     if not path_map:
         return
-    _emit_routing(reading, node_id, path_map, hint, condition=None, where=where, codomain=False)
+    _emit_routing(
+        reading,
+        node_id,
+        path_map,
+        hint,
+        condition=None,
+        where=where,
+        codomain=False,
+        workflow=workflow,
+    )
 
 
 def _declared_destinations(
@@ -1219,60 +1288,139 @@ def _read_edges(builder: StateGraph[Any], reading: _Reading, *, workflow: object
 
 
 def _read_waiting_edges(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
-    """``.waiting_edges`` → one ``normal`` edge per source, plus ``barrier-flattened`` (§3 row 7).
+    """``.waiting_edges`` → one ``normal`` edge per member, and the group on its target (§3 row 7).
 
     "Expand per ``_all_edges``: each source in the tuple yields one ``normal`` edge to the
-    target." The all-of barrier itself has no ir 1.0 carrier, so one warning per group is
-    mandatory, not optional — it is what keeps the P-04/P-09 conservatism visible.
+    target", into the edge set, at every ``ir_version``. From 1.2 (DEC-40 §3.3) a group whose
+    target is a node and whose distinct members number two or more is also carried on that node
+    as one ``barriers`` group — its members deduplicated and ordered over their ids, never over
+    the names, and two groups of one member set one group — and each such node is disclosed once,
+    ``barrier-read-per-edge``, in node-id order. A one-member group adds no group: the edge is
+    the whole fact. Nothing is flattened, so ``barrier-flattened`` is never emitted — the code
+    stays in the closed vocabulary for 1.0/1.1 documents.
 
-    A group whose target is END contributes each source to ``finish`` instead, for the same
-    reason the plain ``(x, END)`` pair does: END is a sentinel, not an edge target.
+    A group whose target is END contributes each member to ``finish`` and no group, warned
+    nowhere: the substrate attaches no channel for an END target, so it compiles as plain
+    ``(x, END)`` pairs do — an empty one, ``add_edge([], END)``, contributing nothing (DEC-50
+    §3.8). An empty group into a node compiles a channel available at birth, which has no
+    carrier: ``unsupported-construct`` (``waiting-edge-group-empty``).
 
-    The record names the group as the builder does at the top level, and by full paths inside an
-    expanded child, which is what places it there (DEC-49 §3.6). A group no path places — no
-    source, and END or a name with no id for a target — names the child's level instead.
+    A group not into END whose target, or one of whose members, names no node of this level —
+    tested on the ids, exact ``str``s, against the ids :func:`_read_nodes` took in its one
+    iteration of ``builder.nodes`` — is a group only a hand can place (``add_edge`` refuses the
+    name and ``compile()`` the builder): its edges are written as every group's are, a dangling
+    endpoint among them, and no group or disclosure is (IR-SPEC §3.11 refuses a member naming no
+    node, and a target naming none has no node to carry it), with one ``unsupported-construct``
+    (``waiting-edge-group-names-no-node``) naming the group by its ids (DEC-50 §3.6).
+
+    Each group is read by :func:`_waiting_group` before anything sorts, compares, hashes,
+    escapes or renders a name of it. ``builder.waiting_edges`` itself is iterated as the holder
+    iterates, as every release has read it (DEC-50 §3.14).
     """
-    groups = sorted(
-        (tuple(_source_text(source) for source in sources), _source_text(target))
-        for sources, target in builder.waiting_edges
-    )
+    groups = sorted(_waiting_group(group, workflow=workflow) for group in builder.waiting_edges)
+    on_a_node = frozenset(node.node_id for node in reading.nodes)
     for sources, target in groups:
-        shown_sources: list[str] = []
-        for source in sources:
-            source_id = _node_id(
-                source, prefix=reading.prefix, workflow=workflow, role="waiting-edge source"
-            )
-            shown_sources.append(reading.shown(source, source_id))
-            if target == END:
-                reading.finish.add(source_id)
-            else:
-                target_id = _node_id(
-                    target, prefix=reading.prefix, workflow=workflow, role="waiting-edge target"
-                )
-                reading.normal_edges.add((source_id, target_id))
-        shown_target, placed = target, bool(sources)
-        if reading.carrier is not None and issubclass(type(target), str) and target != END:
-            # A group with no source refuses nothing, so its target may have no path to show.
-            path = _path_or_none(target, reading.prefix)
-            if path is not None:
-                shown_target, placed = path, True
-        record = ExtractionWarning(
-            code=ExtractionWarningCode.BARRIER_FLATTENED,
-            message=(
-                f"the all-of barrier on {shown_sources} → {shown_target!r} was expanded to "
-                f"{len(sources)} plain edges"
-            ),
-            detail={
-                "sources": tuple(shown_sources),
-                "target": shown_target,
-                "edges_expanded": len(sources),
-                "conservatism": (
-                    "P-04 path quantification and P-09 concurrency detection over the "
-                    "flattened form may over-report, never under-report"
-                ),
-            },
+        members = frozenset(
+            _node_id(source, prefix=reading.prefix, workflow=workflow, role="waiting-edge source")
+            for source in sources
         )
-        reading.warnings.append(record if placed else at_level(record, reading.carrier))
+        if target == END:
+            reading.finish.update(members)
+            continue
+        target_id = _node_id(
+            target, prefix=reading.prefix, workflow=workflow, role="waiting-edge target"
+        )
+        ordered = tuple(sorted(members, key=node_id_order))
+        unplaced = tuple(name for name in (*ordered, target_id) if name not in on_a_node)
+        if unplaced:
+            reading.normal_edges.update((member, target_id) for member in ordered)
+            reading.warn_unsupported(
+                "waiting-edge-group-names-no-node",
+                f"the builder's `waiting_edges` holds an all-of group into `{target_id}` over "
+                f"{list(ordered)} that names {list(dict.fromkeys(unplaced))}, which this level's "
+                "nodes hold no entry for; `add_edge` refuses such a name and `compile()` refuses "
+                "the builder, so the group was placed by hand: its edges are written, one per "
+                "member, and no `barriers` group is, which names nodes of its level only",
+                location={"group": {"members": ordered, "target": target_id}},
+                ir_partial=True,
+            )
+            continue
+        if not ordered:
+            reading.warn_unsupported(
+                "waiting-edge-group-empty",
+                "the builder declares an all-of wait over no node into this node (an empty "
+                "`add_edge([], …)` group), which compiles a channel available at birth; a "
+                "`barriers` group carries two or more members and no edge has an empty source, "
+                "so the declaration has no carrier",
+                location={"node": target_id},
+                ir_partial=True,
+                node=target_id,
+            )
+            continue
+        reading.normal_edges.update((member, target_id) for member in ordered)
+        if len(ordered) > 1:
+            reading.barriers.setdefault(target_id, set()).add(ordered)
+    for target_id in sorted(reading.barriers, key=node_id_order):
+        held = reading.groups(target_id)
+        if held is not None:
+            reading.disclosures.append(barrier_read_per_edge(target_id, held))
+
+
+def _waiting_group(group: object, *, workflow: object) -> tuple[tuple[str, ...], str]:
+    """One member of ``builder.waiting_edges`` as ``(member names, target name)``, each an exact
+    ``str`` — or a refusal, before anything else touches the group (DEC-50 §3.6).
+
+    The group and its member holder are read only where ``issubclass(type(x), tuple)``, through
+    the unbound ``tuple.__iter__`` — never their own ``__iter__``, ``__len__`` or
+    ``__getitem__`` — and a holder of any other type is read no further: it holds wiring the
+    substrate compiles, which unread has no carrier, and the object is refused at the boundary.
+    The group's items are unpacked as a list; a group of a length other than two raises the
+    untyped ``ValueError`` of that unpacking, as every release raises one — a shape no frozen
+    sentence rules (DEC-50 §3.11; PD-114), pinned as found. Each member and the target is tested
+    by ``issubclass(type(name), str)`` as it is read (:func:`_waiting_name`).
+    """
+    if not issubclass(type(group), tuple):
+        _refuse_waiting_holder(group, role="group", workflow=workflow)
+    sources, target = [*tuple.__iter__(cast("tuple[object, ...]", group))]
+    if not issubclass(type(sources), tuple):
+        _refuse_waiting_holder(sources, role="member holder", workflow=workflow)
+    members = tuple(
+        _waiting_name(source, role="waiting-edge source", workflow=workflow)
+        for source in tuple.__iter__(cast("tuple[object, ...]", sources))
+    )
+    return members, _waiting_name(target, role="waiting-edge target", workflow=workflow)
+
+
+def _waiting_name(name: object, *, role: str, workflow: object) -> str:
+    """A ``waiting_edges`` member or target as its exact ``str`` copy (:func:`_source_text`), or
+    the refusal of a name that is no ``str`` — which has no node id — its type named through
+    ``type``'s own descriptors (DEC-50 §3.6; the untyped ``TypeError`` every earlier release
+    raised there)."""
+    if issubclass(type(name), str):
+        return _source_text(cast(str, name))
+    raise ExtractionError.for_object(
+        workflow,
+        f"the {role} of a `waiting_edges` group is a {type_identity(name)}, which is no node "
+        "name, so it has no representable node id (INTROSPECTION-SPEC §3, DEC-50 §3.6) — a "
+        "group names its members and target by node name",
+        reason=ExtractionErrorReason.UNREPRESENTABLE_NODE_ID,
+        family=ObjectFamily.BUILDER,
+    )
+
+
+def _refuse_waiting_holder(found: object, *, role: str, workflow: object) -> NoReturn:
+    """Refuse a ``waiting_edges`` group, or a group's member holder, that is no ``tuple`` (DEC-50
+    §3.6): read no further, it holds wiring the substrate compiles that has no carrier unread —
+    refused as a name that is no ``str`` is, its type named through ``type``'s own descriptors."""
+    raise ExtractionError.for_object(
+        workflow,
+        f"a `waiting_edges` {role} is a {type_identity(found)}, which is not a tuple; this build "
+        "reads an all-of group and its members only from tuples, as `add_edge` stores them, so "
+        "the wiring it holds has no carrier and is refused by its type alone "
+        "(INTROSPECTION-SPEC §3, DEC-50 §3.6) — declare the group with `add_edge([...], target)`",
+        reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
+        family=ObjectFamily.BUILDER,
+    )
 
 
 def _read_branches(builder: StateGraph[Any], reading: _Reading, *, workflow: object) -> None:
@@ -1433,6 +1581,8 @@ def _read_router(
             reading,
             source_id,
             name,
+            where=where,
+            workflow=workflow,
             why=(
                 "the router declares no targets — no `path_map`, no `Literal` return hint, no "
                 "`destinations=` — so which node runs next is decided at runtime; the edge "
@@ -1449,6 +1599,8 @@ def _read_router(
             reading,
             source_id,
             name,
+            where=where,
+            workflow=workflow,
             why=(
                 "the router's declared target map is empty, which declares no targets, so which "
                 "node runs next is decided at runtime, as for a router with neither a `path_map` "
@@ -1484,17 +1636,33 @@ def _read_router(
         # binds its dispatch, the reason DEC-45 §3.2 (b) upholds (PD-046's, weighing its option
         # (d)) — so the group is not emitted at all.
         return
-    _emit_routing(reading, source_id, path_map, hint, condition=name, where=where, codomain=True)
+    _emit_routing(
+        reading,
+        source_id,
+        path_map,
+        hint,
+        condition=name,
+        where=where,
+        codomain=True,
+        workflow=workflow,
+    )
 
 
-def _emit_targetless_router(reading: _Reading, source_id: str, name: str, *, why: str) -> None:
+def _emit_targetless_router(
+    reading: _Reading, source_id: str, name: str, *, where: str, workflow: object, why: str
+) -> None:
     """``{from, kind: dynamic, condition}`` and its ``router-without-declared-targets`` (DEC-28).
 
     The form of a router whose ``ends`` is ``None`` and, since DEC-45 §3.1 (a), of one whose
-    ``ends`` is an empty ``dict``; the two differ in the warning's ``why`` alone.
+    ``ends`` is an empty ``dict``; the two differ in the warning's ``why`` alone. Like every
+    edge that writes ``condition``, it takes the branch-name test first (:func:`_condition`).
     """
     reading.conditional_edges.append(
-        DynamicEdge(kind="dynamic", **{"from": source_id}, condition=name)
+        DynamicEdge(
+            kind="dynamic",
+            **{"from": source_id},
+            condition=_condition(name, where=where, workflow=workflow),
+        )
     )
     reading.warn_unsupported(
         "router-without-declared-targets",
@@ -1588,6 +1756,7 @@ def _emit_routing(
     condition: str | None,
     where: str,
     codomain: bool,
+    workflow: object,
 ) -> None:
     """One declared-target routing declaration as edges, kind per §6's classification.
 
@@ -1595,7 +1764,14 @@ def _emit_routing(
     has extraction "preserve labels verbatim" and expand nothing. ``codomain`` says whether
     §6's codomain-capture rule applies to the declaration at all, carried explicitly by the
     caller: ``True`` for a ``.branches`` router, ``False`` for a node routing declaration, whose
-    hint names goto targets rather than labels (the module docstring).
+    hint names goto targets rather than labels (the module docstring). Where it applies, the
+    edge's ``codomain`` is :func:`_codomain`'s.
+
+    Two strings of the declaration are tested for a lone surrogate where the document writes
+    them (DEC-50 §3.5, §3.10): the branch name, which every edge of a router writes as
+    ``condition`` (:func:`_condition`), and on a ``conditional`` edge each ``path_map`` label
+    (:func:`_refuse_unencodable_labels`). A ``send`` template carries no label, so its labels
+    are not tested for one.
 
     ``send`` is a **template**: §6 says "emit one ``{from, to, kind: send}`` edge per declared
     target", and a send edge has no ``path_map``, so the labels have nowhere to ride. Three
@@ -1615,18 +1791,23 @@ def _emit_routing(
       declared content (IR-SPEC §2.4) and it keeps ``(from, condition)`` identifying the edge
       group, which two send-hinted routers on one node otherwise would not.
     """
+    if condition is not None:
+        condition = _condition(condition, where=where, workflow=workflow)
     if hint.kind == "conditional":
+        _refuse_unencodable_labels(path_map, where=where, workflow=workflow)
         reading.conditional_edges.append(
             ConditionalEdge(
                 kind="conditional",
                 **{"from": source_id},
-                codomain=None,
+                codomain=(
+                    _codomain(reading, source_id, path_map, hint, condition=condition, where=where)
+                    if codomain
+                    else None
+                ),
                 condition=condition,
                 path_map=path_map,
             )
         )
-        if codomain:
-            _record_codomain(reading, source_id, path_map, hint, condition=condition)
         return
     # A target is an id, which begins with its level's path; a label is the source's own word.
     relabelled = sorted(
@@ -1652,34 +1833,100 @@ def _emit_routing(
         )
 
 
-def _record_codomain(
+def _codomain(
     reading: _Reading,
     source_id: str,
     path_map: dict[str, str],
     hint: RouterHint,
     *,
     condition: str | None,
-) -> None:
-    """§6's codomain-capture rule: a declared codomain distinct from ``path_map``, in provenance.
+    where: str,
+) -> tuple[str, ...] | None:
+    """§6's codomain-capture rule from ``ir_version`` 1.2 (DEC-40 §3.1): the edge's ``codomain``.
 
-    Recorded only when the hint's labels differ from the emitted ones as a **set**: where they
-    agree the codomain is already in the IR (the substrate fills ``ends`` from a ``Literal``
-    hint when no ``path_map`` was declared), and a record would restate the edge. Where they
-    differ, this is the P-05(i) scenario §7.3 item 5 names, and ir 1.0 has no carrier for it.
+    The hint's label set where it differs from the ``path_map``'s key set — both sides NFC, by
+    the one dispatch — in canonical order, an identifier set (IR-SPEC §6.2: UTF-16 code units,
+    every label already tested and holding no lone surrogate); ``None`` where the two agree (the
+    substrate fills ``ends`` from a ``Literal`` hint when no ``path_map`` was declared, so an
+    agreeing hint restates the edge) or where the hint declares none. Never merged into
+    ``path_map``; the slot narrows no edge.
 
-    Nothing is merged into ``path_map`` and nothing is emitted on the edge — §6 forbids the
-    first in terms, and the second would put an extractor-side reading inside ``graph_version``.
+    A ``Literal`` hint that declares no codomain — a member the dispatch cannot spell, one whose
+    spelling holds a lone surrogate (DEC-50 §3.5), or a union mixing a ``Literal`` with another
+    member — carries none, never a partial set, and is warned ``unsupported-construct``
+    (``router-codomain-unspellable``) naming the router, the hint's offending member by its
+    position and type, and why. A hint that could not be read is the no-hint case: no codomain
+    and none of this rule's warnings — :func:`_router_hint` has warned the failed read once
+    (DEC-50 §3.7).
+
+    No ``router_codomains`` record is written, beside a carried ``codomain`` (one carrier per
+    fact — INTROSPECTION-SPEC §6) or for a hint this rule gives none (DEC-50 §3.11): the envelope
+    member stays, as DEC-40 §4 keeps it, and no extraction writes it.
     """
-    if not hint.codomain or set(hint.codomain) == set(path_map):
-        return
-    reading.router_codomains.append(
-        RouterCodomain(
+    if hint.codomain_refusal is not None:
+        reading.warn_unsupported(
+            "router-codomain-unspellable",
+            f"{where} has a `Literal` return hint that declares no codomain — "
+            f"{hint.codomain_refusal}; a codomain is never a partial set, so the edge carries its "
+            "`path_map` alone and no `codomain` (INTROSPECTION-SPEC §6, DEC-40 §3.1)",
+            location={"branch": condition, "source": source_id},
+            ir_partial=True,
             node=source_id,
-            condition=condition,
-            labels=hint.codomain,
-            path_map_labels=tuple(path_map),
         )
-    )
+        return None
+    if not hint.codomain or set(hint.codomain) == set(path_map):
+        return None
+    return tuple(sorted(hint.codomain, key=node_id_order))
+
+
+def _condition(name: str, *, where: str, workflow: object) -> str:
+    """A router's branch name as the edge's ``condition``, or the refusal of one that holds a
+    lone surrogate (INTROSPECTION-SPEC §3 ``.branches``; DEC-50 §3.10).
+
+    ``name`` is the ``builder.branches`` key's exact copy (:func:`_source_text`, which gives what
+    ``str.__str__`` gives, running no method of a ``str`` subclass) — the test is made on it,
+    taken only where ``issubclass(type(name), str)``, and never by reading the router's ``name``
+    again. ``condition`` names the edge group with its source, so a name IR-SPEC §6.1 step 6
+    cannot encode has no carrier: neither the edge without it nor the substrate's own fallback
+    ``"condition"`` could keep two groups of one source apart, so the object is refused at the
+    boundary, as a node name with no representable id is — inside an expanded child, the child is
+    disclosed ``child-refused``. A key that is no ``str`` is not tested here (as found). The
+    conditional entry writes no ``condition``, so its router's name is not tested.
+    """
+    if issubclass(type(name), str) and holds_lone_surrogate(str.__str__(name)):
+        raise ExtractionError.for_object(
+            workflow,
+            f"the {where} has a branch name holding a lone surrogate, which IR-SPEC §6.1 step 6 "
+            "cannot encode; the edge's `condition` is the branch name and names the edge group "
+            "with its source, so the declaration has no carrier and is refused "
+            "(INTROSPECTION-SPEC §3, DEC-50 §3.10) — give the router a name UTF-8 can encode",
+            reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
+            family=ObjectFamily.BUILDER,
+        )
+    return name
+
+
+def _refuse_unencodable_labels(path_map: dict[str, str], *, where: str, workflow: object) -> None:
+    """Refuse a ``conditional`` edge's ``path_map`` label that holds a lone surrogate (DEC-50 §3.5).
+
+    A label is part of a declaration the substrate dispatches through, and one IR-SPEC §6.1 step
+    6 cannot encode has no carrier: the key is refused at the boundary as §6's dispatch (3)
+    refuses a key with none — never dropped, which would state fewer routes than the substrate
+    dispatches. Made where the document writes the key, on the label's exact copy (the dispatch's
+    spelling, an exact NFC ``str``): a conditional entry's labels and a ``send``-classified
+    declaration's are written by no member and never reach this test.
+    """
+    for label in path_map:
+        if holds_lone_surrogate(label):
+            raise ExtractionError.for_object(
+                workflow,
+                f"the {where} declares a routing label holding a lone surrogate, which IR-SPEC "
+                "§6.1 step 6 cannot encode; a `path_map` key is part of a declaration the "
+                "substrate dispatches through, so the label has no carrier and is refused "
+                "(INTROSPECTION-SPEC §6, DEC-50 §3.5) — use a label UTF-8 can encode",
+                reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
+                family=ObjectFamily.BUILDER,
+            )
 
 
 def _warn_missing_wiring(reading: _Reading) -> None:
@@ -1776,14 +2023,6 @@ def _path_map_target(
         )
         return None
     return _node_id(target, prefix=reading.prefix, workflow=workflow, role="path_map target")
-
-
-def _path_or_none(name: str, prefix: tuple[str, ...]) -> str | None:
-    """:func:`_node_id`, with ``None`` for a name with no representable id rather than a refusal."""
-    try:
-        return join_node_id((*prefix, escape_segment(name)))
-    except NodeIdError:
-        return None
 
 
 def _is_exception_type(value: object) -> TypeGuard[type[BaseException]]:

@@ -55,6 +55,14 @@ new cases, not a change: DEC-39 carries a directly mounted compiled graph as its
 `subgraph`, the first `ir_version` 1.2 documents extraction writes, and every golden above kept
 its bytes. They were taken at langgraph 1.2.22, langchain-core 1.8.0, pydantic 2.14.3, and
 their commit carries the WA-05 trailer `Golden-Justification: DEC-39 ir_version=1.2 …`.
+`builder-managed-value`, `builder-barrier`, `builder-codomain` and `builder-keyless` were added
+on 2026-12-15 under EX-23 — four new cases, not a change: DEC-40 carries a managed value, a
+`waiting_edges` barrier and a router's distinct `Literal` codomain in the core IR from
+`ir_version` 1.2, one golden per slot, and the keyless graph brings DEC-43 §3.3's MUST (an empty
+Σ is no `state` member) under the extractor-conformance check at the top level, a 1.0 document
+every release writes; every golden above kept its bytes. They were taken at langgraph 1.2.22,
+langchain-core 1.8.0, pydantic 2.14.3, and their commit carries the WA-05 trailer
+`Golden-Justification: DEC-40 ir_version=1.2 …`.
 
 ## Composition — what each golden pins
 
@@ -67,6 +75,10 @@ their commit carries the WA-05 trailer `Golden-Justification: DEC-39 ir_version=
 | `builder-enum-labels` | builder | a `path_map` keyed by plain `Enum` members whose stored values are exactly `str`, spelled as those values (INTROSPECTION-SPEC §6, DEC-38) — the same bytes as the graph keyed by the string-mixin twin or by plain strings |
 | `builder-subgraph` | builder | one subgraph level — an `ir_version` "1.2" document (DEC-39): the child's full-path ids (one `%2F`-escaped), wiring and own Σ; its `runtime` (a gate, `checkpointer.present` false, its builder's `recursion_limit`); a code-declared `compensation.hook` under the carrier; the carrier's edges as they are without it |
 | `builder-subgraph-nested` | builder | two subgraph levels: a grandchild's router to its own `END`, an `All` gate expanded over its own nodes, a saver of its own; the level between them with no `runtime` member (DEC-48 §3.5) |
+| `builder-managed-value` | builder | the managed marker — an `ir_version` "1.2" document (DEC-40 §3.4): the prebuilt agent's `remaining_steps: NotRequired[RemainingSteps]` as the Σ entry `{type: int, managed: true}` (no `optional`, no `reducer`), declared read by a node |
+| `builder-barrier` | builder | `nodes[].barriers` — an `ir_version` "1.2" document (DEC-40 §3.3): an all-of group of two members on its target beside the target's two ordinary in-edges, and a one-member `add_edge` list that adds no group |
+| `builder-codomain` | builder | a `conditional` edge's `codomain` — an `ir_version` "1.2" document (DEC-40 §3.1): a `Literal` hint of three labels beside a two-label `path_map`, sorted as an identifier set, never merged into the `path_map` |
+| `builder-keyless` | builder | an empty Σ written as no `state` member, never `state: {}` (DEC-43 §3.3) — an `ir_version` "1.0" document |
 | `compiled-runtime` | compiled | §3.7 `runtime`: `interrupts.before`/`after` + `checkpointer.present` |
 | `lcel-composite` | lcel | six §5.2 synthetic kinds (`seq`, `map`, `lambda`+dep, `branch`, `retry`, `bind`) and a `prompt_digest` carrier |
 | `lcel-tool-bound` | lcel | the EX-16 admission: `prompt \| model.bind(tools=…)` with the model's `config_digest` carrying the tool overlay — **substrate-gated**, see below |
@@ -78,7 +90,9 @@ matrix cell and Python (verified against all three cells' substrate pins at the 
 acceptance run; the executions are recorded in that card's `artifacts` on the extractor
 board). `builder-enum-labels` postdates that run: it was taken on the development
 substrate, and the CI matrix run on the commit that adds it is its first observation on
-the other cells and Pythons.
+the other cells and Pythons. EX-23's four were taken on the development substrate too; the
+conformance suite was run on them on each of the fifteen matrix cells before their commit (the
+run is recorded on that card's `artifacts`).
 `lcel-tool-bound` embeds a `BaseChatModel` `config_digest`, which projects the installed
 core's `model_fields` (INTROSPECTION-SPEC §7.4 (c)) — and from core 1.4.7 that projection
 contains `metadata.lc_versions`, **the installed core's own version string**, merged in at

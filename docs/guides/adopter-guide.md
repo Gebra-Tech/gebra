@@ -53,9 +53,10 @@ module-level `TRIPPED` list and raises; each example ends by printing that list,
     gebra`), or [install from a checkout](install-and-compatibility.md#from-a-checkout) of this
     repository. The fifth section uses only what `0.1.1` already has. What the second section says
     of a mounted graph's own nodes and edges, and the `reason` its disclosure carries, are this
-    checkout's, and so is what the first says of a limit bound on a mounted graph: `0.2.0` reads
-    every mounted graph as one node, records no limit bound on one, and its disclosure gives no
-    reason.
+    checkout's, and so is what the first says of a limit bound on a mounted graph and of the
+    managed `remaining_steps` key: `0.2.0` reads every mounted graph as one node, records no limit
+    bound on one, and its disclosure gives no reason, and it writes no state entry for a managed
+    key, so a variant declared on one discharges nothing there.
 
 ## A loop bounded only by the recursion limit
 
@@ -369,11 +370,13 @@ mounts it, as `level` in the record's `detail`. A mounted graph left as one node
 recorded.
 
 **A loop whose exit tests LangGraph's managed `RemainingSteps` takes the same declaration.** That
-value is computed at run time from the recursion limit in force, and in this release a managed
-key is not part of the extracted state — so a counter guard comparing it does not qualify as a
-witness, and a loop variant declared on it is reported `variant-key-not-in-state` and discharges
-nothing. The
-declared limit is the witness P-02 reads for such a loop, as form (b) is for every cycle, and its
+value is computed at run time from the recursion limit in force. Extraction writes the key as a
+state entry flagged `managed` — `{type: int, managed: true}` — so P-02 reads it as any `int` key
+of the state: a loop variant declared on it is a form-(c) witness (`@gebra.variant(key=
+"remaining_steps", measure="value")` on the loop's node discharges the loop, where releases
+before this one reported `variant-key-not-in-state`), and a recognized guard over it with a
+wired exit is a form-(a) one; the flag itself is no witness. For a loop with neither, the
+declared limit is the witness P-02 reads, as form (b) is for every cycle, and its
 justification is where to say how the loop's exit relates to the limit. The declaration records
 that limit; it does not set the one a run is given.
 
@@ -1195,11 +1198,12 @@ bodies to show the ledger is read. The output blocks are what those runs printed
 examples run in every cell of the compatibility matrix — [executable
 examples](../contributing/executable-examples.md) explains the mechanism.
 
-The frozen contracts behind the first four sections are five decision records: DEC-36 (the
+The frozen contracts behind the first four sections are six decision records: DEC-36 (the
 `recursion_limit` declaration surfaces, the binding and the subgraph disclosure), DEC-39 (a
-mounted graph's own level), DEC-48 (that level's `checkpointer`, binding and records), DEC-37
-(P-04's reading of a `send` edge) and DEC-38 (the `Enum` labels and the forms still refused), with
-TERMINATION-WITNESS-SPEC §2.2 for form (b). The fifth section is a use of P-04 as
+mounted graph's own level), DEC-40 (the managed key as a state entry, read by P-02 as any state
+key), DEC-48 (that level's `checkpointer`, binding and records), DEC-37 (P-04's reading of a
+`send` edge) and DEC-38 (the `Enum` labels and the forms still refused), with
+TERMINATION-WITNESS-SPEC §2.1 for a managed key and §2.2 for form (b). The fifth section is a use of P-04 as
 PROPERTY-CATALOG-SPEC §4 states it, and has no record of its own.
 `tests/docs/test_adopter_guide.py` holds the page's structure and its claims about each section to
 the text.

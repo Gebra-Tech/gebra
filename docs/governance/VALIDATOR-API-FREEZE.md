@@ -293,8 +293,9 @@ move the surface in §1 need no R-05 routing, exactly as before.
   (DEC-35 §3.3 — the member moved at IR-09), is CLI-25's. Additive only: `build_graph_model`
   accepts any level's document (`WorkflowIR | Subgraph`), and `gebra.verify.graph` gains `Level`,
   `LevelDocument` and `document_levels` — the one enumeration of a document's levels in
-  evaluation order. No extraction in this build writes `managed`, `barriers` or `codomain`, so
-  those readings are of a document that carries the member.
+  evaluation order. At VAL-18's landing no extraction wrote `managed`, `barriers` or `codomain`, so
+  those readings were of a document that carries the member; EX-23 (2026-12-15) landed
+  extraction of all three, and no validator moved with it.
 
 ## 5. D-12 promotion eligibility
 

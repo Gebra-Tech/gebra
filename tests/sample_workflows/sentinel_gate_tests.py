@@ -1216,7 +1216,8 @@ SHAPES: dict[str, Shape] = {
     "saver-method-set": Shape(
         _saver_method, "carries a method set on the instance ('get_next_version')"
     ),
-    "not-a-saver": Shape(_forged_not_a_saver, "binds the user-defined checkpointer"),
+    # outside the substrate's domain: DEC-44 §3.3's reason since EX-38 (route 2's before it)
+    "not-a-saver": Shape(_forged_not_a_saver, "a value outside the substrate's domain"),
     # the values LangGraph caches on a node
     "cached-node": Shape(
         lambda: plant(linear().compile(), "a", "node", RecValue()),

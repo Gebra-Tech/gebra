@@ -78,6 +78,7 @@ from gebra.annotations.runtime import describe_declared
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.builder import _mounts_compiled_graph, _mounts_protocol, _read, _Reading
 from gebra.extraction.compiled import (
+    CHECKPOINTER_OUTSIDE_DOMAIN,
     _discover_subgraphs,
     _error_handlers,
     _folded_defaults,
@@ -113,9 +114,6 @@ __all__ = ["CHECKPOINTER_OUTSIDE_DOMAIN", "ExpansionPath", "expand_mounts"]
 #: builders themselves are held, so no identity is reused while the walk runs, and a re-entry is
 #: found with ``is`` — a ``StateGraph`` subclass may define ``__eq__`` and ``__hash__``.
 ExpansionPath: TypeAlias = "tuple[tuple[StateGraph[Any], str | None], ...]"
-
-#: The construct an out-of-domain ``checkpointer`` is warned as (DEC-48 §3.1).
-CHECKPOINTER_OUTSIDE_DOMAIN: Final = "checkpointer-outside-domain"
 
 #: The typed §2 refusals a child's reading can end in (DEC-39 §3.4). The other reasons are about
 #: the object handed to ``extract()`` or about the build, so one raised here is no refusal of the

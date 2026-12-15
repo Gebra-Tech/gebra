@@ -108,8 +108,11 @@ since EX-34 — `True`, each by identity (INTROSPECTION-SPEC §1 rule 3; DEC-44 
 drawing takes `get_next_version` from a checkpointer only when it is a `BaseCheckpointSaver`
 instance and versions its writes with its own `increment` otherwise — read from `draw_graph`'s
 installed source on every pinned line, and measured by this card's tests for `True` alone, at the
-top level and as a mounted child (§4's EX-34 entry). Any other value is tested as a saver, and
-`ArmedSaver` is declined as before.
+top level and as a mounted child (§4's EX-34 entry). Since EX-38 a value outside the substrate's
+domain `None | bool | BaseCheckpointSaver` — one whose type has no `BaseCheckpointSaver` among its
+MRO, found by identity — declines its level's drawing with DEC-44 §3.3's reason, the value named
+by `describe_declared`, before any saver test (§4's EX-38 entry). Any other value is tested as a
+saver, and `ArmedSaver` is declined as before.
 
 The gate lets one thing through by design: a drawing of a *stock* `Pregel` runs LangGraph's own
 `ChannelWrite.invoke` on LangGraph's own objects — library code, not the workflow. The compiled
@@ -3208,7 +3211,8 @@ of the author's class whose `__eq__` and `__bool__` answer `True` and record, wh
 (`__class__`, which `isinstance` reads when its type test misses, among them): the object an
 admission by `==`, `in`, a truth test or a rendering would take, and whose `__class__` an
 admission by `isinstance` would read; and the integer `1`, which `compile()` accepts on the four
-pinned lines and which `==` and a truth test take for `True` (its reason is interim until EX-38).
+pinned lines and which `==` and a truth test take for `True` (its reason was interim until EX-38,
+whose entry below gives the one it has now).
 A mutation table over the admission forms, judged by this card's tests on the frozen tree, killed
 `== True`, membership in `(None, False, True)`, two truth tests, `isinstance(…, bool)` and three
 renderings compared with `"True"` (`repr`, `str`, an f-string) — the renderings only once the
@@ -3432,6 +3436,86 @@ and metaclass) empty after every test:
 
 A mutation table (`mutants36`, the card's artifacts) breaks one guarded read or rule at a time on
 a frozen copy of the library and runs this module: twenty-two one-line mutants — the walk's test asking a codec; the marker's or the provider's class never recorded; a set's classes ordered by the set's own iteration, by each class's name re-read through its metaclass, or through the message reading, which asks a codec; a set holding such a class canonicalized; M serialized with such an identity; the new record put ahead of (e)'s edge or of a later (b) gap; the record naming the class's metaclass; a channel type's, a reducer's or a `retry_on` name read through its own `__str__`; the channel and reducer test or the `retry_on` test asking a codec; either member's test dropped; a `retry_on` set written in part, a name read a second time or read without its type guard; a class met in a mapping (d) rule 9 then discards still deciding — and twenty-one turn the module red. The twenty-second, `_unencodable_copy`'s type guard dropped, is equivalent on every input it meets: each rendering the two renderers return is a `str`.
+
+### EX-38 — a top-level `checkpointer` outside the domain, classed by identity and named by `describe_declared`
+
+No extraction path is added, no read of the member is added, and no read that runs an author's
+code: the gate's route-2 test (`compiled._checkpointer_hazard`) takes the level's `checkpointer`
+from the copy of the level's instance dictionary the gate already holds, and §4.1's read
+(`compiled._checkpointer`) takes the compiled object's member by one `getattr`, each once, as
+before — the second through the object's own attribute access, so a subclass's property or
+`__getattr__` answers it (INTROSPECTION-SPEC §1's residual, unchanged; the tests count it: one
+read per extraction, asked for the cross-check or not). What changed is what each does with the
+value it holds, and the reads of the value's type that adds. A value is in the substrate's domain
+`None | bool | BaseCheckpointSaver` when it is one of the three literals, by `is`, or when
+`BaseCheckpointSaver` is among its type's MRO, read through `type`'s own descriptor and compared
+by identity (`compiled._in_the_domain`; the gate's own `_on_mro`) — never `==`, `in`, a truth
+test or `isinstance` (DEC-44 §3.3), nor `issubclass`, which can reach a metaclass's
+`__subclasscheck__` (`BaseCheckpointSaver`'s metaclass is `type` on the sixteen environments
+measured, so there it reaches none: the mutation table's `issubclass` mutant is equivalent at the
+pins). §4.1's read used to test the value by identity only; it now also reads the value's type
+and that type's MRO. A value outside the domain declines its level's drawing with a reason naming a
+value outside the domain, and §4.1's read gives it no member and one `unsupported-construct`
+(`checkpointer-outside-domain`, EX-21's construct). The record names the value by
+`gebra.annotations.runtime.describe_declared` (DEC-49 §3.1, §3.3), and the gate's reason names it
+the same way, by the build's choice of wording (DEC-49 §3.3 leaves the reason where it is):
+`describe_declared` tests the value's type with `type()` and names it through
+`gebra.naming.type_identity`, which reads the type's flags, namespace, qualified name and module
+through `type`'s own descriptors (EX-30). A saver keeps route 2's test and reason; the three
+literals are untouched.
+
+Held by `tests/extraction/test_checkpointer_domain.py`. The first three bullets are tripwires, each with an armed control in the same test: the first two record nothing, each control making the barred read itself; the third records exactly the one read it counts, and that record is its control:
+
+- *a recording object that is no saver* (`Unsaving`), set by assignment after `compile()`, whose
+  admission compares it by equality, running its `__eq__` (twice, measured on the sixteen
+  environments), and admits it: its `__eq__`, `__ne__`, `__bool__`, `__hash__`, `__repr__`,
+  `__str__` and `__format__` record, as does every attribute read made through it
+  (`__getattribute__`, `__getattr__`), and its `__class__` property, which names LangGraph's
+  `InMemorySaver` — so an `isinstance` test would read it and believe it; its metaclass records
+  `__getattribute__`, `__eq__`, `__ne__`, `__hash__`, `__instancecheck__`, `__subclasscheck__`,
+  `__repr__` and `__bool__`. Classed outside the domain and named by the domain test, the §4.1
+  read and the gate called alone; and by `gebra.extract()` at the root and one `xray` level down,
+  asked for the cross-check (declined with the new reason) and by default (the record; one level
+  down EX-21's), and with no builder (refused with that reason). The controls fire each hook, and
+  the `isinstance` control answers `True`. Beside it, a class held as the value — that object's own
+  class, LangGraph's `InMemorySaver` class (its own MRO holds `BaseCheckpointSaver`, while its type
+  is `ABCMeta`, whose MRO does not — both measured on the sixteen environments; the control's
+  `issubclass` of the value itself answers `True`) and a class whose metaclass's own metaclass
+  records — each named in the record, in the reason at the root and one level down and in the
+  refusal;
+- *DEC-49's two properties at the top level* (DEC-49 §4; PD-103 §9): the values DEC-48 §4's first
+  tripwire group names and those placed beside it — `test_child_tripwires.py`'s two tables, which
+  EX-21 pins at a child's level, read here as the top level's `checkpointer`: named in the record,
+  in the gate's reason at the root and one `xray` level down and in a builderless `Pregel`'s
+  refusal with nothing recorded, each table's control making the barred read; and an `int` beyond
+  ±(2⁵³−1), a string, a class name and a module name UTF-8 cannot encode, each named by text that
+  encodes, the control showing the raw value could not go into a report;
+- *the read count*: a subclass whose own `checkpointer` property records each read — the §4.1
+  read's residual — gives exactly one record per extraction, whether or not the cross-check is
+  asked for (the key declines the subclass before reading any member of it), and the subclass
+  whose property raises `AttributeError` gives one on a default extraction; the one record is
+  its own live control.
+
+The rest pin outcomes and have no recorder of their own — none of these values brings an author's
+code (an exact `int`, a `str` and a `float` are built-ins, a `Decimal` the standard library's):
+*the two measured values*, `1` and `0`, which `compile()` accepts — no member, the record naming
+the value itself, the reason, and the refusal with no builder; a plain string, a `Decimal` and a
+`float`, each named in the record, in the reason at the root and one level down and in the
+refusal; and a declared `recursion_limit` beside such a value keeping its `runtime`.
+
+**The naming's limit** is EX-21's (DEC-49 §5 row N5): `describe_declared` learns that a text holds
+a lone surrogate by asking Python's codec for UTF-8, so in a process that has replaced Python's own
+`strict` error handler that handler runs, and its answer may leave the text as it was (card EX-46).
+
+**What moved with it.** The gate's reason for a value outside the domain — route 2's "the
+user-defined checkpointer …, whose `get_next_version()` the drawing calls once per
+write-application" before — is DEC-44 §3.3's: `sentinel_gate_tests.py`'s `not-a-saver` shape, held
+at the root and one level down by `test_gate_tests.py`, carries the new words, and
+`test_checkpointer_literal.py`'s pin of `1`'s reason, interim since EX-34, is replaced. The as-found
+gate recorded nothing of these objects either — since EX-35 route 2's test reads a value's class
+through `type`'s own descriptors — so this card's tests are red on the library as found on the
+record, the `runtime` and the reason, never on a recorder (the card's evidence,
+`docs/plan/artifacts/EX-38/` in the maintainers' development-process repository).
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

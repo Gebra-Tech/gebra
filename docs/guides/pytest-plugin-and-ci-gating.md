@@ -239,7 +239,10 @@ Two practical notes about what you hand these surfaces.
 
 **A builder and the same graph compiled are different documents.** `runtime.checkpointer` and
 `runtime.interrupts` can be read only off a compiled object, so the compiled extraction carries a
-`runtime` block the builder extraction does not — and therefore a different `graph_version`.
+`runtime` block the builder extraction does not — and therefore a different `graph_version` —
+unless nothing in it has a value: a compiled graph with no interrupt gate and no declared
+`recursion_limit`, whose `checkpointer` is outside LangGraph's own domain (`1`, say) or gives no
+value to read, carries no `runtime`, and its document is the builder's.
 Neither is more correct and the plugin chooses neither; a suite that compares an item against a
 stored snapshot needs both to be at the same level.
 
@@ -719,10 +722,16 @@ when the workflow a function returns is not the snapshot the `.gebra/` store cur
 the CI check for "the definition changed and nobody re-snapshotted it" — and for a change of
 what extraction writes: since DEC-45 a router with an empty `path_map`, or a node whose
 `destinations=` holds a dict keys view, a `deque` or a type extraction does not read, extracts
-with an edge earlier releases did not write, and since EX-23 a managed value is a state entry
-and a router's `Literal` hint that differs from its `path_map` is its edge's `codomain`, so
-beside an earlier release's snapshot the marker fails on such an unedited workflow until it is
-re-snapshotted (the CHANGELOG entries name the shapes).
+with an edge earlier releases did not write, and since DEC-44 and DEC-48 a graph compiled with a
+top-level `checkpointer` that is none of `None`, `True`, `False` or a `BaseCheckpointSaver`
+(LangGraph's saver base class, which an author's own saver subclasses too) — `1` or `0`, which
+`compile()` accepts — extracts with no `runtime.checkpointer` member and a warning, and a
+compiled graph whose `checkpointer` gives no value to read with no empty `runtime`, so beside an
+earlier release's snapshot the marker fails on such an unedited workflow until it is
+re-snapshotted — an S or an F move (the CHANGELOG entries name the shapes). A workflow that only
+gained what `ir_version` 1.2 carries — a mounted graph's level, a barrier, a managed value's state
+entry, a router's `codomain` — is a format migration beside such a snapshot instead, and the item
+passes with a warning until it is re-snapshotted.
 
 ```python
 @pytest.mark.gebra_freshness(name="travel_agent")

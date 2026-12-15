@@ -182,6 +182,7 @@ from langgraph.pregel._write import PASSTHROUGH, ChannelWriteEntry, ChannelWrite
 from langgraph.types import CachePolicy, RetryPolicy, Send
 
 from gebra.annotations.inference import SourceCache
+from gebra.annotations.runtime import describe_declared
 from gebra.annotations.sidecar import SidecarReading
 from gebra.extraction.base import ObjectFamily, type_identity
 from gebra.extraction.builder import END_LABEL, read_builder
@@ -277,6 +278,13 @@ _REGISTERED_DECLARATION: Final = "_is_channel_writer"
 #: substrate's fourth default (``error_handler``) lands on a synthesized handler node rather
 #: than on a same-named spec member, so it has no identity comparison to make.
 _FOLDABLE_MEMBERS: Final = ("retry_policy", "cache_policy", "timeout")
+
+#: The construct a ``checkpointer`` outside the substrate's domain is warned as — at the top level
+#: (DEC-44 §3.3) and at an expanded child's level (DEC-48 §3.1), one construct in both records.
+CHECKPOINTER_OUTSIDE_DOMAIN: Final = "checkpointer-outside-domain"
+
+#: The substrate's domain for a graph's ``checkpointer``, as the records and the gate name it.
+_CHECKPOINTER_DOMAIN: Final = "None, True, False or a BaseCheckpointSaver"
 
 
 def extract_compiled(
@@ -442,12 +450,13 @@ def _found_in_bodies(
     )
 
 
-def _with_runtime(ir: WorkflowIR, runtime: Runtime) -> WorkflowIR:
+def _with_runtime(ir: WorkflowIR, runtime: Runtime | None) -> WorkflowIR:
     """The §3 IR with the §4.1 ``runtime`` block attached — a new document, validated.
 
     Rebuilt rather than mutated: the IR models are frozen (A6 PC-1), and rebuilt through the
     constructor rather than through ``model_copy`` so the result is validated exactly as an
-    extraction's own output is. Nothing else moves, which is rule 3 made structural.
+    extraction's own output is. Nothing else moves, which is rule 3 made structural. ``None`` —
+    a block none of whose members has a value — is no ``runtime`` member (DEC-48 §3.5).
     """
     return WorkflowIR(
         ir_version=ir.ir_version,
@@ -465,9 +474,13 @@ def _with_runtime(ir: WorkflowIR, runtime: Runtime) -> WorkflowIR:
 
 @dataclass(frozen=True)
 class _RuntimeReading:
-    """The compiled-level ``runtime`` block, its warnings, and the binding's provenance."""
+    """The compiled-level ``runtime`` block, its warnings, and the binding's provenance.
 
-    runtime: Runtime
+    ``runtime`` is ``None`` where none of the block's three members has a value: no ``runtime``
+    member is written that holds no member (DEC-48 §3.5).
+    """
+
+    runtime: Runtime | None
     warnings: tuple[ExtractionWarning, ...]
     binding: BindingReading
 
@@ -485,49 +498,140 @@ def _read_runtime(
     discloses, and never enters the slot (DEC-36 §3.3); the substrate's default limit is never
     read (§3.4).
 
-    ``checkpointer`` is emitted **either way** — §4.1: "a known fact either way at compiled
-    level, so both values are emitted explicitly; at builder level the slot is absent
-    (unknown, never guessed)". That asymmetry is the whole point of the slot, and it is why a
-    compiled extraction always carries a ``runtime`` object while a builder one carries one
-    only when a declared ``recursion_limit`` resolves.
+    ``checkpointer`` is emitted **either way** for a value in the substrate's domain — §4.1: "a
+    known fact either way at compiled level, so both values are emitted explicitly; at builder
+    level the slot is absent (unknown, never guessed)". That asymmetry is the whole point of the
+    slot. A value outside the domain is no member and one ``unsupported-construct``
+    (:func:`_checkpointer`), and a block in which none of the three members has a value — no
+    declaration, no gate, and a ``checkpointer`` that is outside the domain or that the read
+    finds no value for — is no ``runtime`` member at all, as at every level (DEC-48 §3.5).
+
+    The reads are made in this order, each once: the two interrupt lists, the binding, the
+    ``checkpointer``.
     """
     interrupts, warnings = _read_interrupts(compiled, node_ids)
     binding = read_binding(compiled, declared)
+    checkpointer = _checkpointer(compiled)
+    limit = None if declared is None else declared.limit
     return _RuntimeReading(
-        runtime=Runtime(
-            recursion_limit=None if declared is None else declared.limit,
-            interrupts=interrupts,
-            checkpointer=_checkpointer(compiled),
+        runtime=(
+            None
+            if limit is None and interrupts is None and checkpointer.member is None
+            else Runtime(
+                recursion_limit=limit, interrupts=interrupts, checkpointer=checkpointer.member
+            )
         ),
-        warnings=(*warnings, *binding.warnings),
+        warnings=(*warnings, *binding.warnings, *checkpointer.warnings),
         binding=binding,
     )
 
 
-def _checkpointer(compiled: object) -> Checkpointer | None:
-    """``runtime.checkpointer`` — the §4.1 fact, or absence when it is not readable.
+@dataclass(frozen=True)
+class _CheckpointerReading:
+    """The top level's ``runtime.checkpointer`` and its record (§4.1; DEC-44 §3.3).
+
+    Attributes:
+        member: ``runtime.checkpointer``, or ``None`` for no member — the read found no value, or
+            found one outside the substrate's domain.
+        warnings: The one ``unsupported-construct`` of a value outside the domain.
+    """
+
+    member: Checkpointer | None = None
+    warnings: tuple[ExtractionWarning, ...] = ()
+
+
+def _checkpointer(compiled: object) -> _CheckpointerReading:
+    """``runtime.checkpointer`` — the §4.1 fact, or absence where none can be stated.
 
     Two values mean "no checkpointer" on the substrate and they are different declarations:
     ``None`` (none was given) and ``False`` (a subgraph explicitly declining to inherit its
     parent's). ir 1.0 carries one boolean, so both map to ``present: false`` — the slot asks
-    whether one is attached, and under neither value is one.
+    whether one is attached, and under neither value is one. ``True`` and a
+    ``BaseCheckpointSaver`` map to ``present: true``.
 
     An object that exposes **no** ``checkpointer`` attribute at all is the third case and is
     not the same as either. §4.1 makes presence a known fact "at compiled level"; a surface
     that cannot be read is not that level knowing, so the slot is left absent — §7.1's "absent
-    (never guessed)", which is what the builder level already says. No LangGraph object reaches
-    this, but §2 defines the family by the Pregel *protocol*, so a third-party implementation
-    can. The distinction lands in ``graph_version``, which is why it is drawn rather than
-    collapsed into ``false``.
+    (never guessed)", which is what the builder level already says. A subclass whose own code
+    answers the read that way reaches this, and §2 defines the family by the Pregel *protocol*,
+    so a third-party implementation can. No record accompanies it (DEC-48 §3.9 leaves that
+    unruled; none is written, as before).
 
-    Compared with ``is``, never ``==``: a foreign object's ``__eq__`` is arbitrary code, and
-    ``x in (None, False)`` would run it.
+    A value outside the domain ``None | bool | BaseCheckpointSaver`` — ``1`` and ``0``, which
+    ``compile()`` admits, among them — is a known field with an unmappable value: no member and
+    one ``unsupported-construct``, never guessed (INTROSPECTION-SPEC §4.1, §8; DEC-44 §3.3).
+
+    The member is read once, through the object's attribute access as §4.1's read always was (a
+    subclass's property or ``__getattr__`` answers it — INTROSPECTION-SPEC §1's residual), and the
+    value is then told apart by identity alone (:func:`_in_the_domain`): nothing of the value
+    runs.
     """
     missing = object()
     checkpointer = getattr(compiled, "checkpointer", missing)
     if checkpointer is missing:
-        return None
-    return Checkpointer(present=checkpointer is not None and checkpointer is not False)
+        return _CheckpointerReading()
+    if checkpointer is None or checkpointer is False:
+        return _CheckpointerReading(Checkpointer(present=False))
+    if _in_the_domain(checkpointer):
+        return _CheckpointerReading(Checkpointer(present=True))
+    return _CheckpointerReading(warnings=(_outside_the_domain(checkpointer),))
+
+
+def _in_the_domain(value: object) -> bool:
+    """Whether a ``checkpointer`` value lies in ``None | bool | BaseCheckpointSaver``.
+
+    By identity alone (DEC-44 §3.3): the three literals with ``is``, a saver by
+    ``BaseCheckpointSaver`` found by identity among its type's MRO, read through ``type``'s own
+    descriptor (:func:`_on_mro`) — never ``==``, ``in``, a truth test or ``isinstance``, which
+    the value's own ``__eq__``, ``__bool__`` or ``__class__`` would answer, nor ``issubclass``,
+    which can reach a metaclass's ``__subclasscheck__`` (``BaseCheckpointSaver``'s metaclass is
+    ``type`` on the tested lines, where it reaches none).
+    """
+    if value is None or value is False or value is True:
+        return True
+    return _on_mro(type(value), BaseCheckpointSaver)
+
+
+def _named_checkpointer(value: object) -> tuple[Any, str]:
+    """A ``checkpointer`` value outside the domain as data and as text for a message.
+
+    The data is what :func:`~gebra.annotations.runtime.describe_declared` gives — it runs
+    nothing the value brings and gives what a report can carry (DEC-49 §3.1): an exact ``int``
+    or ``str`` itself, anything else its description. The text renders that data, an exact
+    ``int`` or ``str`` by the built-in ``repr`` (a ``str`` quoted), a description as it reads.
+    """
+    named = describe_declared(value)
+    return named, (repr(named) if named is value else str(named))
+
+
+def _outside_the_domain(value: object) -> ExtractionWarning:
+    """The record of a top-level ``checkpointer`` outside the substrate's domain (DEC-44 §3.3).
+
+    The record DEC-48 §3.1 reuses at a child's level, under the same construct, with the value
+    named the same way (DEC-49 §3.3): by
+    :func:`~gebra.annotations.runtime.describe_declared` — an exact ``int`` within ±(2⁵³−1) or an
+    exact ``str`` UTF-8 can encode as itself, anything else by a description. At the top level no
+    member states no fact — there is no enclosing
+    level to inherit from — so the IR is partial there.
+    """
+    named, rendered = _named_checkpointer(value)
+    why = (
+        f"the compiled graph's checkpointer is {rendered}, which is outside the "
+        f"substrate's domain ({_CHECKPOINTER_DOMAIN}), so the document's `runtime` carries no "
+        "`checkpointer` member: the value maps to neither `present: true` nor `present: false`, "
+        "and neither is guessed, so whether a checkpointer is attached is not stated"
+    )
+    return ExtractionWarning(
+        code=ExtractionWarningCode.UNSUPPORTED_CONSTRUCT,
+        message=f"{CHECKPOINTER_OUTSIDE_DOMAIN}: {why}",
+        detail={
+            "construct": CHECKPOINTER_OUTSIDE_DOMAIN,
+            "location": {"attribute": "checkpointer"},
+            "why": why,
+            "ir_partial": True,
+            "value": named,
+        },
+    )
 
 
 def _read_interrupts(
@@ -1248,18 +1352,29 @@ def _checkpointer_hazard(checkpointer: object) -> str | None:
     and none is a saver whose method a drawing could call: LangGraph's drawing takes
     ``get_next_version`` from the checkpointer only when it is a ``BaseCheckpointSaver`` instance
     and uses its own ``increment`` otherwise (EX-34; before it, ``True`` — a ``bool`` — was named
-    "the user-defined checkpointer builtins:bool"). Any other value must be a
-    ``BaseCheckpointSaver`` — found by identity among its type's unbound MRO, never by
-    ``isinstance`` — whose class LangGraph defines, read from the class's own namespace, and
-    whose instance dictionary, where it has one, is an exact ``dict`` carrying no method set on
-    the instance: the drawing calls its ``get_next_version()`` once per write-application.
-    Interim, as EX-34 leaves it: a value outside ``None | bool | BaseCheckpointSaver`` keeps route
-    2's reason until EX-38 gives it DEC-44 §3.3's.
+    "the user-defined checkpointer builtins:bool").
+
+    A value outside the substrate's domain ``None | bool | BaseCheckpointSaver`` — one whose type
+    does not have ``BaseCheckpointSaver`` among its unbound MRO, found by identity, never by
+    ``isinstance`` (:func:`_in_the_domain`) — declines its level's drawing with a reason naming a
+    value outside the domain (DEC-44 §3.3), the value named as its record names it
+    (:func:`_named_checkpointer`); ``1`` and ``0``, which ``compile()`` admits, among them.
+
+    A saver — any other value — must be one whose class LangGraph defines, read from the class's
+    own namespace, and whose instance dictionary, where it has one, is an exact ``dict``
+    carrying no method set on the instance (route 2): the drawing calls its
+    ``get_next_version()`` once per write-application.
     """
     if checkpointer is None or checkpointer is False or checkpointer is True:
         return None
     kind = type(checkpointer)
-    if not (_on_mro(kind, BaseCheckpointSaver) and _defined_by_langgraph(kind)):
+    if not _on_mro(kind, BaseCheckpointSaver):
+        _named, rendered = _named_checkpointer(checkpointer)
+        return (
+            f"binds as its checkpointer {rendered}, a value outside the substrate's domain "
+            f"({_CHECKPOINTER_DOMAIN}; DEC-44 §3.3)"
+        )
+    if not _defined_by_langgraph(kind):
         return (
             f"binds the user-defined checkpointer {type_identity(checkpointer)}, whose "
             "`get_next_version()` the drawing calls once per write-application"

@@ -650,7 +650,10 @@ leaves the slot out. Hand it `workflow.compile()` instead and both become known 
 graph with no gates emits no `interrupts` member at all, while checkpointer presence is
 recorded explicitly either way, `true` or `false`, because at that level it is a fact rather
 than an absence (INTROSPECTION-SPEC §4.1, §7.1). The two are genuinely different documents,
-with different `graph_version`s.
+with different `graph_version`s. That holds for a `checkpointer` LangGraph's own type admits —
+`None`, `True`, `False` or a saver; one outside it, such as `1`, which `compile()` also
+accepts, maps to neither value, so the member is left out and an `unsupported-construct`
+warning says why.
 
 The third member of `runtime` is absent for a different reason. `recursion_limit` is a
 declaration, not something extraction reads off either object: LangGraph's default limit and a

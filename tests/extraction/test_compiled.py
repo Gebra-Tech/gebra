@@ -1546,15 +1546,19 @@ def test_a_compiled_object_with_no_checkpointer_attribute_leaves_the_slot_absent
     """ "Full at compiled level" presumes the level knows; an unreadable surface does not.
 
     ``present: false`` is a claim in hash scope, so it is made only where the attribute answers.
-    No LangGraph object reaches this, but §2 defines the family by the Pregel *protocol*.
+    No LangGraph object reaches this, but §2 defines the family by the Pregel *protocol*. No
+    record accompanies the absence (DEC-48 §3.9 leaves that unruled and none is written; EX-38's
+    tests hold the document).
     """
     from gebra.extraction.compiled import _checkpointer as read_checkpointer
 
     class Surfaceless:
         """A Pregel-protocol shape that answers nothing about a checkpointer."""
 
-    assert read_checkpointer(Surfaceless()) is None
-    assert read_checkpointer(sc.build_ungated_graph()) == Checkpointer(present=False)
+    absent = read_checkpointer(Surfaceless())
+    assert (absent.member, absent.warnings) == (None, ())
+    stock = read_checkpointer(sc.build_ungated_graph())
+    assert (stock.member, stock.warnings) == (Checkpointer(present=False), ())
 
 
 def test_a_node_whose_writers_are_no_exact_container_is_a_hazard() -> None:

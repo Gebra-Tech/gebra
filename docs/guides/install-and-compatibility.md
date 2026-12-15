@@ -661,7 +661,16 @@ label set differs from the `path_map` keys of its `conditional` edge: its docume
 the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest moves. Beside a
 snapshot an earlier release recorded, none of the four moves a counter: the pair is a *format
 migration* (next section), compared once the newer document is read at the older one's
-`ir_version`, where none of the four exists.
+`ir_version`, where none of the four exists. One more correction moves a counter: a graph
+compiled with a top-level `checkpointer` that is none of `None`, `True`, `False` or a
+`BaseCheckpointSaver` (LangGraph's saver base class, which an author's own saver subclasses too)
+— `1` or `0`, which `compile()` accepts — now extracts with no `runtime.checkpointer`
+member and an `unsupported-construct` warning, where earlier extractions wrote
+`present: true`, and a compiled graph whose `checkpointer` gives no value to read (a subclass
+whose own property raises `AttributeError`) no longer carries an empty `runtime`. Re-extracting
+an unedited workflow of either shape is an F move — beside an earlier release's snapshot as well,
+where the workflow also holds one of the four, as the residual of the format migration (the
+CHANGELOG entry names the documents).
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
 often. It does not say what changed — that is what a diff report is for — and it does not say

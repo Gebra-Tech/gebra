@@ -169,14 +169,24 @@ router with an empty `path_map`, or a node whose `destinations=` holds a dict ke
 `deque` or a type extraction does not read, extracts with an edge the earlier releases did not
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
 S move; the CHANGELOG entry names the shapes). Such a re-snapshot records
-that S move once. `ir_version` 1.2 is the other kind: a graph mounted as a node, an all-of
+that S move once. This release's reading of a graph's `checkpointer` is another: a graph compiled
+with a top-level `checkpointer` that is none of `None`, `True`, `False` or a `BaseCheckpointSaver`
+(LangGraph's saver base class, which an author's own saver subclasses too) — `1` or `0`, which
+`compile()` accepts — now extracts with no `runtime.checkpointer` member and a
+warning in its place, and a compiled graph whose `checkpointer` gives no value to read with no
+empty `runtime`, so such an unedited workflow re-extracts to a different document — an F move,
+which a re-snapshot records once, and where the workflow also holds one of the constructs below,
+the F residual of that format migration (the CHANGELOG entry names the documents). `ir_version`
+1.2 is the other kind: a graph mounted as a node, an all-of
 barrier carried on its target node's `barriers`, a managed value (a prebuilt agent's
 `remaining_steps`, for one) carried as a state entry, and a router's `Literal` hint that differs
 from its `path_map`, carried as the edge's `codomain`, are written by this release and by no
 earlier one, so an unedited workflow holding one re-extracts to a different document. Beside an
-earlier release's snapshot that pair is a **format migration**, not a change: no counter moves,
-and the re-snapshot is recorded as one (the section [A format migration](#a-format-migration)
-below shows it). The counters and the diff below read every level of a document — a mounted
+earlier release's snapshot that pair is a **format migration**, and those constructs move no
+counter: where nothing else differs, no counter moves and the re-snapshot is recorded as one (the
+section [A format migration](#a-format-migration) below shows it), and where the `checkpointer`
+correction above applies as well, its F move is the pair's residual and the re-snapshot records
+it. The counters and the diff below read every level of a document — a mounted
 graph's level as well as the top level.
 
 The digest is a content hash of the core IR and of nothing else — the envelope that carries

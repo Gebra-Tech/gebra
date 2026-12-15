@@ -22,10 +22,11 @@ What the tests hold, by the card's boxes:
    ``runtime.checkpointer`` in its level and a ``None`` child carries none (INTROSPECTION-SPEC
    §4.1). The natural-divergence graph compiled with ``True`` carries the
    ``builder-compiled-divergence`` its ``None`` twin carries.
-2. Three values the provenance test declined are each declined as before, with the same reason:
-   the armed-checkpointer fixture, a saver whose ``__eq__`` and ``__bool__`` answer ``True`` and
-   record, and the integer ``1``, which ``compile()`` accepts on every pinned line — the last
-   pinned until EX-38 gives a value outside the domain DEC-44 §3.3's reason.
+2. Three values the provenance test declined are each declined as before: the armed-checkpointer
+   fixture and a saver whose ``__eq__`` and ``__bool__`` answer ``True`` and record, with route
+   2's reason, and the integer ``1``, which ``compile()`` accepts on every pinned line — since
+   EX-38 with DEC-44 §3.3's reason, naming a value outside the substrate's domain
+   (``test_checkpointer_domain.py`` holds that card's tests).
 3. A ``True`` graph that also carries a hazard the gate tests after the checkpointer — an armed
    cache key function, on a hand-built ``Pregel`` an armed write mapper, a ``destinations=`` label
    that is an enum member (EX-28) — is declined, or refused where it has no builder, for that
@@ -430,12 +431,21 @@ def _route_2(named: str) -> str:
     )
 
 
+def _outside_the_domain(named: str) -> str:
+    """DEC-44 §3.3's reason at the top level, which EX-38 gives a value outside the domain."""
+    return (
+        f"the compiled graph binds as its checkpointer {named}, a value outside the substrate's "
+        "domain (None, True, False or a BaseCheckpointSaver; DEC-44 §3.3)"
+    )
+
+
 #: Each value the provenance test declined before this card — its graph, and the reason the gate
-#: gave on the tree this card starts from. The integer's reason is interim until EX-38.
+#: gives it: route 2's, as on the tree this card starts from, for the two savers; for the integer,
+#: outside the domain, the reason EX-38 gave it in place of this card's interim pin of route 2's.
 DECLINED: dict[str, tuple[Callable[[], Any], str]] = {
     "armed-checkpointer": (sc.build_armed_checkpointer_graph, _route_2("tests:ArmedSaver")),
     "truthy-saver": (_truthy_saver_graph, _route_2("tests:TruthySaver")),
-    "integer-one": (lambda: _top(1), _route_2("builtins:int")),
+    "integer-one": (lambda: _top(1), _outside_the_domain("1")),
 }
 
 
@@ -445,8 +455,9 @@ def test_a_value_the_provenance_test_declined_is_declined_as_before(name: str) -
     """The literal is admitted by ``is`` alone: the armed-checkpointer fixture, a saver whose
     ``__eq__`` and ``__bool__`` answer ``True``, and the integer ``1`` — which ``compile()``
     accepts on the four pinned lines (on 1.2.22 its own check compares by equality, read from
-    LangGraph's source), and which ``==`` and a truth test take for ``True`` — are each declined
-    with the reason they had, and nothing records. Then, in the same test, the recorders are
+    LangGraph's source), and which ``==`` and a truth test take for ``True`` — are each declined,
+    the two savers with the reason they had and the integer with the one EX-38 gave a value
+    outside the domain, and nothing records. Then, in the same test, the recorders are
     shown armed: each slot the saver defines records — its ``==`` and truth test, the ``__class__``
     read an ``isinstance`` miss makes through its own attribute access, its ``!=``, hash and
     three renderings, and its ``get_next_version``, which raises; the armed saver's

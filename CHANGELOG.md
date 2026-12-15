@@ -212,8 +212,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first 1.2 snapshot is the baseline such edits are counted from; and the engine names every pair
   whose newer document needs a later version a format migration, so a source edit that adds a
   router whose targets are decided at run time to a 1.0 workflow is reported as a format migration
-  from 1.0 to 1.1 *and* an S move. DEC-45's and DEC-48's disclosed exceptions (the entries below)
-  are counted as such a residual is. Measured with the released `0.2.0` (its wheel from PyPI, one
+  from 1.0 to 1.1 *and* an S move. DEC-45's disclosed exception and the top-level `checkpointer`
+  correction of DEC-44 §3.3 and DEC-48 §3.5 (the entries below; the second is card EX-38's) are
+  counted as such a residual is. Measured with the released `0.2.0` (its wheel from PyPI, one
   environment): for a workflow mounting a compiled graph and one with two all-of barriers, the
   document `0.2.0` writes is byte for byte this release's down-projected to its version. No golden,
   store golden or report member moves.
@@ -311,8 +312,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `builder-codomain`, `builder-keyless`), and every other golden kept its bytes.
   - *Stored snapshots.* Beside a 1.0 or 1.1 snapshot of an unedited source, the re-extraction is a
     format migration (DEC-40 §3.10), recorded as one and counted nowhere since card SD-15 (the
-    entry above); until that card the store counted a managed value an E move and a codomain an S
-    move, and refused a barrier (exit 2) with `gebra diff` reporting a stamp-only move.
+    entry above) — unless the source is also of a shape another entry names a counted move for,
+    such as a top-level `checkpointer` outside LangGraph's domain (card EX-38, below), whose F move
+    is then the pair's residual; until card SD-15 the store counted a managed value an E move and a
+    codomain an S move, and refused a barrier (exit 2) with `gebra diff` reporting a stamp-only
+    move.
 - **The five validators read a document carrying `ir_version` 1.2 members, level by level** (card
   VAL-18; ratified DEC-39 and DEC-40 — PROPERTY-CATALOG-SPEC §0.3's subgraph-levels, barriers,
   `codomain` and managed-value conventions). Where a node carries a mounted graph's level
@@ -819,8 +823,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   saver's `get_next_version`. The gate now tests `True` by identity, as it tests `None` and
   `False`, and reads nothing else of it; its other tests, their order and what each reads are
   unchanged, and every other value it declined is declined with the same reason — a saver of the
-  author's class, one whose `==` and truth test answer `True` among them, and an integer such as
-  `1`, until EX-38 gives a value outside the substrate's domain a reason of its own. No document
+  author's class, one whose `==` and truth test answer `True` among them, and, until card EX-38
+  (below) gave a value outside the substrate's domain a reason of its own, an integer such as
+  `1`. No document
   that extracted before this change moves in its IR or `graph_version`, and no golden file moves.
   What moves in those documents is outside hash scope (IR-SPEC §6.4): **a cross-check you ask for
   is performed** on a graph compiled with `checkpointer=True` and on a parent mounting such a
@@ -841,6 +846,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reads that member from 1.2.19, by LangGraph's source; on 1.0.10 and 1.1.10 neither twin records
   it). A default extraction of a compiled graph with a builder takes no drawing (DEC-47), and its
   document and record do not move.
+
+- **A top-level `checkpointer` outside LangGraph's domain is no longer written as an attached
+  checkpointer, and a compiled graph's document no longer carries an empty `runtime`** (card
+  EX-38; ratified DEC-44 §3.3, DEC-48 §3.5, DEC-49 §3.3). LangGraph's own type for a graph's
+  `checkpointer` is `None`, `True`, `False` or a `BaseCheckpointSaver`, yet `compile()` admits
+  other values — `1` and `0` on every tested langgraph line — and any object can be set on the
+  compiled graph afterwards, and extraction wrote every such value as `runtime.checkpointer:
+  {present: true}`, the document of a graph compiled with `True`. Now such a value is a known
+  field with a value the IR cannot map (INTROSPECTION-SPEC §4.1, §8): the document's `runtime`
+  carries **no `checkpointer` member**, and the extraction carries **one
+  `unsupported-construct`** (`checkpointer-outside-domain` — the construct a mounted graph's
+  level has used since EX-21, above) whose `detail` names the value as that record names it: an
+  `int` or a `str` as itself — not a subclass of either — and anything else by its type
+  (`a builtins:float` for `1.0`, `a decimal:Decimal`), and an integer beyond ±(2**53−1), a string
+  holding a lone surrogate or a class name UTF-8 cannot encode by a description a report can
+  carry; `ir_partial` is true, since at the top level a missing
+  member states nothing. The value is told apart from the domain by identity alone and named
+  without its own code running — the tests arm an object whose comparison, truth, hash, rendering
+  and attribute reads record, whose `__class__` claims a saver class and whose metaclass records,
+  and every value the mounted graph's tests arm, and none records. **A cross-check you ask for**
+  of such a graph, or of a graph mounting one, is declined with a reason naming a value outside
+  the domain — `the compiled graph binds as its checkpointer 1, a value outside the substrate's
+  domain (None, True, False or a BaseCheckpointSaver; DEC-44 §3.3)` — where it named "the
+  user-defined checkpointer builtins:int, whose `get_next_version()` the drawing calls once per
+  write-application"; **a builderless graph holding one is refused** at the object boundary as
+  before, with that reason. A saver of an author's own class keeps that older reason, and `None`,
+  `False` and `True` keep their member and their cross-check. And **no `runtime` that holds no
+  member is written** at the top level, as at a mounted graph's level (DEC-48 §3.5): the compiled
+  path wrote `runtime: {}` for a compiled graph whose `checkpointer` gives no value to read — a
+  subclass whose own `checkpointer` property raises `AttributeError` — where the builder path
+  writes no `runtime`; now both write none, and, as before, no record is written for it.
+
+  **The documents this moves** (EXTRACTOR-API-FREEZE §3's changelog-named correction class — a
+  correction to how extraction reads a construct the format already carries, never an
+  `ir_version` event; the class's "at the same `ir_version` floor" holds where the new document
+  holds no construct `ir_version` 1.2 carries, and not otherwise, as DEC-48 §3.7 says): a graph
+  compiled with a top-level `checkpointer` outside the domain loses
+  its `runtime.checkpointer` member, and its whole `runtime` where nothing else is in it (no
+  interrupt gate, no declared `recursion_limit`) — its document is then the one its builder
+  gives, byte for byte; and a compiled graph whose `checkpointer` gives no value to read loses its
+  `runtime: {}`. Each moves its `graph_version`. So **an unedited workflow of either shape
+  re-extracts to a different document**. Measured with the released `0.2.0` (its wheel from PyPI,
+  one environment: CPython 3.13.18, langgraph 1.3.3), whose document of a graph compiled with
+  `1` or `0` is the one it writes for `True` and whose document of the subclass above carries
+  `runtime: {}`, against this release's extraction of the same sources (CPython 3.13.3,
+  langgraph 1.2.22), classified by this release's `gebra.versioning` and its freshness check: an
+  F move at the same `ir_version` floor, and — for a graph compiled with `1` that also mounts a
+  compiled graph, which `0.2.0` wrote at 1.0 — a format migration from 1.0 to 1.2 whose residual
+  is F (the same sources compiled with `True`: no move, and a pure format migration); the
+  freshness check reports the stored document of each moved shape stale (of the `True` sources,
+  fresh and migrated), so the freshness marker fails on a moved shape until the workflow is
+  re-snapshotted, which records the F move. No golden file moves. **Strict runs:** the new
+  warning is reported wherever extraction warnings are, and moves no exit code, as no extraction
+  warning does: `gebra verify --strict` over a graph compiled with `checkpointer=1` exits 0 before
+  and after this change (measured on one graph).
 
 - **Naming a type and rendering a node or branch name run none of the author's code** (card EX-30;
   PD-067, PD-076; the readings taken at landing are PD-100's). `gebra.extraction.type_identity` —

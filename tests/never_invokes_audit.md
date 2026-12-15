@@ -3278,6 +3278,63 @@ the project's), each on the checkpointer's reason or its refusal; the default tw
 of the values still declined pass before and after (the card's evidence,
 `docs/plan/artifacts/EX-34/` in the maintainers' development-process repository).
 
+### SD-15 — format migrations in the store, the diff, lineage and freshness, and a mounted graph's level counted
+
+No extraction path is added and none is changed, so INTROSPECTION-SPEC §1 rule 4 owes no new
+tripwire and the §1 table no row. The change is data over data: `gebra.versioning` reads two
+validated documents' floors (`lowest_ir_version`), down-projects the newer one through
+`gebra.ir.down_project` (IR-12's helper, unchanged) and cuts per-level slices out of canonical
+views; `gebra.diff.levels` compares each mounted graph's level by the steps the top level was
+compared by — over networkx, which `gebra.diff` already had in reach — and reads `barriers` off
+canonical views; the store writes one more optional row member and a `store_version` stamp; the
+recorder chooses a label; lineage reads the member off `meta.yaml`; freshness picks a fifth state;
+the CLI renders. No attribute of a user object is read. Five surfaces reach WA-07, each with what
+holds it:
+
+- **The live re-snapshot test** (`tests/snapshot/test_format_migration.py`,
+  `test_re_snapshotting_an_unchanged_source_records_a_format_migration`) hands two sentinel
+  workflows — `sentinel_subgraphs.build_direct_mount_parent` and `sentinel_graph.build_barrier_graph`,
+  both already listed by `ss.PARENTS` and `sg.EXTRACTABLE_BUILDERS` and pinned by their arming
+  tests — to `gebra.extract()` and `gebra.snapshot.snapshot()`. An autouse fixture clears
+  `sentinel_graph.TRIPPED` at setup and asserts it empty at teardown; the test asserts it empty
+  after both extractions, then fires, in the same test, the node bodies that very source binds —
+  read off a fresh build of it, one per level it holds (`plan_step` at the top level; for the
+  mounted graph, its child level's `book_leg` too) — each raising `SentinelExecutedError` and
+  recording, before clearing. The never-invokes reader measured the control red when the
+  fixtures' `raiser` is disarmed, and a body run swallowed during extraction red in the test
+  body, at the assertion after both extractions, and again at teardown (pre-review notes
+  `SD-15-never-invokes-1`, finding 1, folded; `-2`, measured).
+- **An in-process `pytester` session** (`tests/cli/test_format_migration_verbs.py`, the freshness
+  gate over a 1.1 head) whose marked function returns a hand-built `WorkflowIR`, which
+  `resolve_ir` takes as it stands — nothing is extracted and the substrate is not imported on that
+  path.
+- **`gebra.diff.levels`** joins the diff closure; it imports `gebra.diff.contracts`, `.models`,
+  `.state`, `.topology`, `gebra.ir.canonical` and `gebra.versioning.models`, all already
+  there. The diff engine's guarded child
+  (`tests/diff/test_workflow.py`) now runs a pure format migration, a migration beside an edit, a
+  pair differing inside a mounted graph's level and a moved `barriers` group under its socket and
+  name-resolution raisers; the version engine's child (`tests/versioning/test_classify.py`) runs the
+  pair predicate, the down-projection and the per-level slices over documents built inline, its
+  report still asserting no `networkx` in that closure, and its run now pinning
+  `PYTHONOPTIMIZE` off as the audit child's does (its new calls sit inside `assert`s); the
+  audit child
+  (`tests/audit/test_freshness.py`) answers `migrated` over a store written through `gebra.store`
+  (the recorder's package would bring the extractor in). Each child's armed control still trips.
+- **The plugin's `migrated` branch** (`src/gebra/pytest_plugin.py`) sits after the unchanged
+  `resolve_ir` → `_freshness_of` and adds a warning, no extraction.
+- **The widened label grammar** (`src/gebra/cli/resolve.py`, `VSFE_PATTERN`, CLI-SPEC §2.2 rule 1):
+  a target matching `^\d+\.\d+\.\d+\.\d+(\+ir\d+\.\d+)?$` is a stored version, resolved by a store
+  read. The reader compared routing under the old and new patterns over 13 hand-picked targets,
+  200,000 random strings and 3,000 strings drawn from the new pattern: the only move is refused →
+  `snapshot`; nothing moves into or out of `extracted` (an import) or `ir-document`.
+
+The documentation examples this card changed or added run under the harness guard: the snapshot
+guide's `a-format-migration` extracts `sentinel_graph.build_barrier_graph` — a builder, so the
+harness's `StateGraph.compile` tripwire is never reached (the direct-mount sample, which compiles
+its child, was tried and refused by that tripwire, and is not used) — and its ledger sweep finds
+`TRIPPED` empty; `a-router-with-no-declared-targets` and `what-the-counters-count` changed only
+their output blocks; `docs/reference/architecture.md::the-public-packages` changed only its counts.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

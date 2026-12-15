@@ -302,7 +302,8 @@ def _step_phrase(step: LineageStep | None) -> str:
     the V.S.F.E grammar on one side. Both render an explicit ``n/a`` naming which (PD-033's
     comparable-vs-not distinction) — never a blank cell. A comparable step spells rises as
     ``+X`` and falls as ``-X`` in label order (the distinct decreased marker), and beside
-    them whether the content moved — two different facts the index states independently.
+    them whether the content moved — two different facts the index states independently —
+    and, where the row records one, the format migration (card SD-15).
     """
     if step is None:
         return "n/a (oldest version)"
@@ -316,6 +317,10 @@ def _step_phrase(step: LineageStep | None) -> str:
     # collision-resistance assumption the model deliberately does not make, so equal digests
     # are stated as exactly that.
     content = "content changed" if step.content_changed else "same digest"
+    if step.format_migration is not None:
+        # The row records a format migration (IR-SPEC §8; card SD-15), named in the one phrase
+        # every surface uses — so "no label movement" beside a changed digest says why.
+        return f"{moved}, {content}, {step.format_migration.phrase()}"
     return f"{moved}, {content}"
 
 

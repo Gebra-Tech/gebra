@@ -27,7 +27,7 @@ from enum import Enum
 from pathlib import Path
 
 from gebra.diff.workflow import WorkflowDiff
-from gebra.versioning.models import Component
+from gebra.versioning.models import Component, FormatMigration
 
 __all__ = [
     "SnapshotAction",
@@ -107,7 +107,9 @@ class SnapshotOutcome:
     Four invariants are enforced here rather than left to the engine, so a hand-built outcome
     cannot say something the engine would never say: an unchanged call names the version it
     found and carries an identical diff; a recorded call against a previous version carries a
-    diff that has changes; and a first snapshot has no previous version and no diff.
+    diff that has changes or is a pure format migration (card SD-15 — the one recording that
+    moves no counter, written under the current counters with a migration suffix); and a
+    first snapshot has no previous version and no diff.
     """
 
     action: SnapshotAction
@@ -138,7 +140,7 @@ class SnapshotOutcome:
                     "could have been diffed against"
                 )
             return
-        if self.diff is None or not self.diff.has_changes:
+        if self.diff is None or not (self.diff.has_changes or self.diff.pure_format_migration):
             raise ValueError(
                 f"recording {self.version!r} over {self.previous!r} means the content "
                 "moved, and the diff it moved by is what the label was derived from"
@@ -148,6 +150,18 @@ class SnapshotOutcome:
     def recorded(self) -> bool:
         """Whether this call wrote a snapshot. ``False`` is the no-op, never a failure."""
         return self.action is SnapshotAction.RECORDED
+
+    @property
+    def format_migration(self) -> FormatMigration | None:
+        """The format migration this call recorded against :attr:`previous`, if any.
+
+        Read off the diff, as :attr:`bump_class` is (IR-SPEC §8; card SD-15): the two floors
+        when the working definition's floor was above the current snapshot's — with an empty
+        :attr:`bump_class` on a pure format migration, whose label is the previous counters
+        with a migration suffix, and the residual's components otherwise. ``None`` for an
+        unchanged call, a first snapshot, and every pair that is no format migration.
+        """
+        return None if self.diff is None else self.diff.format_migration
 
     @property
     def first(self) -> bool:

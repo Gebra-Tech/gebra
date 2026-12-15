@@ -114,10 +114,10 @@ gebra.annotations       58
 gebra.ir                71
 gebra.verify           174
 gebra.snapshot           7
-gebra.store             31
-gebra.versioning        13
+gebra.store             32
+gebra.versioning        20
 gebra.lineage           11
-gebra.diff              34
+gebra.diff              36
 gebra.audit             11
 gebra.report            31
 gebra.display            6
@@ -125,7 +125,7 @@ gebra.testing           29
 gebra.pytest_plugin     36
 gebra.cli                2
                       ----
-exported names         604
+exported names         614
 ```
 
 | Package | What it owns | Where it is documented |

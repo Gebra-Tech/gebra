@@ -92,12 +92,23 @@ never the construct — a hand-authored ``"1.1"`` document with no ``dynamic`` e
 ``"1.0"`` one does (over-stamping is admitted, DEC-34). :func:`gebra.audit.freshness` reads the
 same two documents on the same terms, so the two surfaces answer one question one way.
 
-**A difference in the stamp alone is a format migration, not a workflow one.** IR-SPEC §8
-keeps the two regimes apart and the V.S.F.E label counts only the second, so a working
-definition that differs from the current snapshot in ``ir_version`` and nothing else — an
+**A difference in the stamp alone is not a workflow change.** IR-SPEC §8 keeps the two
+regimes apart and the V.S.F.E label counts only the second, so a working definition that
+differs from the current snapshot in ``ir_version`` and nothing else, at equal floors — an
 over-stamped twin of stored content — moves the digest and no counter. That is reported as
 ``no-version-movement``, naming the stamp, rather than recorded under a label that would have
-to be the current one (:func:`_bumped`).
+to be the current one (:func:`_label`).
+
+**A format migration is recorded as one** (IR-SPEC §8, ratified DEC-39 §3.7; card SD-15).
+When the working definition's floor — the lowest ``ir_version`` its constructs require — is
+above the current snapshot's, the pair is a format migration and the diff classifies its
+residual. An empty residual (re-extracting an unchanged source that gained a mounted child's
+level, a barrier, a router's codomain or a managed Σ entry) is written under the current
+counters with the migration suffix — ``1.3.2.0`` → ``1.3.2.0+ir1.2``, no counter bumped — and
+its history row records the two floors (:class:`~gebra.store.models.FormatMigrationRecord`); a
+non-empty residual bumps what it moves, and its row records the migration as well. The
+snapshot it follows is never rewritten: the store is append-only. The outcome names the
+migration (:attr:`~gebra.snapshot.models.SnapshotOutcome.format_migration`).
 
 **WA-07.** This is the first module outside :mod:`gebra.extraction` that hands a *live* object
 to the extractor, so it inherits the never-invokes obligation rather than the weaker
@@ -125,8 +136,13 @@ from gebra.snapshot.models import (
     SnapshotErrorReason,
     SnapshotOutcome,
 )
-from gebra.store.models import ExtractedFrom, Snapshot, format_timestamp
-from gebra.versioning.models import Version, VersionFormatError
+from gebra.store.models import ExtractedFrom, FormatMigrationRecord, Snapshot, format_timestamp
+from gebra.versioning.models import (
+    Version,
+    VersionFormatError,
+    migration_label,
+    parse_store_label,
+)
 
 if TYPE_CHECKING:
     import os
@@ -250,7 +266,9 @@ def record(
         ValueError: if the IR repeats a node id (IR-SPEC §2.1, ratified DEC-22) or is stamped
             below the ``ir_version`` its constructs require (§2.5 note 7, DEC-34) — refused on
             every path, the first snapshot of an empty store included, for a model built past
-            validation.
+            validation — or if it forms a format-migration pair with the current snapshot and
+            its down-projection would leave no node (DEC-43 §3.6: a hand-built document whose
+            every node lies beneath a non-root ``assign``/``each`` frame has no residual).
         pydantic.ValidationError: if ``source`` is the empty string, which the store model
             refuses; absence of a source is not spellable here, since extraction always knows
             one.
@@ -362,15 +380,26 @@ def _record(
         )
 
     if current is None:
-        version, diff = Version.initial(), None
+        label, diff = str(Version.initial()), None
     else:
         diff = workflow_diff(current, ir)
-        version = _bumped(current.version, diff, stamp_only=current.ir.ir_version != ir.ir_version)
+        label = _label(current.version, diff)
 
-    written = store.write(Snapshot.of(ir, version=str(version), extracted_from=provenance()))
+    migration = None if diff is None else diff.format_migration
+    written = store.write(
+        Snapshot.of(ir, version=label, extracted_from=provenance()),
+        format_migration=None
+        if migration is None
+        else FormatMigrationRecord.model_validate(
+            {
+                "from_ir_version": migration.from_ir_version,
+                "to_ir_version": migration.to_ir_version,
+            }
+        ),
+    )
     return SnapshotOutcome(
         action=SnapshotAction.RECORDED,
-        version=str(version),
+        version=label,
         graph_version=digest,
         path=written,
         previous=None if current is None else current.version,
@@ -416,7 +445,7 @@ def _refuse_ineligible(eligibility: RunReport | None, digest: str) -> None:
         )
 
 
-def _bumped(current_label: str, diff: WorkflowDiff, *, stamp_only: bool) -> Version:
+def _label(current_label: str, diff: WorkflowDiff) -> str:
     """The label a changed workflow gets, from the store's current one and the diff.
 
     Two refusals rather than a guess. A current label outside the V.S.F.E grammar has no
@@ -425,15 +454,25 @@ def _bumped(current_label: str, diff: WorkflowDiff, *, stamp_only: bool) -> Vers
     has to say so rather than start a second numbering beside it. And a bump class that
     selects nothing while the digest moved would produce the *current* label for content the
     store does not hold under it. The diff engine's completeness property says that cannot
-    happen on a document it accepts **except in one case it names**: the three component
-    slices cover the whole hash scope but ``ir_version``, which IR-SPEC §8 puts in the other
-    migration regime, so a working definition that differs from the current snapshot in its
-    stamp alone (``stamp_only``) moves the digest and no counter. That case is reported as
-    what it is; any other empty bump class is the completeness premise failing loudly instead
-    of writing a label that means something else.
+    happen on a document it accepts **except in two cases it names**, and each is answered as
+    what it is:
+
+    * **a pure format migration** (IR-SPEC §8, ratified DEC-39 §3.7; card SD-15) — the newer
+      document's floor is above the stored one's and its down-projection leaves no residual.
+      It is *recorded*, "as a format migration — the V.S.F.E label does not bump": the
+      counters stay the current ones and the label gains the migration suffix
+      (:func:`~gebra.versioning.models.migration_label`, ``1.3.2.0+ir1.2``), so the migrated
+      document has a file of its own and the one it migrates is never rewritten (PD-012);
+    * **the stamp-only pair** — a working definition that differs from the current snapshot in
+      its ``ir_version`` stamp alone, at equal floors. It is refused as
+      ``no-version-movement`` (PD-059 D7b): no counter moves and no format moved either.
+
+    Any other empty bump class is the completeness premise failing loudly instead of writing a
+    label that means something else. A current label that itself carries a migration suffix
+    is bumped from its counters (:func:`~gebra.versioning.models.parse_store_label`).
     """
     try:
-        base = Version.parse(current_label)
+        base, _migrated_to = parse_store_label(current_label)
     except VersionFormatError as exc:
         raise SnapshotError(
             f"the store's current version is {current_label!r}, which is not a V.S.F.E "
@@ -442,24 +481,26 @@ def _bumped(current_label: str, diff: WorkflowDiff, *, stamp_only: bool) -> Vers
             reason=SnapshotErrorReason.UNVERSIONABLE_CURRENT,
         ) from exc
     bumped = diff.bump(base)
-    if bumped == base and stamp_only:
+    if bumped != base:
+        return str(bumped)
+    if diff.pure_format_migration and diff.format_migration is not None:
+        return migration_label(base, diff.format_migration.to_ir_version)
+    if diff.stamp_only:
         raise SnapshotError(
             f"the working definition differs from {current_label!r} in its ir_version stamp "
             "and in nothing else, so no V.S.F.E counter moves and no label can be assigned to "
-            "it: a change to the IR format is a format migration, not a workflow migration "
-            "(IR-SPEC §8 — two regimes, never conflated), and the label counts only the "
-            "second. The store keeps the snapshot it holds; nothing was recorded",
+            "it: a stamp change at equal floors is neither a format migration nor a workflow "
+            "migration (IR-SPEC §8 — two regimes, never conflated), and the label counts "
+            "only the second. The store keeps the snapshot it holds; nothing was recorded",
             reason=SnapshotErrorReason.NO_VERSION_MOVEMENT,
         )
-    if bumped == base:
-        raise SnapshotError(
-            f"the working definition differs from {current_label!r} but the diff selected no "
-            "V.S.F.E component, so no label can be assigned to it; this is a defect in the "
-            "diff engine's coverage of the hash scope, not a workflow that cannot be "
-            "versioned",
-            reason=SnapshotErrorReason.NO_VERSION_MOVEMENT,
-        )
-    return bumped
+    raise SnapshotError(
+        f"the working definition differs from {current_label!r} but the diff selected no "
+        "V.S.F.E component, so no label can be assigned to it; this is a defect in the "
+        "diff engine's coverage of the hash scope, not a workflow that cannot be "
+        "versioned",
+        reason=SnapshotErrorReason.NO_VERSION_MOVEMENT,
+    )
 
 
 def _provenance(

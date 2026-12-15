@@ -312,9 +312,11 @@ model invariants, not this document's rules.
 Every verb that takes a subject takes it as a positional `TARGET`. The mode is read off the
 target's own grammar, in this order, and the three grammars are disjoint:
 
-1. **V.S.F.E label** — four dot-separated ASCII decimal components, matching
-   `^\d+\.\d+\.\d+\.\d+$` (`gebra.versioning.Version`). → `snapshot` mode, resolved against the
-   store of §2.5. Example: `1.4.2.0`.
+1. **V.S.F.E label** — four dot-separated ASCII decimal components (`gebra.versioning.Version`),
+   optionally followed by the format-migration suffix `+ir<major>.<minor>` a store label carries
+   when its snapshot records a pure format migration (`gebra.versioning.migration_label`; amended
+   at SD-15 — §7's note), matching `^\d+\.\d+\.\d+\.\d+(\+ir\d+\.\d+)?$`. → `snapshot` mode,
+   resolved against the store of §2.5. Examples: `1.4.2.0`, `1.4.2.0+ir1.2`.
 2. **IR document** — a target whose suffix is one of `gebra.ir.YAML_SUFFIXES` or
    `gebra.ir.JSON_SUFFIXES` (`.yaml`, `.yml`, `.json`). → `ir-document` mode. Example:
    `build/travel-booking.ir.yaml`. The suffix decides, and nothing sniffs content — the same
@@ -469,7 +471,7 @@ not an omission: that verb cannot return that code.
 |---|---|---|---|
 | `verify` | `gate.outcome` is `pass` or `pass-with-notes` — no FATAL/ERROR finding, and no strict promotion | `gate.outcome` is `fail` — at least one FATAL or ERROR finding, or at least one WARNING-grade record promoted by the strict policy (§3.3) | `gate.outcome` is `tool-error` — any row of §2.6; the run report carries `error.stage` and no outcomes |
 | `snapshot` | the store call completed: a snapshot was recorded, or SD-03's policy recorded nothing because nothing moved | recording was refused because the run was not snapshot-eligible — `gate.snapshot_eligible` is `false` which, for a run that reached a verdict, is `counts.fatal > 0` (§0.2: a FATAL means no snapshot is recorded; the field's full derivation is REPORT-FORMAT-SPEC §2.5's) | subject resolution failed (§2.6), the run that decides eligibility reached no verdict (any tool-error stage, §2.6), or the store refused the write (`StoreError`) |
-| `diff` | the comparison completed — by default whether or not anything moved; and, with or without `--exit-code`, when the two sides differ in their `ir_version` stamp alone (no content differs and no counter moves — §4.3, PD-059 D7b) | **only with `--exit-code`**: the comparison completed and the two sides differ in content (`WorkflowDiff.has_changes`). A difference signal, never a verdict — §4.3; a stamp-only pair is not a difference | either side failed to resolve (§2.6), a stored snapshot failed its digest check, or the engine found neither a delta nor a stamp move for two differing digests — a coverage defect in the diff engine, reported on stderr per §3.4 and never as a clean run, with or without `--exit-code` |
+| `diff` | the comparison completed — by default whether or not anything moved; and, with or without `--exit-code`, when the two sides differ in their `ir_version` stamp alone (no content differs and no counter moves — §4.3, PD-059 D7b) or are a format migration with nothing else moved (§4.3, SD-15) | **only with `--exit-code`**: the comparison completed and the two sides differ in content (`WorkflowDiff.has_changes`). A difference signal, never a verdict — §4.3; a stamp-only pair and a pure format migration are not a difference | either side failed to resolve (§2.6), a stored snapshot failed its digest check, the engine refused the pair (a format migration whose down-projection leaves no node — DEC-43 §3.6), or the engine found neither a delta nor a stamp move nor a format migration for two differing digests — a coverage defect in the diff engine, reported on stderr per §3.4 and never as a clean run, with or without `--exit-code` |
 | `display` | the diagram was emitted | *never* — `display` reaches no verdict and reports no difference | the subject failed to resolve (§2.6), or an overlay report was refused (§4.4) |
 | `history` | the history was listed, including an empty history from a store that does not exist | *never* — a listing is not a verdict | the store index was unreadable, or a window argument named a version the history does not hold |
 
@@ -694,10 +696,23 @@ and in nothing else — an over-stamped twin of the same content, admitted by IR
 (DEC-34) — have different digests and an empty bump class: `ir_version` is inside the digest
 and outside every V.S.F.E slice (IR-SPEC §8, "two migration regimes, never conflated"). The
 verb renders the header (bump class `none`) and then one line, `only the ir_version stamp
-moved: 1.0 -> 1.1 — no content differs and no V.S.F.E counter moves (IR-SPEC §8: a format
-migration, not a workflow migration)`, and exits `0` with or without `--exit-code`: no content
+moved: 1.0 -> 1.1 — no content differs and no V.S.F.E counter moves (IR-SPEC §8: a stamp
+change at equal floors, neither a format migration nor a workflow migration)` (the parenthesis
+reworded at SD-15 — §7's note), and exits `0` with or without `--exit-code`: no content
 differs, so there is no difference to signal (§3.2's `diff` row; PD-059 D7b as ratified — until
 its close-out this pair was an unhandled exception, §3.4).
+
+**A format migration is named, and so is each mounted graph's level** (SD-15 — §7's note). When
+the after side needs a later `ir_version` than the before side (IR-SPEC §8's format-migration
+pair, read by floor, never by stamp), the engine compares the after side down-projected to the
+before side's version, and the verb renders one line in the phrase every surface uses —
+`format migration: ir_version 1.1 -> 1.2` — after the header. When that comparison finds
+nothing, the line says so and the run exits `0` with or without `--exit-code`, as for the
+stamp-only pair; when it finds something, the sections below the line are what it found, and
+`--exit-code` exits `1`. A node whose `barriers` groups moved renders in its level's topology
+section; a node carrying a mounted graph's level (`subgraph`) whose level differs gets a section
+of its own, `child level of node <id>`, with that level's counters and its own topology, contract
+and state sections, nested levels after it.
 
 **The deferred-P-12 marker is rendered honestly.** Every `WorkflowDiff` carries
 `EVOLUTION_SAFETY_DEFERRED` — the property registry's `not_implemented("evolution-safety")`
@@ -1300,6 +1315,33 @@ verb, flag, stream and exit-code rule: no member joins the report, and the human
 renderings, which carry no `report_format`, are byte for byte what they were. **Why.** DEC-35
 §3.3 has the release bump the format only if a member moves, and names this one; it moved at
 IR-09, which opened no row, so the bump is taken late, on a card of its own.
+
+**SD-15 (re-extraction under `ir_version` 1.2 is a format migration) — landed 2026-12-15**, a
+post-final landing note under §6 item 3 of the promotion record (a card plus a note here). **What
+moved.** One contract and three verbs' output. *The contract:* §2.2 rule 1 reads a V.S.F.E label
+optionally followed by a format-migration suffix, `+ir<major>.<minor>` (`1.2.3.3+ir1.2`) — the
+label the store gives a snapshot that records a pure format migration under the stored counters
+(IR-SPEC §8: "the V.S.F.E label does not bump"; PD-012: a label is a file name, so the migrated
+document needs one of its own). No IR suffix and no import reference matches the suffixed form,
+so the three grammars stay disjoint, and every verb that resolves a stored version resolves it.
+*The output:* `gebra diff` renders a format-migration pair — the after side needing a later
+`ir_version` than the before side — with one line in the phrase every surface uses,
+`format migration: ir_version 1.1 -> 1.2`, and exits `0` with or without `--exit-code` when
+nothing else differs once the after side is read at the before side's version; with a residual it
+renders the residual's sections below that line and `--exit-code` exits `1`. It renders a moved
+`barriers` group in the topology section and a `child level of node <id>` section per mounted
+graph whose level differs (§4.3). `gebra snapshot` records such a pair rather than refusing it
+(exit `0`, `recorded 1.2.3.3+ir1.2`, a `moved` line naming the migration), and `gebra history`'s
+step cell names it. The stamp-only line's parenthesis now reads "a stamp change at equal
+floors, neither a format migration nor a workflow migration" (§4.3), since IR-SPEC §8 as
+amended has that pair "not a migration". **What stayed.** Every verb, flag and stream; §3.2's
+exit codes — a pure
+format migration joins the stamp-only pair as a `diff` exit `0`, and the coverage-defect residue
+§3.4 names is still exit `2`, now with "nor a format migration" in its definition; every CLI
+golden's bytes. **Why.** IR-SPEC §8 (ratified DEC-39 §3.7, DEC-40 §3.7): "the store, the diff,
+lineage and the freshness audit record it as a format migration"; DEC-39 §4 has the S/F/E slices
+descend into each mounted graph's level, so two 1.2 documents that differ only inside one are
+classified, never refused as a coverage defect (PD-104 §3.2 measured that refusal).
 
 ---
 

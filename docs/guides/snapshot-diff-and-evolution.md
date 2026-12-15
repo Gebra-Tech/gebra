@@ -169,16 +169,15 @@ router with an empty `path_map`, or a node whose `destinations=` holds a dict ke
 `deque` or a type extraction does not read, extracts with an edge the earlier releases did not
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
 S move; the CHANGELOG entry names the shapes). Such a re-snapshot records
-that S move once. EX-23's is another: a workflow with a managed value (a prebuilt agent's
-`remaining_steps`, for one) now carries it as a state entry, and one whose router's `Literal`
-hint differs from its `path_map` carries the hint as the edge's `codomain`, so beside an earlier
-release's snapshot the re-snapshot records an E or an S move. A graph mounted as a node, and an
-all-of barrier carried on its target node's `barriers`, are cases this release does not record:
-extraction now writes the mounted graph's nodes and edges, and the barrier's groups, which move
-the digest and no counter. So where the stored snapshot is an earlier release's, `gebra
-snapshot` refuses the unedited workflow's re-snapshot, with exit `2`; and it refuses the same way
-an edit made inside the mounted graph alone. The counters and the diff below read the document's
-top level, less a node's `barriers`.
+that S move once. `ir_version` 1.2 is the other kind: a graph mounted as a node, an all-of
+barrier carried on its target node's `barriers`, a managed value (a prebuilt agent's
+`remaining_steps`, for one) carried as a state entry, and a router's `Literal` hint that differs
+from its `path_map`, carried as the edge's `codomain`, are written by this release and by no
+earlier one, so an unedited workflow holding one re-extracts to a different document. Beside an
+earlier release's snapshot that pair is a **format migration**, not a change: no counter moves,
+and the re-snapshot is recorded as one (the section [A format migration](#a-format-migration)
+below shows it). The counters and the diff below read every level of a document — a mounted
+graph's level as well as the top level.
 
 The digest is a content hash of the core IR and of nothing else — the envelope that carries
 the label and the provenance is outside the scope, which is why the recomputed digest above
@@ -217,11 +216,13 @@ edges                S
 nodes                S F
 nodes.id             S F
 nodes.annotations    F
+nodes.barriers       S
+nodes.subgraph       S F E
 state                E
 runtime              F
 ```
 
-Four rows repay a second look.
+Six rows repay a second look.
 
 **`nodes` moves S *and* F.** A node's id is its presence in the topology and the key its
 contract hangs from, so adding, removing or renaming one moves both counters. A rename is the
@@ -238,6 +239,16 @@ the contract content. One consequence is worth carrying: P-02's three witness fo
 share a counter. A bounded-counter guard lives in `edges[].condition` and moves S; a
 `recursion_limit` and a node's `variant` annotation both live under F. No single counter can be
 read as "the witnesses moved".
+
+**`nodes.barriers` is S.** An all-of barrier is what a node waits on before it runs — every
+member of a group must have written — so it is wiring, and adding, dropping or regrouping one
+moves S, as an edge does.
+
+**`nodes.subgraph` is a whole level.** A graph mounted as a node is carried under that node as a
+document of its own level, and every path beneath it counts as the same path counts at the top
+level: its topology moves S, its contracts and its own `runtime` move F, its state schema moves
+E. The row for the member as a whole names all three because a mounted graph arriving or
+leaving can move each; one with no state schema anywhere inside it moves S and F only.
 
 **`ir_version` moves nothing.** A change to the IR *format* is a different kind of migration
 from a change to a workflow, and a V.S.F.E label counts the second.
@@ -601,6 +612,10 @@ router — extracts as a `dynamic` edge and stamps the document `ir_version: 1.1
 shows one being extracted and verified. Such an edge carries no `to` and no `path_map`, and a
 diff says so rather than dropping it or inventing a target. Here is the same three-node
 workflow twice: once with `plan -> book_leg` declared, once with `plan` dispatching dynamically.
+The second needs `ir_version` 1.1 where the first needs 1.0, so the diff also names the pair a
+format migration (the [section on it](#a-format-migration) says how such a pair is compared);
+nothing about the `dynamic` edge is read away at 1.0, so the edge is still the change it reports
+and S still moves.
 
 <!-- gebra:example id=a-router-with-no-declared-targets -->
 ```python
@@ -649,6 +664,10 @@ workflow diff
                           it has no validator in this release
                           No verdict was reached — this is not a pass.
                           the bump class names moved counters, never safety
+
+format migration: ir_version 1.0 -> 1.1 — and a workflow change: the deltas 
+below are what differs once the after side is read at ir_version 1.0 (IR-SPEC 
+§8)
 
 topology
   ~ node book_leg — its edges moved; the node itself persists
@@ -913,27 +932,99 @@ working definition: v7-witness-removed
   the working definition is not the snapshot the store holds — it changed and was not re-snapshotted
 ```
 
-It answers in four states rather than two — fresh, stale, a store holding nothing at all, which
-is a different event and does not want the same words, and `restamped`: a working definition
-that is the stored content under another `ir_version` stamp. That last one is not stale — the
-stamp is inside the digest but outside every counter, so nothing the counters count moved and
-the recorder refuses to record it — and the outcome says so, names both stamps, and prescribes
-the remedy the recorder honours: re-stamp the working definition to the stored stamp, or record
-it after a real change (leading with whichever the direction admits — an extraction never
-over-stamps, so a stored snapshot that carries the higher stamp cannot be matched by
-re-extracting). In CI the `gebra_freshness` item passes on it and surfaces that summary as a
-warning, for the same reason `gebra diff --exit-code` exits `0` on the pair: no counter moves on
-it. Two such pairs are more than a stamp. Extraction now writes a mounted graph's nodes and
-edges, and an all-of barrier's groups on its target node, at `ir_version` 1.2; neither moves a
-counter, so a workflow otherwise as recorded answers `restamped` beside a 1.0 or 1.1 snapshot
-whether or not the mounted graph, or a barrier's grouping, was edited. Re-stamping is no remedy
-there, because that document cannot be stamped lower; recording it after the top level changes
-is. A stale outcome names which of S, F and E moved and stops there; it grades nothing.
+It answers in five states rather than two — fresh, stale, a store holding nothing at all, which
+is a different event and does not want the same words, `restamped` and `migrated`. `restamped`
+is a working definition that is the stored content under another `ir_version` stamp. It is not
+stale — the stamp is inside the digest but outside every counter, so nothing the counters count
+moved and the recorder refuses to record it — and the outcome says so, names both stamps, and
+prescribes the remedy the recorder honours: re-stamp the working definition to the stored stamp,
+or record it after a real change (leading with whichever the direction admits — an extraction
+never over-stamps, so a stored snapshot that carries the higher stamp cannot be matched by
+re-extracting). `migrated` is a working definition that is a format migration of the stored one
+— the pair of the next section — and differs from it in nothing once read at the lowest
+`ir_version` the stored document's constructs require. It is not stale either: no counter moves, and the remedy is a
+re-snapshot, which records the migration. In CI the `gebra_freshness` item passes on both and
+surfaces the summary as a warning, for the same reason `gebra diff --exit-code` exits `0` on
+those pairs: nothing a counter counts differs. An edit inside
+a mounted graph, between two documents that both carry its level, is a change like any other:
+`stale`, naming the counters it moves, and the recorder records it. A stale outcome names which of
+S, F and E moved and stops there; it grades nothing.
 
 In CI this runs through the pytest plugin as `@pytest.mark.gebra_freshness`, which fails its
 item when the store has fallen behind, or as the `gebra_freshness` fixture when you would rather
 assert on the outcome yourself. [The pytest plugin and CI gating](pytest-plugin-and-ci-gating.md)
 is where that marker sits in a workflow.
+
+## A format migration
+
+A release that writes a later `ir_version` re-extracts some unedited workflows to a different
+document. The store below holds what a release before this one wrote of a workflow whose
+`summarize_step` and `review_step` each wait for both `plan_step` and `act_step` (two all-of
+barriers, `add_edge([...], node)`): the edges and no group, at `ir_version` 1.0 — computed here
+as this release's document read at 1.0. The same workflow is then checked and re-snapshotted:
+
+<!-- gebra:example id=a-format-migration -->
+```python
+from datetime import datetime, timezone
+from pathlib import Path
+
+from gebra import extract
+from gebra.audit import freshness
+from gebra.cli import main
+from gebra.ir.models import down_project, lowest_ir_version
+from gebra.snapshot import record_document, snapshot
+from gebra.store import SnapshotStore
+from tests.sample_workflows.sentinel_graph import build_barrier_graph as build
+
+store = SnapshotStore(Path(".gebra"))
+pinned = datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc)
+
+earlier = down_project(extract(build()).ir, "1.1")
+earlier = earlier.model_copy(update={"ir_version": lowest_ir_version(earlier)})
+record_document(earlier, store=store, source="an earlier release", extracted_at=pinned)
+
+check = freshness(extract(build()).ir, store=store)
+print(f"freshness {check.state.value}, counters moved: {list(check.moved)}")
+outcome = snapshot(build(), store=store, source="barriers:build", extracted_at=pinned)
+migration = outcome.format_migration
+print(f"recorded  {outcome.version} after {outcome.previous}")
+print(f"          {migration.phrase() if migration else 'no format migration'}")
+print(f"files     {sorted(path.name for path in store.snapshots_dir.iterdir())}")
+print()
+exit_code = main(["history", "--store", ".gebra"])
+```
+
+<!-- gebra:output id=a-format-migration -->
+```text
+freshness migrated, counters moved: []
+recorded  1.0.0.0+ir1.2 after 1.0.0.0
+          format migration: ir_version 1.0 -> 1.2
+files     ['1.0.0.0+ir1.2.yaml', '1.0.0.0.yaml']
+
+history of .gebra — 2 versions; current 1.0.0.0+ir1.2
+
+  #  version        graph_version     created               step
+  0  1.0.0.0        sha256:b0419e...  2026-12-15T09:00:00Z  n/a (oldest version)
+* 1  1.0.0.0+ir1.2  sha256:9c2eb4...  2026-12-15T09:00:00Z  no label movement, 
+content changed, format migration: ir_version 1.0 -> 1.2
+```
+
+The freshness check answers `migrated`, not `stale`: read at the lowest `ir_version` the
+stored document's constructs require, the working definition differs from it in nothing, so
+in CI the
+`gebra_freshness` item passes with a warning carrying the same summary. The re-snapshot is recorded under the stored label's counters with a `+ir1.2`
+suffix — no counter moves, the stored `1.0.0.0` file is never rewritten, and the history row
+records the two `ir_version`s. `gebra diff` between the two names the pair in the same phrase
+and exits `0`, with or without `--exit-code`.
+
+What makes that the answer is how such a pair is compared: the newer document is read at the
+older one's `ir_version` first — the mounted graph's level, a barrier, a router's `codomain` and
+a managed state entry are removed, since the older format carried none of them — and only what
+is left is counted. An edit made at a level the older document carried, beside the migration,
+is counted as it always is and the migration is named beside it. An edit made *inside* the
+mounted graph since that earlier snapshot is not reported, because the older document carried
+the graph as one node; from the first `1.2` snapshot on, such edits are diffed and counted like
+any other.
 
 ## The history, and the two questions it answers
 

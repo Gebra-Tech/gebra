@@ -354,7 +354,22 @@ def _outcome_lines(outcome: SnapshotOutcome) -> list[Text]:
         return lines
     assert outcome.previous is not None and outcome.diff is not None  # SnapshotOutcome invariant
     lines.append(kv("previous", outcome.previous))
-    lines.append(kv("moved", _bump_phrase(outcome.bump_class)))
+    migration = outcome.format_migration
+    if migration is not None and not outcome.bump_class:
+        # A pure format migration (IR-SPEC §8; card SD-15): recorded under the previous
+        # counters with a migration suffix, no counter moved — named in the one phrase every
+        # surface uses, never as an empty "moved" line.
+        lines.append(kv("moved", f"no V.S.F.E counter — {migration.phrase()} (IR-SPEC §8)"))
+    else:
+        lines.append(kv("moved", _bump_phrase(outcome.bump_class)))
+        if migration is not None:
+            lines.append(
+                kv(
+                    "beside",
+                    f"{migration.phrase()} — the counters above are what moved once the "
+                    f"definition is read at ir_version {migration.from_ir_version} (IR-SPEC §8)",
+                )
+            )
     marker = outcome.diff.evolution_safety
     # The §4.2 marker fact set: property id + slug, the not-checked wording, the status — and
     # why it answered and that it is not a pass, in the registry's words (DEC-35 §3.1 names

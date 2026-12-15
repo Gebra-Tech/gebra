@@ -264,7 +264,7 @@ that verb cannot return that code.
 |---|---|---|---|
 | `verify` | the gate passed — no FATAL or ERROR finding, and no strict promotion | the gate failed — a FATAL or ERROR finding, or a WARNING promoted by a strict policy | no verdict was reached: the subject would not resolve, extraction was refused, the document did not validate, or a validator was missing |
 | `snapshot` | the store call completed — a snapshot was recorded, or nothing moved and nothing was recorded | recording was refused because the run that decides eligibility carried a FATAL finding | the subject would not resolve, the eligibility run reached no verdict, or the store refused the write |
-| `diff` | the comparison completed, whether or not anything moved — a pair differing in its `ir_version` stamp alone is exit `0` too, with or without `--exit-code` | **only with `--exit-code`**: the comparison completed and the two sides differ in content the diff reads | either side would not resolve, a stored snapshot failed its digest check, or the engine found neither a delta nor a stamp move for two differing digests — a build defect, reported on stderr and never as a clean run |
+| `diff` | the comparison completed, whether or not anything moved — a pair differing in its `ir_version` stamp alone, and a format migration with nothing else moved, are exit `0` too, with or without `--exit-code` | **only with `--exit-code`**: the comparison completed and the two sides differ in content the diff reads | either side would not resolve, a stored snapshot failed its digest check, the engine refused the pair, or it found neither a delta nor a stamp move nor a format migration for two differing digests — a build defect, reported on stderr and never as a clean run |
 | `display` | the diagram was emitted | *never* — `display` reaches no verdict and reports no difference | the subject would not resolve, or an overlay report was refused |
 | `history` | the history was listed, including an empty history from a store that does not exist | *never* — a listing is not a verdict | the store index was unreadable, or a window argument named a version the history does not hold |
 
@@ -355,10 +355,8 @@ different reasons.
   report it. A crash is not a finding and is never presented as a clean run.
 - **A build defect a verb detects is exit `2` too**, with the fact on stderr and the same
   invitation, minus the traceback. The one named case: `gebra diff` over two documents whose
-  digests differ while the engine reports neither a delta nor an `ir_version` stamp move — a
-  coverage defect in the diff engine, guarded rather than assumed away. Two documents that differ
-  only inside a graph mounted as a node reach it, because in this release the diff does not read
-  that level; that pair needs no bug report, and `gebra snapshot` refuses it with exit `2` too.
+  digests differ while the engine reports neither a delta, nor an `ir_version` stamp move, nor a
+  format migration — a coverage defect in the diff engine, guarded rather than assumed away.
   `--exit-code` does not turn it into a `1`: no comparison was reached.
 - **An `--output` file that cannot be written is exit `2`**, naming the path. The run may have
   reached a verdict, but the artifact was not delivered where you asked; it is not rerouted to
@@ -866,12 +864,20 @@ changed. An edge line names its route as `source -> target [kind]`; a `dynamic` 
 a source whose targets the definition does not declare in a form extraction reads, a router or,
 since DEC-45, a node (`ir_version` 1.1) — has no target, and
 its line says `(targets not statically known)` in that position rather than leaving it blank
-(a changed `dynamic` line carries the guard alone). One pair renders no section at all and is
-still not "nothing moved": two documents that differ in their `ir_version` stamp and in nothing
-else print one line saying so — the stamp is inside the digest and outside every counter — and
-exit `0` even under `--exit-code`, because, the stamp aside, nothing the diff reads differs. It
-does not read the nodes and edges of a graph mounted as a node, so a 1.0 or 1.1 document beside the 1.2 extraction
-of the same workflow prints that line even after an edit inside the mounted graph.
+(a changed `dynamic` line carries the guard alone). A node's moved all-of `barriers` groups show
+in the topology section, and a graph mounted as a node, where both sides carry its own nodes and
+edges (`ir_version` 1.2), gets a section of its own — `child level of node <id>`, with the
+counters it moves — so an edit inside it is a change like any other. Two pairs render no section
+at all and are still not "nothing moved". Two documents that differ in their `ir_version` stamp
+and in nothing else print one line saying so — the stamp is inside the digest and outside every
+counter — and exit `0` even under `--exit-code`, because, the stamp aside, nothing the diff reads
+differs. And a **format migration** — the after side needs a later `ir_version` than the before
+side, as the 1.2 extraction of a workflow beside a 1.0 or 1.1 snapshot of it does — prints one
+line in the phrase every surface uses, `format migration: ir_version 1.1 -> 1.2` with the two
+versions, and exits `0` even under `--exit-code` when that is all: the after side is compared
+once it is read at the before side's `ir_version`, and nothing else differed. When something
+else did, the sections below that line are what differs at that `ir_version`, and
+`--exit-code` exits `1`.
 
 **No diff is labelled safe or breaking, on any surface, at any severity.** Classifying an
 evolution step is property P-12 `evolution-safety`, which has no validator in this release; the

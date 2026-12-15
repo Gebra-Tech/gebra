@@ -28,6 +28,13 @@ only truncation direction that makes sense for a log that grows at one end. What
 window, ``total``, ``omitted_before``, ``omitted_after`` and every absolute ``index`` ride
 along, so a page never reads as the whole store.
 
+**A format migration is listed as one** (IR-SPEC §8; card SD-15). A row the recorder wrote for
+a format-migration pair carries the two floors, and its step reports them
+(:attr:`~gebra.lineage.models.LineageStep.format_migration`) beside a changed digest and — for a
+pure migration, whose label is the previous counters with a ``+ir<minor>`` suffix — an empty
+bump class; :func:`compare` over two such versions returns a diff whose ``format_migration``
+names the pair and whose deltas are its residual.
+
 **Nothing here grades a change.** A step says which counters moved; :func:`compare` returns a
 :class:`~gebra.diff.workflow.WorkflowDiff`, which carries the property registry's own
 deferred-P-12 marker in the slot where a safe/breaking classification would sit (its
@@ -54,7 +61,12 @@ from gebra.diff.workflow import WorkflowDiff, workflow_diff
 from gebra.lineage.models import Lineage, LineageEntry, LineageStep
 from gebra.store.models import SnapshotRecord
 from gebra.store.store import SnapshotStore
-from gebra.versioning.models import Component, Version, VersionFormatError
+from gebra.versioning.models import (
+    Component,
+    FormatMigration,
+    VersionFormatError,
+    parse_store_label,
+)
 
 __all__ = [
     "LineageError",
@@ -193,6 +205,9 @@ def compare(store: SnapshotStore, before: str, after: str) -> WorkflowDiff:
         StoreError: ``unsafe-version``, ``snapshot-missing``, ``snapshot-unreadable``,
             ``version-mismatch`` or ``digest-mismatch`` for either side.
         CanonicalizationError: if a stored IR has no canonical form.
+        ValueError: if the two versions form a format-migration pair whose newer document's
+            down-projection would leave no node (DEC-43 §3.6) — refused by the diff engine
+            rather than compared, with the helper's message.
     """
     return workflow_diff(store.read(before), store.read(after))
 
@@ -230,13 +245,20 @@ def _entry(rows: tuple[SnapshotRecord, ...], index: int, *, current: str | None)
 
 
 def _step(before: SnapshotRecord, after: SnapshotRecord) -> LineageStep:
-    """The step between two neighbouring history rows — labels compared, digests compared."""
+    """The step between two neighbouring history rows — labels compared, digests compared,
+    and the format migration the later row records, if any (card SD-15)."""
     bump_class, decreased = _label_delta(before.version, after.version)
+    migration = after.format_migration
     return LineageStep(
         previous=before.version,
         content_changed=before.graph_version != after.graph_version,
         bump_class=bump_class,
         decreased=decreased,
+        format_migration=None
+        if migration is None
+        else FormatMigration(
+            from_ir_version=migration.from_ir_version, to_ir_version=migration.to_ir_version
+        ),
     )
 
 
@@ -252,10 +274,12 @@ def _label_delta(
 
     ``(None, None)`` when either label is outside SD-02's grammar: the store's floor on a
     label is path-safety, not V.S.F.E (see :mod:`gebra.lineage.models`), so a listing has to
-    stay total over labels the store accepts and this engine cannot parse.
+    stay total over labels the store accepts and this engine cannot parse. A label a format
+    migration wrote (``1.3.2.0+ir1.2``) is compared by its counters
+    (:func:`~gebra.versioning.models.parse_store_label`; card SD-15).
     """
     try:
-        counts = (Version.parse(before).counts, Version.parse(after).counts)
+        counts = (parse_store_label(before)[0].counts, parse_store_label(after)[0].counts)
     except VersionFormatError:
         return None, None
     paired = tuple(zip(Component, *counts, strict=True))

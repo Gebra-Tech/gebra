@@ -32,10 +32,10 @@ two of them.
 from __future__ import annotations
 
 import json
-from typing import Any, Final
+from typing import Any
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from gebra.diff import (
@@ -57,96 +57,15 @@ from gebra.ir.models import (
     Checkpointer,
     ConditionalEdge,
     Edge,
-    Interrupts,
     Node,
-    NormalEdge,
-    RecursionLimit,
     Runtime,
-    SendEdge,
     StateField,
     WorkflowIR,
 )
 from gebra.versioning import Component, Version, changed_components
-from tests.versioning.test_classify_properties import INTEGERS, NODE_IDS, TEXT, node_contracts
-
-#: Deliberately tiny alphabets for guards and router labels: two independently drawn edges
-#: should collide on a source, a condition and a label often enough that parallel routes,
-#: ambiguous pairings and re-grouped routers are all reachable.
-CONDITIONS: Final = st.sampled_from(["g", "h"])
-LABELS: Final = st.sampled_from(["a", "b", "c"])
-
-
-@st.composite
-def diff_irs(draw: st.DrawFn) -> WorkflowIR:
-    """A generated ``WorkflowIR`` shaped for *diffing*, not just for versioning.
-
-    Wider than the SD-02 strategy in the three places this card's deltas have categories the
-    version engine does not: several edges may share a source (so routers can be merged or
-    split), Σ values carry reducers, and the empty-versus-absent pairs — ``annotations: {}``,
-    ``runtime: {}``, ``state: {}`` against each one's absence — are all reachable, because
-    canonicalization keeps them apart and so must the deltas.
-    """
-    ids = draw(st.lists(NODE_IDS, min_size=1, max_size=3, unique=True))
-    contracts = st.none() | st.just(Annotations()) | node_contracts()
-    nodes = tuple(Node(id=node_id, annotations=draw(contracts)) for node_id in ids)
-
-    sources = st.sampled_from(ids)
-    targets = st.sampled_from([*ids, "END"])
-    edge = (
-        st.builds(
-            lambda source, to, condition: NormalEdge(
-                kind="normal", **{"from": source}, to=to, condition=condition
-            ),
-            sources,
-            targets,
-            st.none() | CONDITIONS,
-        )
-        | st.builds(
-            lambda source, to, condition: SendEdge(
-                kind="send", **{"from": source}, to=to, condition=condition
-            ),
-            sources,
-            targets,
-            st.none() | CONDITIONS,
-        )
-        | st.builds(
-            lambda source, condition, path_map: ConditionalEdge(
-                kind="conditional", **{"from": source}, condition=condition, path_map=path_map
-            ),
-            sources,
-            st.none() | CONDITIONS,
-            st.dictionaries(LABELS, targets, max_size=3),
-        )
-    )
-    edges = tuple(draw(st.lists(edge, max_size=4)))
-
-    values = TEXT | st.builds(
-        StateField,
-        type=TEXT,
-        reducer=st.none() | TEXT,
-        optional=st.none() | st.booleans(),
-    )
-    state = draw(st.none() | st.dictionaries(TEXT, values, max_size=3))
-    runtime = draw(
-        st.none()
-        | st.builds(
-            Runtime,
-            recursion_limit=st.none()
-            | st.builds(RecursionLimit, value=INTEGERS, justification=TEXT),
-            interrupts=st.none()
-            | st.builds(Interrupts, before=st.lists(st.sampled_from(ids), max_size=2).map(tuple)),
-            checkpointer=st.none() | st.builds(Checkpointer, present=st.booleans()),
-        )
-    )
-    return WorkflowIR(
-        ir_version="1.0",
-        entry=draw(st.sampled_from(ids) | st.just(tuple(ids))),
-        finish=draw(st.sampled_from(ids) | st.just(tuple(ids))),
-        state=state,
-        nodes=nodes,
-        edges=edges,
-        runtime=runtime,
-    )
+from tests.diff.documents_1_2 import documents_1_2, load
+from tests.diff.strategies import diff_irs
+from tests.versioning.test_classify_properties import node_contracts
 
 
 @st.composite
@@ -442,19 +361,18 @@ def test_the_bump_moves_exactly_the_named_counters(
 
 
 def test_the_state_facets_are_the_whole_state_field_model() -> None:
-    """:class:`~gebra.diff.state.KeyDeclaration` names ``type``/``reducer``/``optional`` by
-    hand — the one place in these deltas where a field vocabulary is written out rather than
-    read off the canonical view. A field added to ``StateField`` without a facet here would
-    be silently dropped from the E delta, so it fails here instead.
+    """:class:`~gebra.diff.state.KeyDeclaration` names ``type``/``reducer``/``optional``/
+    ``managed`` by hand — the one place in these deltas where a field vocabulary is written
+    out rather than read off the canonical view. A field added to ``StateField`` without a
+    facet here would be silently dropped from the E delta's reading, so it fails here instead.
 
-    One field is a stated exception: ``managed`` (``ir_version`` 1.2 — DEC-40). The E delta
-    compares a key's declaration by canonical bytes, which carry the flag, so a key whose flag
-    moves is in ``changed`` (asserted below) — what :class:`KeyDeclaration` does not do yet is
-    *name* the flag for a reader. That facet is the diff's 1.2 reading, which no model card
-    adds; the set below names the exception rather than widening the check.
+    ``managed`` (``ir_version`` 1.2 — DEC-40) was this test's one stated exception until the
+    diff's 1.2 card named it (SD-15): the E delta always compared the flag through the
+    canonical bytes, and a key whose flag moves is in ``changed`` (asserted below) with the
+    facet now named for a reader.
     """
     assert set(StateField.model_fields) == {"type", "reducer", "optional", "managed"}
-    assert set(KeyDeclaration.__dataclass_fields__) == {"type", "reducer", "optional"}
+    assert set(KeyDeclaration.__dataclass_fields__) == set(StateField.model_fields)
 
     def document(steps: dict[str, Any] | str) -> WorkflowIR:
         return WorkflowIR.model_validate_json(
@@ -472,6 +390,10 @@ def test_the_state_facets_are_the_whole_state_field_model() -> None:
 
     delta = state_diff(document("int"), document({"type": "int", "managed": True}))
     assert [change.key for change in delta.changed] == ["remaining_steps"]
+    (change,) = delta.changed
+    assert change.managed_changed
+    assert (change.before.managed, change.after.managed) == (None, True)
+    assert not (change.retyped or change.reducer_changed or change.optional_changed)
 
 
 def test_the_contract_and_runtime_slots_are_read_not_listed() -> None:
@@ -507,3 +429,88 @@ def test_the_deferred_marker_rides_every_diff(before: WorkflowIR, after: Workflo
 
     assert diff.evolution_safety.property_id == "P-12"
     assert diff.evolution_safety.status == "deferred-to-phase-1"
+
+
+# ── ir 1.2: documents that carry a child (card SD-15) ────────────────────────────────────
+#
+# DEC-39 §4: "the S/F/E slices descend into ``subgraph`` per level (child topology → S, child
+# contracts and ``runtime`` → F, child ``state`` → E)"; DEC-40 §4: ``barriers`` → S, with a
+# delta carrier. The snapshot guide's agreement claim — the diff's bump class is the version
+# engine's — is held here over generated 1.2 documents too: a ``diff_irs()`` draw for the top
+# level, one or two of its nodes mounting a child (one maybe a grandchild), maybe a barrier, a
+# codomain and a managed entry (:func:`tests.diff.documents_1_2.documents_1_2`). Both sides
+# are at floor 1.2, so no pair here is a format migration; those are
+# ``tests/diff/test_format_migration.py``'s.
+
+
+@settings(max_examples=150)
+@given(before=documents_1_2(), after=documents_1_2())
+def test_over_1_2_documents_the_bump_class_is_the_version_engines_answer(
+    before: WorkflowIR, after: WorkflowIR
+) -> None:
+    """Derived from deltas on one side, from the per-level canonical slices on the other, and
+    equal; and two differing digests always move a counter or the stamp — never the coverage
+    defect the recorder and ``gebra diff`` refuse."""
+    diff = workflow_diff(before, after)
+
+    assert diff.format_migration is None
+    assert diff.bump_class == changed_components(before, after)
+    assert diff.identical or diff.has_changes or diff.stamp_only
+
+
+@settings(max_examples=150)
+@given(before=documents_1_2(), after=documents_1_2())
+def test_over_1_2_documents_each_delta_is_non_empty_exactly_when_its_component_moved(
+    before: WorkflowIR, after: WorkflowIR
+) -> None:
+    """The three bridges, per carrier: S from the top level's topology, regrouping and
+    ``barriers`` or a level's; F from the contracts or a level's; E from Σ or a level's."""
+    diff = workflow_diff(before, after)
+    moved = changed_components(before, after)
+    levels = [level.bump_class for level in diff.levels]
+
+    s_moved = diff.topology.has_changes or diff.regrouped or bool(diff.barriers)
+    assert (s_moved or any(Component.S in level for level in levels)) == (Component.S in moved)
+    assert (bool(diff.contracts) or any(Component.F in level for level in levels)) == (
+        Component.F in moved
+    )
+    assert (bool(diff.state) or any(Component.E in level for level in levels)) == (
+        Component.E in moved
+    )
+
+
+@settings(max_examples=150)
+@given(document=documents_1_2(), data=st.data())
+def test_a_change_confined_to_one_child_is_classified_at_its_level(
+    document: WorkflowIR, data: st.DataObject
+) -> None:
+    """Two 1.2 documents that differ only inside one child (another draw's child re-homed
+    under the same carrier): equal floors, so no migration; the carrier's level is the one
+    diffed; the bump class is the version engine's; and nothing is a coverage defect."""
+    other = data.draw(documents_1_2())
+    raw = json.loads(json.dumps(document.model_dump(mode="json", by_alias=True, exclude_none=True)))
+    carriers = [node for node in raw["nodes"] if "subgraph" in node]
+    donor = json.loads(json.dumps(other.model_dump(mode="json", by_alias=True, exclude_none=True)))
+    donor_carrier = data.draw(st.sampled_from([n for n in donor["nodes"] if "subgraph" in n]))
+    target = data.draw(st.sampled_from(carriers))
+    target["subgraph"] = json.loads(
+        json.dumps(donor_carrier["subgraph"]).replace(
+            f'"{donor_carrier["id"]}/', f'"{target["id"]}/'
+        )
+    )
+    try:
+        after = load(raw)
+    except ValueError:
+        # A donor's ids re-homed under another prefix can collide with the top level's or
+        # break a wiring MUST; such a draw is not a document, and the claim is about documents.
+        return
+
+    diff = workflow_diff(document, after)
+
+    assert diff.format_migration is None
+    assert diff.bump_class == changed_components(document, after)
+    if not diff.identical:
+        assert diff.has_changes
+        assert not diff.topology.has_changes
+        assert not (diff.contracts or diff.state or diff.barriers or diff.regrouped)
+        assert {level.carrier for level in diff.levels} == {target["id"]}

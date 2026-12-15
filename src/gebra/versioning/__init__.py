@@ -46,33 +46,52 @@ by SOW §8, and nothing here or there classifies one.
 **V is the caller's.** The frozen package defines S, F and E and says nothing about what V
 counts, so this engine never derives a V bump — it carries the component through untouched.
 
+**A format migration is not a workflow change** (IR-SPEC §8; card SD-15). When the newer
+document's floor — the lowest ``ir_version`` its constructs require — is above the older's,
+:func:`~gebra.versioning.classify.format_migration` names the pair and
+:func:`~gebra.versioning.classify.changed_components` classifies its residual (the newer
+document down-projected to the older's floor), so re-extracting an unchanged source that only
+gained ir 1.2 constructs bumps no counter. The store writes such a snapshot under
+:func:`~gebra.versioning.models.migration_label` — the current counters with a ``+ir1.2``
+suffix — and :func:`~gebra.versioning.models.parse_store_label` reads one back.
+
 Nothing in this package imports langgraph, opens a socket, or executes anything (WA-07).
 Its inputs are IR *models* and a string; there is no user object in reach to invoke.
 """
 
 from gebra.versioning.classify import (
     FIELD_COMPONENTS,
+    LEVEL_MEMBERS,
     canonical_view,
     changed_components,
     component_bytes,
     component_slice,
     components_for_path,
+    down_projected,
+    format_migration,
     next_version,
 )
 from gebra.versioning.models import (
     COMPONENT_COUNT,
     MAX_LABEL_LENGTH,
+    MIGRATION_SUFFIX,
     Component,
+    FormatMigration,
     Version,
     VersionFormatError,
     VersionFormatErrorReason,
+    migration_label,
+    parse_store_label,
 )
 
 __all__ = [
     "COMPONENT_COUNT",
     "FIELD_COMPONENTS",
+    "LEVEL_MEMBERS",
     "MAX_LABEL_LENGTH",
+    "MIGRATION_SUFFIX",
     "Component",
+    "FormatMigration",
     "Version",
     "VersionFormatError",
     "VersionFormatErrorReason",
@@ -81,5 +100,9 @@ __all__ = [
     "component_bytes",
     "component_slice",
     "components_for_path",
+    "down_projected",
+    "format_migration",
+    "migration_label",
     "next_version",
+    "parse_store_label",
 ]

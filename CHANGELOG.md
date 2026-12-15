@@ -154,6 +154,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Re-extraction under `ir_version` 1.2 is a format migration, and a mounted graph's level is
+  diffed and counted** (card SD-15; IR-SPEC §8 as ratified by DEC-39 §3.7, DEC-40 §3.7 and DEC-43
+  §3.1; DEC-39 §4 and DEC-40 §4). Two documents are a *format-migration pair* when the newer one
+  needs a later `ir_version` than the older — the lowest version each one's constructs require,
+  never the stamp — as the 1.2 extraction of a workflow does beside a 1.0 or 1.1 snapshot of it
+  when the workflow mounts a compiled graph, holds an all-of barrier or a managed value, or has a
+  router whose `Literal` hint differs from its `path_map`. Such a pair is compared once the newer
+  document is down-projected to the older's version (`gebra.ir.down_project`): what is left is
+  counted as any change is, and when nothing is left no V.S.F.E counter moves. Every surface says
+  so in one phrase, `format migration: ir_version 1.1 -> 1.2` with the two versions:
+  - *`gebra.versioning`*: `format_migration(before, after)` names the pair (a `FormatMigration`
+    of the two versions), and `changed_components`/`next_version` count only what is left. The
+    slices descend into every mounted graph's level (its topology S, its contracts and own
+    `runtime` F, its state schema E), and a node's `barriers` is S; `components_for_path` reads a
+    path under `nodes[].subgraph` at the mounted graph's level. A 1.0 or 1.1 document's slices are
+    unchanged.
+  - *`gebra.diff`*: `WorkflowDiff` gains `format_migration`, `barriers` (each node whose groups
+    moved), `levels` (one `LevelDiff` per mounted graph whose level differs, recursively) and the
+    property `pure_format_migration`; on a pair that is one, the deltas are what is left after the
+    down-projection. `KeyDeclaration` names a state entry's `managed` flag.
+  - *The store and the recorder*: a pure format migration is recorded, never refused — under the
+    stored label's counters with a `+ir<version>` suffix (`1.2.3.3` → `1.2.3.3+ir1.2`, a new file;
+    the stored snapshot is never rewritten), and the history row records the two floors — the
+    lowest `ir_version` each document's constructs require, which for an over-stamped stored
+    document is not its stamp (`SnapshotRecord.format_migration`,
+    `gebra.store.FormatMigrationRecord`), which moves
+    `meta.yaml`'s `store_version` to `"1.1"`; a store with no such row keeps `"1.0"` and every
+    byte. A migration beside an edit bumps what the edit moves, and its row records the migration
+    too. `gebra.versioning.migration_label`/`parse_store_label` write and read such a label, and
+    `gebra.versioning.Version`'s grammar is unchanged. A `0.2.x` build refuses a `meta.yaml`
+    stamped `"1.1"` (its model admits `"1.0"` and no `format_migration` member), so a store
+    this release has recorded any format migration in — a 1.0 → 1.1 one too, whose documents
+    `0.2.0` reads — is no longer readable by `0.2.x`.
+  - *Lineage*: a step carries the row's `format_migration` (`LineageStep.format_migration`, and the
+    lineage document's `step.format_migration` where a row records one); `compare()` returns the
+    diff above.
+  - *Freshness*: a fifth state, `migrated` — a format migration of the stored snapshot that
+    differs from it in nothing once read at the lowest `ir_version` the stored document's
+    constructs require — whose remedy is a re-snapshot; the `gebra_freshness` item passes on it with a
+    `GebraFreshnessWarning`, as on `restamped`. A migration beside an edit is `stale`, its summary
+    naming the migration beside the counters.
+  - *The CLI* (CLI-SPEC §7's SD-15 note): the stamp-only line and the recorder's refusal of
+    that pair now call it "a stamp change at equal floors, neither a format migration nor a
+    workflow migration" (IR-SPEC §8); `gebra diff` prints the migration line and exits `0`
+    with or without `--exit-code` when nothing else moved, renders a moved `barriers` group and a
+    `child level of node <id>` section per mounted graph that differs; `gebra snapshot` and `gebra
+    history` name the migration; a `+ir1.2` label is a stored side every verb resolves (CLI-SPEC
+    §2.2 rule 1).
+
+  What this means for a store `0.2.0` wrote: re-snapshotting an unedited workflow of the four
+  shapes above records `<label>+ir1.2` and moves no counter, where this development line until now
+  refused it (exit 2) or counted an E or S move; and between two 1.2 documents an edit inside a
+  mounted graph is diffed, counted and recorded, where both verbs refused it as a defect of the
+  diff engine. Two limits, stated: an edit made inside a mounted graph since the `0.2.0` snapshot
+  is not reported by that first pair, which reads the older document's single node for it — the
+  first 1.2 snapshot is the baseline such edits are counted from; and the engine names every pair
+  whose newer document needs a later version a format migration, so a source edit that adds a
+  router whose targets are decided at run time to a 1.0 workflow is reported as a format migration
+  from 1.0 to 1.1 *and* an S move. DEC-45's and DEC-48's disclosed exceptions (the entries below)
+  are counted as such a residual is. Measured with the released `0.2.0` (its wheel from PyPI, one
+  environment): for a workflow mounting a compiled graph and one with two all-of barriers, the
+  document `0.2.0` writes is byte for byte this release's down-projected to its version. No golden,
+  store golden or report member moves.
 - **Run reports are `report_format` `1.5`, up from `1.4`** (card CLI-25; DEC-35 §3.3 — one
   `report_format` MINOR per release, and for this release only if a member moves). The member that
   moved is `subject.ir_version`, which admits `"1.2"`: a report over a document stamped `"1.2"` —
@@ -247,13 +310,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     entry). Four conformance goldens are added (`builder-managed-value`, `builder-barrier`,
     `builder-codomain`, `builder-keyless`), and every other golden kept its bytes.
   - *Stored snapshots.* Beside a 1.0 or 1.1 snapshot of an unedited source, the re-extraction is a
-    format migration (DEC-40 §3.10), which this release's store does not tell apart from an edit:
-    a managed value is counted an E move (a state key added) and a codomain an S move, so
-    `gebra snapshot` records a new label and `gebra diff` shows the key or the regrouped router. A
-    barrier is in the digest and in no counter, so where it is all that differs `gebra snapshot`
-    records nothing and exits 2 and `gebra diff` reports that only the `ir_version` stamp moved,
-    in words that are then wrong ("no content differs"), as for a mounted graph's level (EX-21's
-    entry, below).
+    format migration (DEC-40 §3.10), recorded as one and counted nowhere since card SD-15 (the
+    entry above); until that card the store counted a managed value an E move and a codomain an S
+    move, and refused a barrier (exit 2) with `gebra diff` reporting a stamp-only move.
 - **The five validators read a document carrying `ir_version` 1.2 members, level by level** (card
   VAL-18; ratified DEC-39 and DEC-40 — PROPERTY-CATALOG-SPEC §0.3's subgraph-levels, barriers,
   `codomain` and managed-value conventions). Where a node carries a mounted graph's level
@@ -323,16 +382,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     validator in this release answers, and no report says so. `gebra display` draws it as one
     node.
   - *Stored snapshots.* What this adds to the re-extraction of an unchanged source is a format
-    migration (IR-SPEC §8). Where it is all that differs from a stored 1.0 or 1.1 snapshot — a
-    source can also hold, at its top level, a routing declaration of card EX-37's, whose edge is a
-    workflow change — `gebra snapshot` records nothing and exits 2, `gebra diff` exits 0 and
-    reports that only the `ir_version` stamp moved, and a `gebra_freshness` test passes with a
-    warning that says the same. A mounted graph's level is in the digest and in no counter. So an
-    edit made inside one gets those same answers, in words that are then wrong ("no content
-    differs"), and the warning's remedy, re-stamping the definition, cannot be followed. Between two
-    1.2 documents such an edit makes `gebra snapshot` and `gebra diff` exit 2, each calling it a
-    defect of the diff engine, and the freshness test fail; a snapshot can be taken once the top
-    level changes too, and its label and the diff then carry that change alone.
+    migration (IR-SPEC §8) — a source can also hold, at its top level, a routing declaration of
+    card EX-37's, whose edge is a workflow change. Since card SD-15 (the entry above) the store,
+    the diff, lineage and the freshness check record it as one, and a mounted graph's level is in
+    every counter's slice: between two 1.2 documents an edit inside it is diffed and counted.
+    Until that card the re-snapshot was refused (exit 2), `gebra diff` reported a stamp-only move,
+    and an edit inside the mounted graph alone was refused as a defect of the diff engine.
   - *Warnings and contracts.* A mounted graph's own extraction warnings join its parent's — a
     `contract-defaulted` for each of its nodes that declares no contract among them, so a source
     that had no warning can have some now. A warning about one of its nodes names it by its full
@@ -509,8 +564,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moves — which is DEC-45's disclosed exception, for these shapes only, to "re-extraction of an
   unchanged source records a format migration, never a V.S.F.E bump"; by the store's rules the
   freshness check reports such a source's working definition stale against its stored snapshot,
-  and a re-snapshot records the S move (inferred, not measured here: the store and `gebra diff`
-  classify a format-migration pair from card SD-15's landing). The verdicts move with the edge
+  and a re-snapshot records the S move, with the format migration beside it where the floor moves
+  (measured on documents built by hand since card SD-15's landing, the entry above). The verdicts move with the edge
   (DEC-45 §3.6): on a graph with an empty router or a node's unread declaration P-01's FATALs at the
   targets and the source go — the source is no dead end, and, where the source is reachable from
   `START`, condition (i) stands down, naming the nodes it covers in `dynamic_dependent` — and a

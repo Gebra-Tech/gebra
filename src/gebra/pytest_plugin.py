@@ -137,7 +137,8 @@ gebra_freshness`` marks a graph-producing function the same way, and its one ite
 the workflow it returns is not the snapshot the store currently holds (brief D-11 In-Scope 7:
 "fail CI if the workflow definition changed but no ``gebra snapshot`` was taken") — and passes
 with a :class:`GebraFreshnessWarning` when only the ``ir_version`` stamp differs, because then
-the definition did not change (PD-059 D7b)::
+the definition did not change (PD-059 D7b), or when the pair is a pure format migration
+(IR-SPEC §8, card SD-15), because then its residual is empty — by the same rule::
 
     @pytest.mark.gebra_freshness(name="travel_agent")
     def test_snapshot_is_current():
@@ -345,12 +346,16 @@ class GebraFreshnessWarning(UserWarning):
     Issued through the item's own :meth:`pytest.Item.warn` — so it lands in the session's
     warnings summary attributed to the marked function, and ``-W
     error::gebra.pytest_plugin.GebraFreshnessWarning`` promotes it to a failure for a suite
-    that wants one. The one case that raises it today is a *restamped* store (PD-059 D7b (ii)
-    as ratified): the working definition is the stored content under another ``ir_version``
-    stamp, so the definition did not change — brief D-11 In-Scope 7's trigger is not met, no
-    V.S.F.E counter moves, and the recorder refuses to record the pair — and a red item would
-    be a failure with no remedy. The message is the engine's own summary under this plugin's
-    header, exactly as a red item's would be.
+    that wants one. Two cases raise it. A *restamped* store (PD-059 D7b (ii) as ratified):
+    the working definition is the stored content under another ``ir_version`` stamp, so the
+    definition did not change — brief D-11 In-Scope 7's trigger is not met, no V.S.F.E counter
+    moves, and the recorder refuses to record the pair — and a red item would be a failure with
+    no remedy. And a *migrated* store (card SD-15, the same rule): the working definition is
+    a pure format migration of the stored one (IR-SPEC §8) — read at the stored floor it
+    differs in nothing and no counter moves; the recorder records it, and the warning says so.
+    The
+    message is the engine's own summary under this plugin's header, exactly as a red item's
+    would be.
     """
 
 
@@ -2273,6 +2278,13 @@ def _freshness_state_is_restamped(outcome: FreshnessOutcome) -> bool:
     return outcome.state is Freshness.RESTAMPED
 
 
+def _freshness_state_is_migrated(outcome: FreshnessOutcome) -> bool:
+    """Whether the pair is a pure format migration — the engine's own enum, not a string."""
+    from gebra.audit import Freshness
+
+    return outcome.state is Freshness.MIGRATED
+
+
 def _render_freshness(check: FreshnessCheck, outcome: FreshnessOutcome) -> str:
     """A failing freshness item's message — or a restamped item's warning — and what to do.
 
@@ -2312,6 +2324,16 @@ def _render_freshness(check: FreshnessCheck, outcome: FreshnessOutcome) -> str:
             "item passes and this is a warning, because the definition did not change; "
             "-W error::gebra.pytest_plugin.GebraFreshnessWarning promotes it."
         )
+    elif _freshness_state_is_migrated(outcome):
+        # Card SD-15, by PD-059 D7b's rule: a pure format migration — the pair's residual is
+        # empty — and the recorder records it, so the remedy is a re-snapshot.
+        footer = (
+            "this is a check on the store, not a verdict about the workflow: the pair is a "
+            "format migration whose residual is empty — no V.S.F.E counter moves — so record "
+            "it (gebra snapshot) to make the later format the baseline. The item passes and "
+            "this is a warning, because nothing differs at the stored floor; "
+            "-W error::gebra.pytest_plugin.GebraFreshnessWarning promotes it."
+        )
     else:
         footer = (
             "this is a check on the store, not a verdict about the workflow: it reports that "
@@ -2347,11 +2369,12 @@ def _run_freshness(item: pytest.Function, marker: pytest.Mark) -> bool:
         ]
         _record_notes(item.config, item.nodeid, [resolution.cross_check.render(), *divergences])
     outcome = _freshness_of(resolution, check.store)
-    if _freshness_state_is_restamped(outcome):
+    if _freshness_state_is_restamped(outcome) or _freshness_state_is_migrated(outcome):
         # PD-059 D7b (ii) as ratified: the definition did not change — only its `ir_version`
-        # stamp did — so the item passes, and the summary is surfaced as a warning attributed
-        # to the marked function rather than as a failure with no remedy. One answer on every
-        # surface: `gebra diff --exit-code` exits 0 on the same pair.
+        # stamp did — or (card SD-15, the same rule) the pair is a pure format migration,
+        # whose residual is empty — so the item passes, and the summary is surfaced as a
+        # warning attributed to the marked function rather than as a failure. One answer on
+        # every surface: `gebra diff --exit-code` exits 0 on the same pair.
         item.warn(GebraFreshnessWarning(_render_freshness(check, outcome)))
         return True
     if not outcome.fresh:

@@ -18,7 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from gebra.versioning.models import Component
+from gebra.versioning.models import Component, FormatMigration
 
 if TYPE_CHECKING:
     from gebra.diff.workflow import WorkflowDiff
@@ -114,7 +114,7 @@ class ExportOutcome:
 
 
 class Freshness(str, Enum):
-    """What a freshness check found — four states, because none of them is another.
+    """What a freshness check found — five states, because none of them is another.
 
     An empty store is *not* a stale one: nothing changed, nothing was ever recorded, and the
     two want different words and different remedies. Collapsing them would tell a first-time
@@ -122,7 +122,10 @@ class Freshness(str, Enum):
     under another ``ir_version`` stamp is *not* stale either: no content moved, no V.S.F.E
     counter moves (IR-SPEC §8 keeps format migrations out of the label), and the recorder
     refuses to record it — so calling it stale would prescribe a remedy the recorder declines
-    (PD-059 D7b as ratified).
+    (PD-059 D7b as ratified). Nor is a working definition that is a pure format migration of
+    the stored one (card SD-15): read at the stored floor — the lowest ``ir_version`` the
+    stored document's constructs require — it differs in nothing, no counter moves, and the
+    recorder records it as a format migration.
     """
 
     FRESH = "fresh"
@@ -138,6 +141,15 @@ class Freshness(str, Enum):
     """The working definition is the current snapshot's content under another ``ir_version``
     stamp — the digests differ, nothing the counters count does. The remedy is the caller's:
     re-stamp the working definition to the stored stamp, or record it after a real change."""
+
+    MIGRATED = "migrated"
+    """The working definition is a pure format migration of the current snapshot (IR-SPEC §8;
+    card SD-15): its floor is above the stored one's, and once it is down-projected to the
+    stored floor nothing differs, so no V.S.F.E counter moves. That comparison is made at the
+    stored floor's resolution: an edit inside a construct the stored format could not carry —
+    a node added inside a mounted graph the stored document holds as one node — is not seen
+    by it (§8's disclosed blind spot). The remedy the recorder honours: record it, and the
+    store writes the format migration under the current counters with a migration suffix."""
 
 
 @dataclass(frozen=True)
@@ -157,11 +169,13 @@ class FreshnessOutcome:
         snapshot_graph_version: That snapshot's digest; ``None`` when there is none.
         diff: What the engine found between the stored snapshot and the working definition —
             present on :attr:`Freshness.STALE`, where the whole point is being able to say
-            which of S/F/E moved, and on :attr:`Freshness.RESTAMPED`, where it carries the two
-            stamps and the fact that nothing else moved (its ``stamp_only`` is true). Absent
-            when fresh, because equal digests are equal canonical forms and the diff engine
-            short-circuits on exactly that comparison rather than building a graph to
-            confirm it.
+            which of S/F/E moved (and, on a format-migration pair, its floors — the residual's
+            class is what moved), on :attr:`Freshness.RESTAMPED`, where it carries the two
+            stamps and the fact that nothing else moved (its ``stamp_only`` is true), and on
+            :attr:`Freshness.MIGRATED`, where it carries the migration's two floors and an
+            empty residual (its ``pure_format_migration`` is true). Absent when fresh, because
+            equal digests are equal canonical forms and the diff engine short-circuits on
+            exactly that comparison rather than building a graph to confirm it.
     """
 
     state: Freshness
@@ -178,7 +192,7 @@ class FreshnessOutcome:
             raise ValueError("`version` names the current snapshot iff the store holds one")
         if has_snapshot != (self.snapshot_graph_version is not None):
             raise ValueError("`snapshot_graph_version` is the current snapshot's iff there is one")
-        differs = self.state in (Freshness.STALE, Freshness.RESTAMPED)
+        differs = self.state in (Freshness.STALE, Freshness.RESTAMPED, Freshness.MIGRATED)
         if differs != (self.diff is not None):
             raise ValueError(
                 "a diff is carried exactly when the definition and the snapshot differ"
@@ -187,17 +201,29 @@ class FreshnessOutcome:
             raise ValueError("a fresh outcome's two digests are one digest")
         if differs and self.snapshot_graph_version == self.graph_version:
             raise ValueError(f"a {self.state.value} outcome's two digests differ")
-        if self.diff is not None and (self.state is Freshness.RESTAMPED) != self.diff.stamp_only:
+        if self.diff is not None and (
+            (self.state is Freshness.RESTAMPED) != self.diff.stamp_only
+            or (self.state is Freshness.MIGRATED) != self.diff.pure_format_migration
+        ):
             raise ValueError(
-                "a restamped outcome carries a stamp-only diff, and a stale outcome a diff that "
-                "moved content — the state and the diff must tell one story"
+                "a restamped outcome carries a stamp-only diff, a migrated outcome a pure format "
+                "migration, and a stale outcome a diff that moved content — the state and the "
+                "diff must tell one story"
             )
 
     @property
     def fresh(self) -> bool:
         """Whether the store already holds this definition — what a CI check fails on when
-        false, except on :attr:`Freshness.RESTAMPED`, which the gate passes with a warning."""
+        false, except on :attr:`Freshness.RESTAMPED` and :attr:`Freshness.MIGRATED`, which the
+        gate passes with a warning."""
         return self.state is Freshness.FRESH
+
+    @property
+    def format_migration(self) -> FormatMigration | None:
+        """The pair's two floors when the working definition's floor is above the stored one's
+        (IR-SPEC §8; card SD-15) — on a migrated outcome, and on a stale one whose residual
+        moved content. ``None`` otherwise."""
+        return None if self.diff is None else self.diff.format_migration
 
     @property
     def moved(self) -> tuple[Component, ...]:
@@ -305,6 +331,35 @@ class FreshnessOutcome:
                 remedy,
             ]
             return "\n".join(lines)
+        migration = self.format_migration
+        if self.state is Freshness.MIGRATED and migration is not None:
+            # A pure format migration (IR-SPEC §8; card SD-15): the working definition's floor
+            # is above the stored one's and its down-projection leaves no residual. Not
+            # "changed" — read at the stored floor nothing differs — and the recorder records
+            # it, so the remedy is the recorder's and the gate passes with this as a warning.
+            stored_stamp, working_stamp = self.stamps
+            lines = [
+                (
+                    "the working definition is a format migration of the stored snapshot — "
+                    f"read at ir_version {migration.from_ir_version} it differs in nothing, so "
+                    "no V.S.F.E counter moves"
+                ),
+                store,
+                f"{stored}  ir_version {stored_stamp}",
+                f"{working}  ir_version {working_stamp}",
+                (
+                    f"  moved               {migration.phrase()} (IR-SPEC §8) — nothing else at "
+                    f"ir_version {migration.from_ir_version}; an edit inside a construct that "
+                    "version could not carry is not seen by this comparison"
+                ),
+                (
+                    "  record it: gebra.snapshot.snapshot(workflow, store=store) — the store "
+                    f"keeps {self.version} and records the migrated definition as "
+                    f"{_migrated_label(str(self.version), migration.to_ir_version)}, no "
+                    "counter bumped"
+                ),
+            ]
+            return "\n".join(lines)
         # An empty bump class beside two different digests, on a STALE outcome, is not the
         # stamp-only pair (that is RESTAMPED, above, and the value refuses to be built the
         # other way); it would be the diff engine's covering property failing — the shape the
@@ -324,9 +379,28 @@ class FreshnessOutcome:
             stored,
             working,
             f"  moved               {moved}",
-            "  record it: gebra.snapshot.snapshot(workflow, store=store)",
         ]
+        if migration is not None:
+            # A format migration *and* a workflow change (IR-SPEC §8): the counters above are
+            # the residual's — the working definition down-projected to the stored floor.
+            lines.append(
+                f"  beside              {migration.phrase()} — the counters above are what "
+                f"moved once the working definition is read at ir_version "
+                f"{migration.from_ir_version} (IR-SPEC §8)"
+            )
+        lines.append("  record it: gebra.snapshot.snapshot(workflow, store=store)")
         return "\n".join(lines)
+
+
+def _migrated_label(current: str, to_ir_version: str) -> str:
+    """The label the recorder writes a pure format migration under, from the current one —
+    or a description of it when the current label has no counters to carry."""
+    from gebra.versioning import VersionFormatError, migration_label, parse_store_label
+
+    try:
+        return migration_label(parse_store_label(current)[0], to_ir_version)
+    except VersionFormatError:
+        return f"its counters with the suffix +ir{to_ir_version}"
 
 
 def _stamp_rank(stamp: str | None) -> int:

@@ -79,7 +79,7 @@ from typing import Final, Literal, TypeAlias
 import networkx as nx
 
 from gebra.diff.models import ledger_sort_key
-from gebra.ir import ConditionalEdge, DynamicEdge, WorkflowIR
+from gebra.ir import ConditionalEdge, DynamicEdge, Subgraph, WorkflowIR
 
 __all__ = [
     "DYNAMIC_ATTRIBUTE",
@@ -130,8 +130,13 @@ def wired_set(value: str | tuple[str, ...]) -> tuple[str, ...]:
     return tuple(sorted(set(members), key=ledger_sort_key))
 
 
-def topology_graph(ir: WorkflowIR) -> nx.MultiDiGraph:
+def topology_graph(ir: WorkflowIR | Subgraph) -> nx.MultiDiGraph:
     """Build the sentinel-augmented, label-expanded multigraph of ``ir``.
+
+    ``ir`` may be a whole document or one ``subgraph`` level of one (IR-SPEC §3.8 — the same
+    ``entry``/``finish``/``nodes``/``edges`` members with the same meaning at their own
+    level); a carrier is one vertex of its level, and its child's interior is not in the
+    graph (card SD-15 diffs each level apart).
 
     A multigraph, not a digraph: parallel authored edges are distinct content (the canonical
     form keeps duplicate edge objects, so they are in the digest), and two labels of one

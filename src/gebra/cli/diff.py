@@ -29,12 +29,20 @@ first has failed could import a module — or, under ``--call``, call a factory 
 comparison that can no longer happen. Nothing a dead run does not need is executed.
 
 **Exit codes are §3.2's ``diff`` row**: ``0`` — the comparison completed, by default
-whether or not anything moved (a pair differing in its ``ir_version`` stamp alone included,
-with or without ``--exit-code``); ``1`` — only with ``--exit-code``, a difference in content,
-a signal carrying no claim about whether the difference is safe; ``2`` — either side failed
-to resolve, a stored snapshot failed its digest check, or the engine reported neither a delta
-nor a stamp move for two differing digests (a coverage defect in the diff engine, §3.4 — on
+whether or not anything moved (a pair differing in its ``ir_version`` stamp alone, and a pure
+format migration, included, with or without ``--exit-code``); ``1`` — only with
+``--exit-code``, a difference in content, a signal carrying no claim about whether the
+difference is safe; ``2`` — either side failed to resolve, a stored snapshot failed its
+digest check, the engine refused the pair, or it reported neither a delta nor a stamp move nor
+a format migration for two differing digests (a coverage defect in the diff engine, §3.4 — on
 stderr, never a clean run).
+
+**ir 1.2** (card SD-15): a format-migration pair — the after side's floor above the before
+side's — is rendered with one line in the phrase every surface uses
+(``format migration: ir_version 1.1 -> 1.2``); a pure one ends there, and one with a residual
+renders the residual's deltas below it. A node's moved ``barriers`` render in its level's
+topology section, and each mounted child whose level differs gets a section of its own, with
+the carrier named and the child's own bump class.
 
 **Never-invokes** (§0.5, WA-07): ``diff`` with an import-reference side is one of the
 three live-target paths, and its tripwire — including the mixed stored-label/import case —
@@ -68,17 +76,21 @@ from gebra.cli.resolve import (
     stored_snapshot,
 )
 from gebra.diff import (
+    BarriersChanged,
     ContractsDelta,
     EdgeChanged,
     EdgeRef,
+    EdgesDelta,
+    LevelDiff,
     NodeContractChanged,
     NodeContractRef,
+    NodesDelta,
     RuntimeDelta,
     SlotChange,
     StateDelta,
     StateKeyChanged,
     StateKeyRef,
-    TopologyDiff,
+    WiringDelta,
     WorkflowDiff,
     workflow_diff,
 )
@@ -192,7 +204,7 @@ def _coverage_defect(diff: WorkflowDiff) -> str | None:
     old ``# pragma: no cover`` assertion was, said on stderr with an exit code instead of a
     traceback (PD-059, second-pass ratification).
     """
-    if diff.identical or diff.has_changes or diff.stamp_only:
+    if diff.identical or diff.has_changes or diff.stamp_only or diff.pure_format_migration:
         return None
     return (
         "no comparison can be reported: the digests differ "
@@ -376,13 +388,76 @@ def _diff_lines(diff: WorkflowDiff) -> list[Text]:
                 "only the ir_version stamp moved: "
                 f"{_stamp_phrase(diff.before.ir_version)} -> "
                 f"{_stamp_phrase(diff.after.ir_version)} — no content differs and no V.S.F.E "
-                "counter moves (IR-SPEC §8: a format migration, not a workflow migration)"
+                "counter moves (IR-SPEC §8: a stamp change at equal floors, neither a format "
+                "migration nor a workflow migration)"
             )
         )
         return lines
-    lines.extend(_topology_lines(diff.topology, regrouped=diff.regrouped))
+    migration = diff.format_migration
+    if migration is not None:
+        # IR-SPEC §8 (card SD-15): the newer side's floor is above the older's, so what is
+        # reported is the residual — the newer side read at the older's floor — and the
+        # migration is named in the one phrase every surface uses.
+        lines.append(blank())
+        if diff.pure_format_migration:
+            lines.append(
+                Text(
+                    f"{migration.phrase()} — read at ir_version {migration.from_ir_version}, "
+                    "the after side differs from the before side in nothing, so no V.S.F.E "
+                    "counter moves (IR-SPEC §8; an edit inside a construct the older format "
+                    "could not carry is not seen by this comparison)"
+                )
+            )
+            return lines
+        lines.append(
+            Text(
+                f"{migration.phrase()} — and a workflow change: the deltas below are what "
+                f"differs once the after side is read at ir_version {migration.from_ir_version} "
+                "(IR-SPEC §8)"
+            )
+        )
+    topology = diff.topology
+    lines.extend(
+        _topology_lines(
+            (topology.nodes, topology.entry, topology.finish, topology.edges),
+            regrouped=diff.regrouped,
+            barriers=diff.barriers,
+        )
+    )
     lines.extend(_contracts_lines(diff.contracts))
     lines.extend(_state_lines(diff.state))
+    for level in diff.levels:
+        lines.extend(_level_lines(level))
+    return lines
+
+
+def _level_lines(level: LevelDiff) -> list[Text]:
+    """One mounted child's level — its own topology, contracts and Σ — then the levels below.
+
+    Every level is diffed by the top level's steps (IR-SPEC §3.8; DEC-39 §4; card SD-15), so
+    the same sections render under a heading naming the carrier, and the child's own bump
+    class beside it.
+    """
+    if level.present_before and level.present_after:
+        status = "changed"
+    elif level.present_after:
+        status = "gained — the carrier now holds a mounted graph's level"
+    else:
+        status = "dropped — the carrier no longer holds a mounted graph's level"
+    lines = [blank(), heading(f"child level of node {level.carrier}")]
+    lines.append(kv("level", status))
+    lines.append(kv("moves", _bump_phrase(level.bump_class)))
+    lines.extend(
+        _topology_lines(
+            (level.nodes, level.entry, level.finish, level.edges),
+            regrouped=level.regrouped,
+            barriers=level.barriers,
+        )
+    )
+    lines.extend(_contracts_lines(level.contracts))
+    lines.extend(_state_lines(level.state))
+    for child in level.levels:
+        lines.extend(_level_lines(child))
     return lines
 
 
@@ -412,30 +487,37 @@ def _sign_line(sign: str, text: str, *, indent: int = 2) -> Text:
     return line
 
 
-def _topology_lines(topology: TopologyDiff, *, regrouped: bool) -> list[Text]:
-    """The S-level delta: nodes, START/END wiring, expanded edges, and the regrouped flag."""
-    if not (topology.has_changes or regrouped):
+def _topology_lines(
+    topology: tuple[NodesDelta, WiringDelta, WiringDelta, EdgesDelta],
+    *,
+    regrouped: bool,
+    barriers: tuple[BarriersChanged, ...] = (),
+) -> list[Text]:
+    """The S-level delta of one level: nodes, START/END wiring, expanded edges, the regrouped
+    flag and — ir 1.2 — each node whose ``barriers`` groups moved (card SD-15)."""
+    nodes, entry, finish, edges = topology
+    if not (nodes or entry or finish or edges or regrouped or barriers):
         return []
     lines = [blank(), heading("topology")]
-    for node in topology.nodes.added:
+    for node in nodes.added:
         lines.append(_sign_line("+", f"node {node}"))
-    for node in topology.nodes.removed:
+    for node in nodes.removed:
         lines.append(_sign_line("-", f"node {node}"))
-    for node in topology.nodes.rewired:
+    for node in nodes.rewired:
         lines.append(_sign_line("~", f"node {node} — its edges moved; the node itself persists"))
-    for reference in topology.entry.added:
+    for reference in entry.added:
         lines.append(_sign_line("+", f"entry wiring START -> {reference}"))
-    for reference in topology.entry.removed:
+    for reference in entry.removed:
         lines.append(_sign_line("-", f"entry wiring START -> {reference}"))
-    for reference in topology.finish.added:
+    for reference in finish.added:
         lines.append(_sign_line("+", f"finish wiring {reference} -> END"))
-    for reference in topology.finish.removed:
+    for reference in finish.removed:
         lines.append(_sign_line("-", f"finish wiring {reference} -> END"))
-    for edge in topology.edges.added:
+    for edge in edges.added:
         lines.append(_sign_line("+", f"edge {_edge_phrase(edge)}"))
-    for edge in topology.edges.removed:
+    for edge in edges.removed:
         lines.append(_sign_line("-", f"edge {_edge_phrase(edge)}"))
-    for changed in topology.edges.changed:
+    for changed in edges.changed:
         lines.append(_sign_line("~", f"edge {_edge_changed_phrase(changed)}"))
     if regrouped:
         lines.append(
@@ -445,7 +527,22 @@ def _topology_lines(topology: TopologyDiff, *, regrouped: bool) -> list[Text]:
                 "expanded route stayed put; S still bumps (IR-SPEC §6 counts the field)",
             )
         )
+    for moved in barriers:
+        lines.append(
+            _sign_line(
+                "~",
+                f"node {moved.node} barriers: {_groups_phrase(moved.before)} -> "
+                f"{_groups_phrase(moved.after)}",
+            )
+        )
     return lines
+
+
+def _groups_phrase(groups: tuple[tuple[str, ...], ...]) -> str:
+    """A node's all-of groups, each in canonical order — or the statement that it has none."""
+    if not groups:
+        return "(none)"
+    return " ".join("{" + ", ".join(group) + "}" for group in groups)
 
 
 #: How a ``dynamic`` edge's absent target is spelled (PD-059): the kind declares that its
@@ -600,12 +697,15 @@ def _key_phrase(reference: StateKeyRef) -> str:
 
 
 def _declaration_phrase(declaration: KeyDeclaration) -> str:
-    """A Σ declaration: the type, the reducer when declared, the optional flag when declared."""
+    """A Σ declaration: the type, the reducer when declared, the optional flag when declared,
+    and — ir 1.2 — the managed flag when the entry carries it (card SD-15)."""
     phrase = declaration.type
     if declaration.reducer is not None:
         phrase += f" (reducer {declaration.reducer})"
     if declaration.optional is not None:
         phrase += f" (optional={str(declaration.optional).lower()})"
+    if declaration.managed is not None:
+        phrase += f" (managed={str(declaration.managed).lower()})"
     return phrase
 
 
@@ -623,6 +723,11 @@ def _key_changed_phrase(changed: StateKeyChanged) -> str:
         parts.append(
             f"optional {_optional_flag(changed.before.optional)} -> "
             f"{_optional_flag(changed.after.optional)}"
+        )
+    if changed.managed_changed:
+        parts.append(
+            f"managed {_optional_flag(changed.before.managed)} -> "
+            f"{_optional_flag(changed.after.managed)}"
         )
     return f"{changed.key}: " + "; ".join(parts)
 

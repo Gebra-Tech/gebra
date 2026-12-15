@@ -71,7 +71,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from gebra.versioning.models import Component
+from gebra.versioning.models import Component, FormatMigration
 
 __all__ = [
     "Lineage",
@@ -104,12 +104,19 @@ class LineageStep:
             answers.
         decreased: Which count *lower*, in label order. ``()`` in any store written by this
             package's own engines; ``None`` exactly when :attr:`bump_class` is.
+        format_migration: The format migration the row records against :attr:`previous` —
+            the two floors (IR-SPEC §8; card SD-15) — or ``None`` when the row records none.
+            Read off the index row, as everything here is. A pure format migration's row
+            carries the previous counters with a ``+ir<minor>`` suffix, so its step has a
+            changed digest and an empty :attr:`bump_class`: the labels record that no counter
+            moved, and this member says why.
     """
 
     previous: str
     content_changed: bool
     bump_class: tuple[Component, ...] | None = None
     decreased: tuple[Component, ...] | None = None
+    format_migration: FormatMigration | None = None
 
     @property
     def comparable(self) -> bool:
@@ -123,7 +130,9 @@ class LineageStep:
         ``True`` iff no component counts down — since the store forbids a duplicate version,
         the two labels differ, so "nothing decreased" means "something increased and nothing
         decreased", which is exactly the :class:`~gebra.versioning.models.Version` order's
-        strictly-greater. ``None`` when the step is not :attr:`comparable`.
+        strictly-greater — or, on a pure format migration's step, that the counters are the
+        previous ones and the label gained the migration suffix (card SD-15). ``None`` when
+        the step is not :attr:`comparable`.
         """
         return None if self.decreased is None else not self.decreased
 

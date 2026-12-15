@@ -772,13 +772,19 @@ or record it after a real change when the stored snapshot carries the higher sta
 extraction never over-stamps). A suite that wants the warning to fail the run promotes it the
 way pytest promotes any warning: `-W error::gebra.pytest_plugin.GebraFreshnessWarning`.
 
-A graph mounted as a node, and an all-of barrier, are the cases to read carefully. Extraction
-now writes the mounted graph's nodes and edges, and a barrier's groups on its target node, at
-`ir_version` 1.2, into the digest this check compares, and no counter reads them. Beside a 1.0 or
-1.1 snapshot such a workflow is `restamped`, so the item passes with that warning, or fails where
-the suite promotes it, even after an edit inside the mounted graph; re-stamping does not apply.
-Beside a 1.2 snapshot an edit inside the mounted graph alone fails the item. `gebra snapshot`
-records neither until the top level changes too.
+A second outcome passes the same way: `migrated`, a definition that is a format migration of
+the stored one and differs from it in nothing once read at the lowest `ir_version` the
+stored document's constructs require.
+Extraction now writes a graph mounted as a node (its own nodes and edges), an
+all-of barrier's groups, a managed value such as `remaining_steps` and a router's distinct
+`Literal` codomain at `ir_version` 1.2; beside a 1.0 or 1.1 snapshot of the same workflow the
+pair is a format migration, and nothing a counter counts moved. The item passes, the warning
+names the pair — `format migration: ir_version 1.1 -> 1.2`, with the versions it moved
+between — and the remedy is `gebra snapshot`, which records the migration under the stored
+label's counters with a `+ir1.2` suffix. An edit at the top level beside the migration fails the
+item as any edit does, and the summary names the migration beside the counters. Beside a 1.2
+snapshot an edit inside the mounted graph is a change like any other: the item fails, naming the
+counters it moves, and `gebra snapshot` records it.
 
 Put it on its own function. The two markers ask different questions of the same graph, and the
 plugin refuses both on one function rather than letting one of them silently not run.

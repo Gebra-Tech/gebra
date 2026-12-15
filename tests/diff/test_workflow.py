@@ -702,7 +702,9 @@ def test_the_claim_sweep_can_go_red() -> None:
 
 def test_the_diff_carries_no_slot_named_for_a_verdict() -> None:
     """A renderer looking for a classification finds the marker in its place, and finds no
-    other field to mistake for one."""
+    other field to mistake for one. The three ir 1.2 members (card SD-15) are a topology
+    carrier, the child levels and the format migration's floors — structure, never a verdict
+    (a format-migration pair is outside P-12's domain: IR-SPEC §8)."""
     diff = workflow_diff(workflow(), workflow(entry="work"))
 
     assert [field.name for field in fields(diff)] == [
@@ -711,6 +713,9 @@ def test_the_diff_carries_no_slot_named_for_a_verdict() -> None:
         "state",
         "regrouped",
         "evolution_safety",
+        "barriers",
+        "levels",
+        "format_migration",
     ]
 
 
@@ -852,6 +857,20 @@ for row in SCHEMAS:
 # The Snapshot arm of the resolver, under the same guard: envelope reads + digest recompute.
 wrapped = workflow_diff(_snapshot(workflow(), "1.0.0.0"), _snapshot(workflow(entry="work"), "1.1.0.0"))
 assert (wrapped.before.version, wrapped.after.version) == ("1.0.0.0", "1.1.0.0")
+
+# ir 1.2 (card SD-15), under the same guard: the format-migration residual (down_project),
+# the per-level carrier (gebra.diff.levels) and the barriers carrier all run here.
+from tests.diff.documents_1_2 import mounted, restamped_floor
+
+newer = mounted(barrier=True, codomain=True, managed=True, grandchild=True)
+pure = workflow_diff(restamped_floor(newer), newer)
+assert pure.pure_format_migration and pure.format_migration is not None
+beside = workflow_diff(restamped_floor(mounted()), mounted(top_edit=True))
+assert beside.format_migration is not None and beside.has_changes
+inside = workflow_diff(mounted(grandchild=True), mounted(grandchild=True, child_edit="barrier"))
+assert [level.carrier for level in inside.levels] == ["book"] and inside.levels[0].barriers
+moved = workflow_diff(mounted(barrier=True), mounted())
+assert moved.barriers and not moved.levels
 
 assert "networkx" in sys.modules  # the representation the brief mandates — in reach by design
 """

@@ -35,21 +35,34 @@ R4). A stale outcome says the content moved and which of S/F/E moved with it; no
 says whether that is safe or breaking, and the diff it carries holds the property registry's
 own not-implemented marker where a classification would go.
 
-**Four states, and the fourth is the recorder's own refusal read back.** A working definition
-that is the stored content under another ``ir_version`` stamp — an over-stamped twin, admitted
-at the loader by DEC-34 — has a different digest and moves no V.S.F.E counter (IR-SPEC §8 keeps
-format migrations out of the label). The recorder refuses to record it, so a ``stale`` answer
-here would prescribe the one remedy the recorder declines — the CI failure with no remedy the
-paragraph above forbids. It answers :attr:`~gebra.audit.models.Freshness.RESTAMPED` instead,
-naming both stamps and the remedy the recorder honours — re-stamp the working definition to the
-stored stamp, or record it after a real change, leading with whichever the direction admits
+**Five states; the fourth is the recorder's own refusal read back, the fifth its migration.** A
+working definition that is the stored content under another ``ir_version`` stamp at equal
+floors — an over-stamped twin, admitted at the loader by DEC-34 — has a different digest and
+moves no V.S.F.E counter (IR-SPEC §8 keeps format migrations out of the label). The recorder
+refuses to record it, so a ``stale`` answer here would prescribe the one remedy the recorder
+declines — the CI failure with no remedy the paragraph above forbids. It answers
+:attr:`~gebra.audit.models.Freshness.RESTAMPED` instead, naming both stamps and the remedy the
+recorder honours — re-stamp the working definition to the stored stamp, or record it after a
+real change, leading with whichever the direction admits
 (:attr:`~gebra.audit.models.FreshnessOutcome.working_stamp_is_higher`) — and the pytest gate
 passes the item on it, surfacing the summary as a warning: the definition did not change, so a
 red item would be the failure with no remedy this module forbids (PD-059 D7b as ratified at its
-second pass). A mounted graph's level (``ir_version`` 1.2) is in the digest and in no counter: an
-edit inside one answers restamped beside a 1.0 or 1.1 snapshot and stale, with no counter moved,
-beside a 1.2 one, and the recorder takes neither: the second is the failure with no remedy, until
-the top level changes too.
+second pass).
+
+A working definition whose floor is above the stored one's is a **format migration** (IR-SPEC
+§8, ratified DEC-39 §3.7; card SD-15) — the 1.2 re-extraction of a source a 1.0 or 1.1
+snapshot holds, which gained a mounted graph's level, a barrier, a router's codomain or a
+managed Σ entry. The comparison is of the pair's residual: the working definition
+down-projected to the stored floor. An empty residual answers
+:attr:`~gebra.audit.models.Freshness.MIGRATED` — read at the stored floor nothing differs, no
+counter moves, and the recorder records it (under the current counters with a migration
+suffix) — so the gate passes the item and surfaces the summary as a warning, by D7b's rule:
+one answer on every surface, and never a failure without a remedy. The comparison is made at
+the stored floor's resolution, so an edit inside a construct the stored format could not
+carry is not seen by it (IR-SPEC §8's disclosed blind spot); the summary says so. A residual that moved content answers ``stale``,
+its counters the residual's and the migration named beside them. Between two 1.2 documents an
+edit inside a mounted child is a change like any other — the S/F/E slices read each level — so
+it answers ``stale`` with the counters it moves, and the recorder records it.
 
 **It answers about an ir 1.1 document as about any other.** A ``dynamic`` edge (ratified —
 DEC-28, 2026-08-09) declares that its source's target set is not statically known — a
@@ -99,17 +112,20 @@ def freshness(ir: WorkflowIR, *, store: SnapshotStore) -> FreshnessOutcome:
             :attr:`~gebra.audit.models.Freshness.UNSNAPSHOTTED` rather than an error.
 
     Returns:
-        The :class:`~gebra.audit.models.FreshnessOutcome`: which of the four states holds,
-        both digests, and — when stale or restamped — the whole
+        The :class:`~gebra.audit.models.FreshnessOutcome`: which of the five states holds,
+        both digests, and — when stale, restamped or migrated — the whole
         :class:`~gebra.diff.workflow.WorkflowDiff`, so a caller can say which of S/F/E moved
-        (or that only the stamp did) without reading the store a second time. A ``dynamic``
+        (or that only the stamp did, or that the pair is a format migration) without reading
+        the store a second time. A ``dynamic``
         edge that arrived, left or changed its guard is in that diff's ``topology.edges`` like
         any other edge, with no target (PD-059).
 
     Raises:
         ValueError: if ``ir`` declares one node id twice (IR-SPEC §2.1, DEC-22) or is stamped
             below the ``ir_version`` its constructs require (§2.5 note 7, DEC-34) — a model built
-            past validation, the only way either can still be held.
+            past validation, the only way either can still be held — or if it forms a
+            format-migration pair with the current snapshot and its down-projection would
+            leave no node (DEC-43 §3.6), which the diff engine refuses rather than compares.
         gebra.store.StoreError: if the store's index or its current snapshot cannot be read.
             A damaged store is a fault to report, never a freshness verdict — reading it as
             "stale" would ask a user to re-snapshot their way out of a corrupt file.
@@ -129,11 +145,20 @@ def freshness(ir: WorkflowIR, *, store: SnapshotStore) -> FreshnessOutcome:
             snapshot_graph_version=current.graph_version,
         )
     diff = workflow_diff(current, working)
+    if diff.stamp_only:
+        # Only the `ir_version` stamp moved (PD-059 D7b as ratified): the one pair the recorder
+        # refuses to record, so it is never reported as a change to record.
+        state = Freshness.RESTAMPED
+    elif diff.pure_format_migration:
+        # A pure format migration (IR-SPEC §8; card SD-15): read at the stored floor nothing
+        # differs, and the recorder records the migration — so not stale.
+        state = Freshness.MIGRATED
+    else:
+        # Content moved — the case the check exists for; on a format-migration pair, the
+        # residual moved it, and the diff names the migration beside it.
+        state = Freshness.STALE
     return FreshnessOutcome(
-        # The digests differ. Either content moved (stale — the case the check exists for) or
-        # only the `ir_version` stamp did (restamped — PD-059 D7b as ratified: the one pair the
-        # recorder refuses to record, so it is never reported as a change to record).
-        state=Freshness.RESTAMPED if diff.stamp_only else Freshness.STALE,
+        state=state,
         graph_version=anchor.graph_version,
         store=store.path,
         version=current.version,

@@ -77,6 +77,36 @@ carried verbatim (``dict[str, Any]``, IR-SPEC §3.1), the one place in ir 1.0 wh
 *type* at a path is unconstrained, so editing ``{"const": true}`` to ``{"const": 1}`` moves
 the digest while ``==`` sees no change at all.
 
+**ir 1.2 — the slices descend into ``subgraph`` per level, and a node's ``barriers`` is
+topology** (card SD-15; DEC-39 §4, DEC-40 §4). A mounted child is "a document of its own
+level" (IR-SPEC §3.8) and §6's rules apply to it "per level, no new rule", so the S/F/E
+definition does too: child topology → S, child contracts and ``runtime`` → F, child ``state``
+→ E (DEC-39 §4's words for this card). :func:`components_for_path` reads a path under
+``nodes[].subgraph`` as the same path at the child's level, recursively, and each slice
+carries every child's slice keyed by its carrier's id. A node's ``barriers`` groups are an
+all-of wiring of the edges into it (§3.11) — what a node *waits on*, the reason S exists — so
+``("nodes", "barriers")`` → S, and the S slice carries the member (DEC-40 §4: necessary and
+not sufficient — the slice took node ids only). The other part-B members were covered
+already: ``codomain`` rides ``edges`` (S), ``join_key`` rides ``annotations`` (F), ``managed``
+rides ``state`` (E). A slice gains its new keys only where a document carries the member, so a
+1.0 or 1.1 document's slices are what they were, byte for byte.
+
+**ir 1.2 — a format-migration pair is classified by its residual** (card SD-15; IR-SPEC §8,
+ratified DEC-39 §3.7, DEC-40 §3.7, DEC-43 §3.1). Two documents of one extracted source whose
+floors differ — the older's lowest sufficient ``ir_version`` below the newer's — are a format
+migration, and what a V.S.F.E counter counts on such a pair is its *residual*: the older
+document against the newer one down-projected to the older's floor
+(:func:`~gebra.ir.models.down_project`, the shared helper beside
+:func:`~gebra.ir.models.lowest_ir_version`). An empty residual is a pure format migration and
+moves no counter; a non-empty one is a format migration *and* a workflow change, the residual
+classified as any pair is. :func:`format_migration` is the test and
+:func:`changed_components` applies it, so a re-extraction that only gained the
+extraction-populated constructs §8 names (a mounted graph's level, ``barriers``, ``codomain``,
+a ``managed`` entry, ``assign``/``each`` children) bumps no S, F or E here; a declared 1.2
+construct (``projection``, ``join_key``) is never down-projected, so one gained beside an
+upgrade is a change (DEC-39 §3.10). The down-projection refuses a document it would leave with no node
+(DEC-43 §3.6); that ``ValueError`` reaches the caller unchanged.
+
 What this module is *not* is the diff engine. It reports which counters move, and nothing
 about what changed: no added/removed/rewired sets, no witnesses, no safe/breaking verdict.
 Those belong to :mod:`gebra.diff` — which reports the topology, contract and state-schema
@@ -90,19 +120,25 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from gebra.ir.canonical import canonical_bytes, canonical_foreign_bytes
-from gebra.ir.models import WorkflowIR
-from gebra.versioning.models import Component, Version
+from gebra.ir.models import IR_VERSIONS, WorkflowIR, down_project, lowest_ir_version
+
+if TYPE_CHECKING:
+    from gebra.ir.models import IrVersion
+from gebra.versioning.models import Component, FormatMigration, Version
 
 __all__ = [
     "FIELD_COMPONENTS",
+    "LEVEL_MEMBERS",
     "canonical_view",
     "changed_components",
     "component_bytes",
     "component_slice",
     "components_for_path",
+    "down_projected",
+    "format_migration",
     "next_version",
 ]
 
@@ -110,6 +146,12 @@ _TOPOLOGY: Final = frozenset({Component.S})
 _CONTRACT: Final = frozenset({Component.F})
 _SCHEMA: Final = frozenset({Component.E})
 _IDENTITY: Final = frozenset({Component.S, Component.F})
+_LEVEL: Final = frozenset({Component.S, Component.F, Component.E})
+
+#: The members of a document *of its own level* — the top-level document less ``ir_version``,
+#: which is exactly a ``subgraph`` subdocument's member set (IR-SPEC §3.8). A path under
+#: ``nodes[].subgraph`` continues with one of these.
+LEVEL_MEMBERS: Final = frozenset({"entry", "finish", "state", "nodes", "edges", "runtime"})
 
 #: The S/F/E definition over the frozen core-IR field vocabulary (IR-SPEC §2.1–§3): which
 #: components a change at a field moves. Keyed by field path from the document root with
@@ -122,6 +164,14 @@ _IDENTITY: Final = frozenset({Component.S, Component.F})
 #: its presence in the topology **and** the key its contract hangs from, so adding, removing
 #: or renaming a node moves S and F together (see the module docstring). An empty set means
 #: "no V.S.F.E component" and has exactly one row, ``ir_version``.
+#:
+#: Two rows are ir 1.2's (card SD-15). ``nodes[].barriers`` is topology (DEC-40 §4).
+#: ``nodes[].subgraph`` — the member whole, a child level arriving or leaving — is the one
+#: row that names what a change *may* move rather than what it always moves: the child's
+#: topology and node set (S) and its contracts (F) always, and its Σ (E) only where that
+#: level, or one beneath it, carries ``state`` (DEC-39 §4); never under-reported. Every path
+#: *beneath* the member is the same path at the child's level, which
+#: :func:`components_for_path` reads rather than this table listing.
 FIELD_COMPONENTS: Final[Mapping[tuple[str, ...], frozenset[Component]]] = {
     ("ir_version",): frozenset(),
     ("entry",): _TOPOLOGY,
@@ -133,13 +183,15 @@ FIELD_COMPONENTS: Final[Mapping[tuple[str, ...], frozenset[Component]]] = {
     ("nodes",): _IDENTITY,
     ("nodes", "id"): _IDENTITY,
     ("nodes", "annotations"): _CONTRACT,
+    ("nodes", "barriers"): _TOPOLOGY,
+    ("nodes", "subgraph"): _LEVEL,
     ("state",): _SCHEMA,
     ("runtime",): _CONTRACT,
 }
 
 
 def components_for_path(path: Sequence[str]) -> frozenset[Component]:
-    """The V.S.F.E components a change at a core-IR field moves — possibly none, possibly two.
+    """The V.S.F.E components a change at a core-IR field moves — possibly none, possibly three.
 
     ``path`` is a field path from the document root with array indices omitted, matched by
     longest prefix against :data:`FIELD_COMPONENTS`::
@@ -147,24 +199,50 @@ def components_for_path(path: Sequence[str]) -> frozenset[Component]:
         components_for_path(("edges", "condition"))            # {S}
         components_for_path(("nodes", "id"))                   # {S, F}
         components_for_path(("nodes", "annotations", "pure"))  # {F}
+        components_for_path(("nodes", "barriers"))             # {S}
         components_for_path(("state",))                        # {E}
         components_for_path(("ir_version",))                   # frozenset()
+
+    **A path under ``nodes[].subgraph`` is read at the child's level** (ir 1.2 — DEC-39 §4,
+    card SD-15): ``("nodes", "subgraph", *rest)`` answers what ``rest`` answers at the top
+    level, recursively, so a child's topology is S, its contracts and ``runtime`` F and its
+    ``state`` E::
+
+        components_for_path(("nodes", "subgraph", "edges"))                 # {S}
+        components_for_path(("nodes", "subgraph", "nodes", "annotations"))  # {F}
+        components_for_path(("nodes", "subgraph", "state", "task"))         # {E}
+        components_for_path(("nodes", "subgraph"))                          # {S, F, E}
+
+    ``rest`` must begin with a member a level carries (:data:`LEVEL_MEMBERS`) — a child level
+    has no ``ir_version`` of its own. The member whole, ``("nodes", "subgraph")``, answers the
+    union of what a level arriving or leaving can move: S and F always, E only where that
+    level, or one beneath it, carries ``state`` — the one row that is an upper bound.
 
     This is the surface :mod:`gebra.diff` reads when it maps a diff delta onto a bump class:
     one table, consulted, rather than two implementations of the same three sentences.
 
     Raises:
         KeyError: if no prefix of ``path`` is a core-IR field — including the empty path,
-            which names the whole document rather than a field. The ``ir_version`` 1.0
-            field set is closed (IR-SPEC §2.1, frozen by DEC-09), so an unknown path is a
-            caller's mistake and not a document's.
+            which names the whole document rather than a field — or if a path under
+            ``nodes[].subgraph`` continues with something a level does not carry. The field
+            set is closed (IR-SPEC §2.1, frozen by DEC-09 and widened only by ratified
+            minors), so an unknown path is a caller's mistake and not a document's.
     """
+    path = tuple(path)
+    if len(path) > 2 and path[:2] == ("nodes", "subgraph"):
+        rest = path[2:]
+        if rest[0] not in LEVEL_MEMBERS:
+            raise KeyError(
+                f"{path!r} is not a core-IR field path: beneath nodes[].subgraph a path "
+                f"continues with a member of the child's level, one of {sorted(LEVEL_MEMBERS)}"
+            )
+        return components_for_path(rest)
     for stop in range(len(path), 0, -1):
-        prefix = tuple(path[:stop])
+        prefix = path[:stop]
         if prefix in FIELD_COMPONENTS:
             return FIELD_COMPONENTS[prefix]
     raise KeyError(
-        f"{tuple(path)!r} is not a core-IR field path; the ir_version 1.0 field set is "
+        f"{path!r} is not a core-IR field path; the core-IR field set is "
         f"{sorted({name for (name, *_rest) in FIELD_COMPONENTS})}"
     )
 
@@ -196,12 +274,20 @@ def canonical_view(ir: WorkflowIR) -> dict[str, Any]:
 def component_slice(view: Mapping[str, Any], component: Component) -> dict[str, Any]:
     """The part of a canonical ``view`` that ``component`` counts changes to.
 
-    The three slices between them determine the whole canonical document of ``ir_version``
-    1.0 and 1.1 except ``ir_version``; ``nodes[].id`` appears in two of them, which is the
-    "presence → S, contract → F" split of the module docstring showing through — an added node
-    is a change to both. Of the 1.2 members (DEC-39, DEC-40), ``codomain`` rides ``edges`` and
-    ``managed`` rides ``state``, while a node's ``subgraph`` and ``barriers`` are in no slice:
-    the slices do not read them, so a change confined to either moves no counter.
+    The three slices between them determine the whole canonical document except
+    ``ir_version``; ``nodes[].id`` appears in two of them, which is the "presence → S,
+    contract → F" split of the module docstring showing through — an added node is a change
+    to both. Of the ir 1.2 members (DEC-39, DEC-40; card SD-15), ``codomain`` rides ``edges``
+    and ``managed`` rides ``state``; a node's ``barriers`` is carried by the S slice
+    (``"barriers"``, keyed by node id); and each node's ``subgraph`` by all three — every slice
+    carries the same slice of each child level, keyed by its carrier's id (``"subgraphs"``),
+    recursively, the E slice only for a child whose own E slice holds something (a child with
+    no ``state`` anywhere beneath it has nothing for E to count). A key is present only where a
+    document carries the member, so the slices of a 1.0 or 1.1 document are the ones they were
+    before ir 1.2.
+
+    ``view`` may be a whole document's canonical view or one level of it (a ``subgraph``
+    object): the slice is cut the same way at every level.
 
     Compare slices with :func:`component_bytes`, not with ``==``: this is a tree of parsed
     JSON, and Python equality does not distinguish ``true`` from ``1``.
@@ -209,25 +295,45 @@ def component_slice(view: Mapping[str, Any], component: Component) -> dict[str, 
     Raises:
         ValueError: for :attr:`Component.V`, which no workflow change derives.
     """
+    if component is Component.V:
+        raise ValueError(
+            "V is not derived from a workflow change: the frozen package defines S, F and E "
+            "and leaves V to the caller (SOW §1; brief D-11 In-Scope 2)"
+        )
     nodes: list[Any] = view.get("nodes", [])
+    cut: dict[str, Any]
     if component is Component.S:
-        return {
+        cut = {
             "entry": view.get("entry"),
             "finish": view.get("finish"),
             "edges": view.get("edges"),
             "nodes": [node.get("id") for node in nodes],
         }
-    if component is Component.F:
-        return {
+        barriers = {node.get("id"): node["barriers"] for node in nodes if "barriers" in node}
+        if barriers:
+            cut["barriers"] = barriers
+    elif component is Component.F:
+        cut = {
             "nodes": [[node.get("id"), node.get("annotations")] for node in nodes],
             "runtime": view.get("runtime"),
         }
-    if component is Component.E:
-        return {"state": view.get("state")}
-    raise ValueError(
-        "V is not derived from a workflow change: the frozen package defines S, F and E "
-        "and leaves V to the caller (SOW §1; brief D-11 In-Scope 2)"
-    )
+    else:
+        cut = {"state": view.get("state")}
+    children = {
+        node.get("id"): child
+        for node in nodes
+        if "subgraph" in node
+        for child in (component_slice(node["subgraph"], component),)
+        if component is not Component.E or _holds_something(child)
+    }
+    if children:
+        cut["subgraphs"] = children
+    return cut
+
+
+def _holds_something(cut: Mapping[str, Any]) -> bool:
+    """Whether a slice carries any member — an all-absent E slice is a level with no Σ."""
+    return any(value is not None for value in cut.values())
 
 
 def component_bytes(view: Mapping[str, Any], component: Component) -> bytes:
@@ -249,6 +355,55 @@ def component_bytes(view: Mapping[str, Any], component: Component) -> bytes:
     return canonical_foreign_bytes(component_slice(view, component))
 
 
+def format_migration(before: WorkflowIR, after: WorkflowIR) -> FormatMigration | None:
+    """Whether ``before`` → ``after`` is a format-migration pair, and between which floors.
+
+    IR-SPEC §8 (ratified — DEC-39 §3.7): two documents of one extracted source are a
+    format-migration pair iff the lowest minor the older's constructs require
+    (:func:`~gebra.ir.models.lowest_ir_version`, the §2.5 note 7 floor) is below the lowest
+    minor the newer's require — the floor, never the stamp, and one-directional: when
+    ``after``'s floor is the lower one (an older build's re-extraction, a removed mount) there
+    is no migration and the pair is compared as it stands. A pair whose floors are equal and
+    whose stamps differ is the stamp-only pair (DEC-34, PD-059 D7b), which is not a migration.
+
+    The engine cannot see whether two documents are of one source; it answers for the pair it
+    is handed, as every comparison here does.
+
+    Returns:
+        The two floors, or ``None`` when the pair is no format migration.
+
+    Raises:
+        TypeError: as :func:`~gebra.ir.models.lowest_ir_version` raises, for a document
+            holding a member none of the models its field declares.
+    """
+    older = lowest_ir_version(before)
+    newer = lowest_ir_version(after)
+    if IR_VERSIONS.index(older) < IR_VERSIONS.index(newer):
+        return FormatMigration(from_ir_version=older, to_ir_version=newer)
+    return None
+
+
+def down_projected(before: WorkflowIR, after: WorkflowIR) -> WorkflowIR:
+    """The ``after`` side a classification of ``before`` → ``after`` compares.
+
+    ``after`` down-projected to ``before``'s floor when the pair is a format migration
+    (:func:`format_migration`; :func:`~gebra.ir.models.down_project` — removing every
+    extraction-populated construct the event bullets above that floor introduce, IR-SPEC §8),
+    so that what is compared is the pair's *residual*; ``after`` itself otherwise.
+
+    Raises:
+        ValueError: if the down-projection would leave no node — a 1.2 document whose every
+            node lies beneath a non-root ``assign`` or ``each`` frame (DEC-43 §3.6). Such a
+            document is hand-built (a conforming emitter writes the frame's own node), and it
+            has no residual to classify, so it is refused rather than compared.
+        TypeError: as :func:`format_migration` and :func:`~gebra.ir.models.down_project`.
+    """
+    migration = format_migration(before, after)
+    if migration is None:
+        return after
+    return down_project(after, cast("IrVersion", migration.from_ir_version))
+
+
 def changed_components(before: WorkflowIR, after: WorkflowIR) -> frozenset[Component]:
     """Which of S, F and E differ between two IRs — the bump-category selection.
 
@@ -260,15 +415,23 @@ def changed_components(before: WorkflowIR, after: WorkflowIR) -> frozenset[Compo
         changed_components(v1, v1_with_a_node_marked_pure)             # {F}
         changed_components(v1, v1_with_a_new_state_key)                # {E}
         changed_components(v1, v1_with_a_node_added)                   # {S, F}
+        changed_components(v1_1, v1_2_re_extraction_of_it)             # frozenset()
+
+    **A format-migration pair is classified by its residual** (IR-SPEC §8; card SD-15): when
+    ``after``'s floor is above ``before``'s, ``after`` is down-projected to ``before``'s floor
+    first (:func:`down_projected`), so a re-extraction that only gained constructs of a later
+    minor — a mounted child's level, a barrier, a router's codomain, a managed Σ entry —
+    selects nothing, and an edit made beside them selects what it selects on any pair.
 
     :attr:`Component.V` is never in the result — see the module docstring.
 
     Raises:
         CanonicalizationError: if either document has no canonical form (and therefore no
             digest to be a version of).
+        ValueError: as :func:`down_projected`, for a newer document with no projection.
     """
     before_view = canonical_view(before)
-    after_view = canonical_view(after)
+    after_view = canonical_view(down_projected(before, after))
     return frozenset(
         component
         for component in Component.derived()
@@ -285,10 +448,13 @@ def next_version(current: Version, before: WorkflowIR, after: WorkflowIR) -> Ver
     the working one. An unchanged workflow
     comes back with the same version — whether it is re-snapshot at all is
     :mod:`gebra.snapshot`'s idempotency policy, and whether it is written under a fresh label
-    is the caller's.
+    is the caller's. So does a pure format migration (:func:`format_migration` with an empty
+    residual): no V.S.F.E counter moves, and the store writes the migrated snapshot under
+    :func:`~gebra.versioning.models.migration_label` of this version.
 
     Raises:
         CanonicalizationError: as for :func:`changed_components`.
+        ValueError: as for :func:`changed_components`.
         VersionFormatError: with reason ``TOO_LONG`` if the bumped label could no longer be
             a snapshot's file name.
     """

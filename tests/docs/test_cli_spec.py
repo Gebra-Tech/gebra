@@ -30,9 +30,10 @@ from typing import Final
 
 import pytest
 
+from gebra.cli.resolve import VSFE_PATTERN
 from gebra.ir import JSON_SUFFIXES, YAML_SUFFIXES
 from gebra.store import STORE_DIRNAME
-from gebra.versioning import Version
+from gebra.versioning import Version, migration_label
 
 #: ``tests/docs/`` → the repository root.
 REPO_ROOT: Final = Path(__file__).resolve().parents[2]
@@ -321,6 +322,13 @@ def test_the_target_grammars_are_disjoint(spec_text: str) -> None:
     assert label_pattern.match(label)
     assert not label_pattern.match(reference)
     assert not label_pattern.match(document)
+    # A format migration's store label (card SD-15) is a label, and no IR document or reference.
+    migrated = migration_label(Version(1, 4, 2, 0), "1.2")
+    assert label_pattern.match(migrated)
+    assert not import_pattern.match(migrated)
+    assert Path(migrated).suffix not in (*YAML_SUFFIXES, *JSON_SUFFIXES)
+    for sample in (label, migrated, reference, document, f"{label}+ir1"):
+        assert bool(label_pattern.match(sample)) == bool(VSFE_PATTERN.match(sample)), sample
 
     assert import_pattern.match(reference)
     assert import_pattern.match("pkg.sub.mod:graph")

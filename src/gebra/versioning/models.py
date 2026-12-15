@@ -35,6 +35,17 @@ counts. This engine therefore assigns it to nothing: it is the caller's to set, 
 carries it through unchanged, and :meth:`Component.derived` is the triple the engine will
 select from a workflow change.
 
+**A format migration bumps no counter, and its snapshot still needs a file** (card SD-15).
+IR-SPEC §8 keeps format migrations out of the label ("two migration regimes, never
+conflated"): the store records a pure format migration "as a format migration — the V.S.F.E
+label does not bump" (DEC-39 §3.7). PD-012 makes the label a file name, so the migrated
+snapshot is written under the store's current counters with a format-migration suffix,
+``1.3.2.0+ir1.2`` — the SemVer build-metadata form, which by its own rule carries no
+precedence. :func:`migration_label` writes it and :func:`parse_store_label` reads a store
+label back into its counters and suffix; :class:`Version` itself stays the four counters, and
+its grammar is unchanged. :class:`FormatMigration` is the pair's two floors and the one phrase
+every surface names it by.
+
 Nothing in this module imports langgraph, opens a socket, or executes anything (WA-07).
 """
 
@@ -48,10 +59,14 @@ from typing import Final
 __all__ = [
     "COMPONENT_COUNT",
     "MAX_LABEL_LENGTH",
+    "MIGRATION_SUFFIX",
     "Component",
+    "FormatMigration",
     "Version",
     "VersionFormatError",
     "VersionFormatErrorReason",
+    "migration_label",
+    "parse_store_label",
 ]
 
 #: How many components a label carries. Fixed at four by the scheme's own name.
@@ -76,6 +91,19 @@ _LABEL_PATTERN: Final = re.compile(rf"{_COMPONENT_PATTERN}(?:\.{_COMPONENT_PATTE
 #: Same shape, but tolerant of leading zeros — used only to tell a *typo* apart from a
 #: string that was never a version, so the error message can say which.
 _LOOSE_PATTERN: Final = re.compile(r"[0-9]+(?:\.[0-9]+){3}")
+
+#: What separates a store label's counters from the ``ir_version`` a format migration moved
+#: the snapshot to: ``1.3.2.0+ir1.2``. ``+`` is inside the store's path-safety floor
+#: (``gebra.store``'s ``VersionLabel``) and outside the V.S.F.E grammar, so no counter label
+#: can be mistaken for a migration label or the reverse.
+MIGRATION_SUFFIX: Final = "+ir"
+
+#: A store label: the V.S.F.E counters, optionally followed by :data:`MIGRATION_SUFFIX` and
+#: an ``ir_version`` written ``<major>.<minor>`` with no leading zeros.
+_STORE_LABEL_PATTERN: Final = re.compile(
+    rf"(?P<counters>{_COMPONENT_PATTERN}(?:\.{_COMPONENT_PATTERN}){{3}})"
+    rf"(?:{re.escape(MIGRATION_SUFFIX)}(?P<format>{_COMPONENT_PATTERN}\.{_COMPONENT_PATTERN}))?"
+)
 
 
 class Component(str, Enum):
@@ -299,3 +327,82 @@ class Version:
             for component, count in zip(Component, self.counts, strict=True)
         )
         return Version(*bumped)
+
+
+@dataclass(frozen=True, slots=True)
+class FormatMigration:
+    """A format-migration pair's two floors (IR-SPEC §8, ratified DEC-39 §3.7; card SD-15).
+
+    Two documents of one extracted source are a format-migration pair iff the lowest
+    ``ir_version`` the older's constructs require is below the lowest the newer's require — the
+    **floor**, never the stamp (§2.5 note 7: a document may be over-stamped). The pair is
+    one-directional: a newer document whose floor is the lower one is no migration.
+    :func:`~gebra.versioning.classify.format_migration` is the test; this value is its answer.
+
+    Attributes:
+        from_ir_version: The older document's floor — the minor the newer one is
+            down-projected to before the pair is classified.
+        to_ir_version: The newer document's floor.
+    """
+
+    from_ir_version: str
+    to_ir_version: str
+
+    def phrase(self) -> str:
+        """The one wording every surface names the migration by (card SD-15).
+
+        ``format migration: ir_version 1.1 -> 1.2`` — the diff, the recorder, the freshness
+        check, the pytest gate, lineage and the CLI all print this string, so a reader who
+        meets it on one surface can search for it on another.
+        """
+        return f"format migration: ir_version {self.from_ir_version} -> {self.to_ir_version}"
+
+
+def migration_label(version: Version, to_ir_version: str) -> str:
+    """The store label of a snapshot that records a pure format migration: ``1.3.2.0+ir1.2``.
+
+    ``version`` is the store's current counters, carried unchanged — a format migration bumps
+    no V.S.F.E counter (IR-SPEC §8) — and the suffix names the format the snapshot was
+    migrated to, so the migrated snapshot gets a file of its own (PD-012) beside the one it
+    migrates, which is never rewritten.
+
+    Raises:
+        VersionFormatError: with reason ``MALFORMED`` if ``to_ir_version`` is not a
+            ``<major>.<minor>`` version, or ``TOO_LONG`` if the label could no longer be a
+            snapshot's file name.
+    """
+    label = f"{version}{MIGRATION_SUFFIX}{to_ir_version}"
+    if len(label) > MAX_LABEL_LENGTH:
+        raise VersionFormatError(
+            f"a version label is at most {MAX_LABEL_LENGTH} characters — it is used verbatim "
+            f"as a snapshot's file name (PD-012) — and this one is {len(label)}: {label!r}",
+            reason=VersionFormatErrorReason.TOO_LONG,
+            value=label,
+        )
+    if _STORE_LABEL_PATTERN.fullmatch(label) is None:
+        raise VersionFormatError(
+            f"{to_ir_version!r} is not an ir_version a migration label can name; it is "
+            "written <major>.<minor> with no leading zeros, e.g. '1.2'",
+            reason=VersionFormatErrorReason.MALFORMED,
+            value=label,
+        )
+    return label
+
+
+def parse_store_label(label: str) -> tuple[Version, str | None]:
+    """A store label's counters, and the ``ir_version`` its migration suffix names, if any.
+
+    ``"1.3.2.0"`` → ``(Version(1, 3, 2, 0), None)``; ``"1.3.2.0+ir1.2"`` →
+    ``(Version(1, 3, 2, 0), "1.2")``. The counters are what a bump starts from and what two
+    labels' step compares, so a label a format migration wrote is bumped and compared exactly
+    as the label it migrated.
+
+    Raises:
+        VersionFormatError: as for :meth:`Version.parse` — a label with no suffix is read by
+            it, so its refusals (``MALFORMED``, ``LEADING_ZERO``, ``TOO_LONG``) are this
+            function's for every label that is not a well-formed migration label.
+    """
+    match = _STORE_LABEL_PATTERN.fullmatch(label) if len(label) <= MAX_LABEL_LENGTH else None
+    if match is None or match.group("format") is None:
+        return Version.parse(label), None
+    return Version.parse(match.group("counters")), match.group("format")

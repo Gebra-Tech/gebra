@@ -67,8 +67,12 @@ __all__ = [
     "stored_snapshot",
 ]
 
-#: §2.2 rule 1 — a V.S.F.E label: four dot-separated ASCII decimal components.
-VSFE_PATTERN: Final = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+#: §2.2 rule 1 — a V.S.F.E label: four dot-separated ASCII decimal components, optionally
+#: followed by the format-migration suffix ``+ir<major>.<minor>`` a store label carries when
+#: its snapshot records a pure format migration (card SD-15, §7's landing note;
+#: ``gebra.versioning.migration_label``). No IR suffix and no import reference matches it,
+#: so the three grammars stay disjoint.
+VSFE_PATTERN: Final = re.compile(r"^\d+\.\d+\.\d+\.\d+(?:\+ir\d+\.\d+)?$")
 
 #: §2.2 rule 3 — an import reference: ``module[.submodule…]:attribute``.
 IMPORT_REFERENCE_PATTERN: Final = re.compile(
@@ -237,7 +241,8 @@ def stored_snapshot(store: SnapshotStore, label: str) -> Snapshot:
         raise Refusal(
             "input",
             f"{label!r} is not a V.S.F.E version label: a label is four dot-separated "
-            "decimal components, e.g. 1.4.2.0 (CLI-SPEC §2.2)",
+            "decimal components, e.g. 1.4.2.0, with a +ir<major>.<minor> suffix on a "
+            "format migration's snapshot, e.g. 1.4.2.0+ir1.2 (CLI-SPEC §2.2)",
         )
     try:
         if not store.holds(label):

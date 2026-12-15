@@ -654,14 +654,14 @@ DEC-45 a router with an empty `path_map`, or a node whose `destinations=` holds 
 `deque` or a type extraction does not read, extracts with an edge the earlier releases did not
 write, so an unedited workflow of one of those shapes re-extracts to a different document (an
 S move; the CHANGELOG entry names the shapes). A workflow that mounts a compiled graph is another:
-its document now carries that graph's nodes and edges at `ir_version` 1.2, so its digest moves and
-no counter does. So is a workflow with an all-of barrier (`add_edge([...], node)` over two or
-more distinct members), a managed value such as `RemainingSteps`, or a router whose `Literal`
-return hint's label set differs from the `path_map` keys of its `conditional` edge: its document
-now carries the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest
-moves. Beside a snapshot an earlier release recorded, a barrier moves no counter, as a mounted
-graph does not, while a managed entry is counted an E move (a state key added) and a codomain an
-S move.
+its document now carries that graph's nodes and edges at `ir_version` 1.2, so its digest moves.
+So is a workflow with an all-of barrier (`add_edge([...], node)` over two or more distinct
+members), a managed value such as `RemainingSteps`, or a router whose `Literal` return hint's
+label set differs from the `path_map` keys of its `conditional` edge: its document now carries
+the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest moves. Beside a
+snapshot an earlier release recorded, none of the four moves a counter: the pair is a *format
+migration* (next section), compared once the newer document is read at the older one's
+`ir_version`, where none of the four exists.
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
 often. It does not say what changed — that is what a diff report is for — and it does not say
@@ -692,9 +692,20 @@ The IR schema has its own version — `1.0`; `1.1` for a document holding a rout
 are decided at run time; and `1.2` for one holding a mounted graph's own nodes and edges, an
 all-of barrier, a managed value or a router's distinct `Literal` codomain. A change
 to that number is a change to the *format*; a V.S.F.E bump is a
-change to a *workflow*, and the stamp itself moves no V.S.F.E counter. This release does not
-keep the two apart everywhere: beside a snapshot an earlier release recorded, the managed entry
-or the `codomain` a re-extraction newly writes is counted as an E or an S move.
+change to a *workflow*, and the stamp itself moves no V.S.F.E counter. When the newer of two
+documents needs a later `ir_version` than the older — re-extracting a workflow a `0.2.0` snapshot
+holds, which now carries a mounted graph's level, a barrier, a managed entry or a codomain — the
+pair is a **format migration**. It is compared once the newer document is read at the lowest
+`ir_version` the older one's constructs require: what is left after that is counted as any change
+is, and when nothing is left no counter moves — `gebra snapshot` then records the newer document
+under the stored label's counters with a `+ir1.2` suffix (`1.2.3.3` → `1.2.3.3+ir1.2`). Either
+way the stored snapshot is never rewritten, and `gebra snapshot`, `gebra diff`, `gebra history`,
+the freshness check and its pytest gate all name the
+pair in one phrase, `format migration: ir_version 1.1 -> 1.2` with the two versions it moved
+between. [Snapshot, diff and evolution](snapshot-diff-and-evolution.md) shows each. An edit made
+inside a mounted graph since the earlier release's snapshot is not reported by that first pair,
+because the older document carried the mounted graph as one node; the first `1.2` snapshot is
+the baseline from which such edits are diffed.
 
 ## Where this page is checked
 

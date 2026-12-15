@@ -475,7 +475,7 @@ with tempfile.TemporaryDirectory() as root:
             assert document.subject.version == outcome.version
     assert snapshot_report(store.read(labels[0])).report_format
 
-    # The freshness check, on all four of its answers.
+    # The freshness check, on four of its answers here and the fifth (card SD-15) below.
     assert freshness(STAGES[0].build(), store=store).state is Freshness.STALE
     assert freshness(STAGES[-1].build(), store=store).fresh
     restamped_answer = freshness(restamped(STAGES[-1].build(), "1.1"), store=store)
@@ -484,6 +484,26 @@ with tempfile.TemporaryDirectory() as root:
     assert "re-stamp the working definition to ir_version 1.0" in restamped_answer.summary()
     empty = Path(root) / "empty"
     assert freshness(STAGES[0].build(), store=type(store)(empty)).state is Freshness.UNSNAPSHOTTED
+
+    # ir 1.2 (card SD-15), under the same guard: the fifth answer, over a format migration. The
+    # older document is written through the store itself (the recorder's package would bring
+    # the extractor, and with it the substrate, into this closure).
+    from gebra.store import ExtractedFrom, Snapshot
+    from tests.diff.documents_1_2 import mounted, restamped_floor
+
+    migrating = type(store)(Path(root) / "migrating")
+    migrating.write(
+        Snapshot.of(
+            restamped_floor(mounted()),
+            version="1.0.0.0",
+            extracted_from=ExtractedFrom(
+                source="earlier", extractor_version="0.2.0", extracted_at="2026-12-15T00:00:00Z"
+            ),
+        )
+    )
+    migrated = freshness(mounted(), store=migrating)
+    assert migrated.state is Freshness.MIGRATED
+    assert "format migration: ir_version 1.0 -> 1.2" in migrated.summary()
 
 assert "networkx" in sys.modules  # in reach through gebra.diff, exactly as that package states
 """
@@ -514,7 +534,7 @@ def test_exporting_and_checking_freshness_reach_no_substrate_and_no_socket() -> 
     :mod:`gebra.audit` takes IR models rather than live workflows — the extraction leg is the
     pytest plugin's, which has its own tripwires — so unlike :mod:`gebra.snapshot` this package
     can be held to the *import* claim as well as the invocation one: exporting two whole stores
-    and asking all four freshness questions imports no langgraph, no langchain and no
+    and asking all five freshness questions imports no langgraph, no langchain and no
     langchain-core, and opens no connection. networkx is deliberately not on the refusal list
     and the child asserts it *is* imported: the diff a stale outcome carries goes through
     :mod:`gebra.diff`, whose graph representation brief D-11 mandates.

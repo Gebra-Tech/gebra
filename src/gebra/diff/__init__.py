@@ -45,6 +45,15 @@ the graph carries it on its source vertex (:data:`~gebra.diff.graph.DYNAMIC_ATTR
 its :class:`~gebra.diff.models.EdgeRef` carries ``target=None`` — the kind declares no target,
 and the descriptor says so rather than inventing a head or dropping the edge.
 
+**ir 1.2 is diffed per level, and a re-extraction is a format migration** (card SD-15). A
+node's ``barriers`` groups are reported as topology
+(:class:`~gebra.diff.levels.BarriersChanged`); each mounted child's ``subgraph`` is diffed as a
+level of its own (:class:`~gebra.diff.levels.LevelDiff`), its topology S, its contracts and
+``runtime`` F, its Σ E. A pair whose newer document's floor is above the older's is a format
+migration (IR-SPEC §8): :attr:`~gebra.diff.workflow.WorkflowDiff.format_migration` names its
+floors, the deltas are its residual, and an empty residual is
+:attr:`~gebra.diff.workflow.WorkflowDiff.pure_format_migration` — no counter moves.
+
 Nothing in this package imports langgraph, opens a socket, or executes anything (WA-07). Its
 inputs are IR models; networkx is in reach by design — it is the representation brief D-11
 mandates — and the tripwires in ``tests/diff/`` pin that the substrate and the network stay
@@ -69,6 +78,7 @@ from gebra.diff.graph import (
     topology_graph,
     wired_set,
 )
+from gebra.diff.levels import BarriersChanged, LevelDiff
 from gebra.diff.models import (
     DiffAnchor,
     EdgeChanged,
@@ -96,6 +106,7 @@ __all__ = [
     "END_VERTEX",
     "EVOLUTION_SAFETY_DEFERRED",
     "START_VERTEX",
+    "BarriersChanged",
     "ContractsDelta",
     "DiffAnchor",
     "DiffSubject",
@@ -105,6 +116,7 @@ __all__ = [
     "EdgeRef",
     "EdgesDelta",
     "KeyDeclaration",
+    "LevelDiff",
     "NodeContractChanged",
     "NodeContractRef",
     "NodesDelta",

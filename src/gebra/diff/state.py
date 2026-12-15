@@ -75,11 +75,15 @@ class KeyDeclaration:
         reducer: The declared channel-merge function (``"operator.add"``), or ``None``.
         optional: ``True`` when the key is graph input or carries a default; ``None`` when no
             flag is declared, which canonicalization keeps distinct from ``False``.
+        managed: ``True`` when the entry is a managed value (ir 1.2, IR-SPEC §2.2 — DEC-40;
+            its only value); ``None`` otherwise. Named for a reader since card SD-15 — the E
+            delta always compared the flag, through the canonical bytes.
     """
 
     type: str
     reducer: str | None = None
     optional: bool | None = None
+    managed: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +131,11 @@ class StateKeyChanged:
     def optional_changed(self) -> bool:
         """Whether the ``optional`` flag moved (P-04 reads it as written-at-START, §2.2)."""
         return self.before.optional != self.after.optional
+
+    @property
+    def managed_changed(self) -> bool:
+        """Whether the ``managed`` flag moved (ir 1.2, §2.2 — DEC-40)."""
+        return self.before.managed != self.after.managed
 
     def sort_key(self) -> bytes:
         """The deterministic report order: ledger §6 on the key."""
@@ -246,8 +255,8 @@ def _declaration(value: Any) -> KeyDeclaration:
     """One Σ value, for reporting — the comparison is by bytes, this is what a reader sees.
 
     Both surface forms §2.2 admits are handled, though only one of them can appear in a
-    canonical view: §6.3 collapses an object carrying neither ``reducer`` nor an ``optional``
-    flag to the bare type-name string.
+    canonical view: §6.3 collapses an object carrying no ``reducer``, no ``optional`` flag and
+    no ``managed`` flag to the bare type-name string.
     """
     if isinstance(value, str):
         return KeyDeclaration(type=value)
@@ -257,4 +266,5 @@ def _declaration(value: Any) -> KeyDeclaration:
         type=declared_type,
         reducer=field.get("reducer"),
         optional=field.get("optional"),
+        managed=field.get("managed"),
     )

@@ -56,6 +56,7 @@ __all__ = [
     "TIMESTAMP_FORMAT",
     "Digest",
     "ExtractedFrom",
+    "FormatMigrationRecord",
     "Snapshot",
     "SnapshotRecord",
     "StoreMeta",
@@ -271,11 +272,37 @@ class Snapshot(StoreModel):
         return verify_graph_version(self.ir, self.graph_version)
 
 
+#: An ``ir_version`` as a format-migration record names it — one of the versions this build
+#: reads (IR-SPEC §2.5's ``IR_VERSIONS``).
+_IrVersionName: TypeAlias = Literal["1.0", "1.1", "1.2"]
+
+
+class FormatMigrationRecord(StoreModel):
+    """The store's record of a format migration — the two floors of the pair (card SD-15).
+
+    IR-SPEC §8 (ratified DEC-39 §3.7): "the store, the diff, lineage and the freshness audit
+    record it as a format migration — the V.S.F.E label does not bump". DEC-39 §3.8 puts the
+    record in the store's layout, never in the §4.1 envelope, so it rides the history row of
+    the snapshot that records the migrated document — beside the row of the snapshot it
+    migrates, which is never rewritten.
+
+    Attributes:
+        from_ir_version: The floor of the snapshot the migrated one follows — the lowest
+            ``ir_version`` its constructs require.
+        to_ir_version: The floor of the migrated snapshot.
+    """
+
+    from_ir_version: _IrVersionName
+    to_ir_version: _IrVersionName
+
+
 class SnapshotRecord(StoreModel):
     """One row of :attr:`StoreMeta.history` — a version, its digest, and when it landed.
 
     Attributes:
-        version: The V.S.F.E label, matching a ``snapshots/<version>.yaml``.
+        version: The V.S.F.E label, matching a ``snapshots/<version>.yaml`` — the current
+            counters with a ``+ir<minor>`` suffix when the row records a pure format
+            migration (:func:`gebra.versioning.migration_label`).
         graph_version: That snapshot's content digest, repeated here so that "what versions
             exist and what do they hash to" is answerable from one file.
         created_at: When the snapshot was written to the store, as its writer reports it.
@@ -284,11 +311,16 @@ class SnapshotRecord(StoreModel):
             that default rather than reading a second clock — a snapshot is written as soon as
             it is made there, and one instant is what keeps a store write a function of its
             arguments. A writer that stores an IR made earlier passes the landing instant.
+        format_migration: Present when this snapshot and the one before it are a format-
+            migration pair (IR-SPEC §8; card SD-15), naming the two floors; absent — and
+            written as no member at all — otherwise, so every row a store held before this
+            member existed reads, and writes, byte for byte as it did.
     """
 
     version: VersionLabel
     graph_version: Digest
     created_at: Timestamp
+    format_migration: FormatMigrationRecord | None = None
 
 
 class StoreMeta(StoreModel):
@@ -297,27 +329,39 @@ class StoreMeta(StoreModel):
     Attributes:
         store_version: The layout version of ``meta.yaml`` itself, independent of
             ``ir_version`` so the store format can evolve without an IR-format bump and an
-            IR-format bump does not restate the layout.
+            IR-format bump does not restate the layout. ``"1.1"`` adds one optional row member,
+            :attr:`SnapshotRecord.format_migration` (card SD-15), and the writer stamps the
+            lowest layout a store's rows need, as IR-SPEC §8 has emitters stamp the lowest
+            ``ir_version``: a store with no migration row stays ``"1.0"``, byte for byte.
         current: The version the store's newest snapshot carries, or ``None`` for an empty
             store.
         history: Every version the store holds, oldest first. Append-only (D-11's
             "append-only stores"): :meth:`~gebra.store.store.SnapshotStore.write` adds rows
             and never rewrites one.
 
-    Two invariants are enforced here rather than left to the writer, so a hand-edited
-    ``meta.yaml`` is refused at the boundary: no version appears twice, and ``current`` names
-    a version the history holds (and is ``None`` exactly when the history is empty).
+    Three invariants are enforced here rather than left to the writer, so a hand-edited
+    ``meta.yaml`` is refused at the boundary: no version appears twice, ``current`` names
+    a version the history holds (and is ``None`` exactly when the history is empty), and a
+    row carrying ``format_migration`` sits in a ``"1.1"`` layout — a ``"1.0"`` reader refuses
+    the member, so a ``"1.0"`` stamp over one would misname the layout.
     ``current`` is *not* required to be the last row — this store's writer always makes it
     so, but pinning that in the model would make a reader's legitimate move (pointing at an
     earlier version) a validation error.
     """
 
-    store_version: Literal["1.0"] = "1.0"
+    store_version: Literal["1.0", "1.1"] = "1.0"
     current: VersionLabel | None = None
     history: tuple[SnapshotRecord, ...] = ()
 
     @model_validator(mode="after")
     def _check_history(self) -> StoreMeta:
+        if self.store_version == "1.0" and any(
+            record.format_migration is not None for record in self.history
+        ):
+            raise ValueError(
+                "a history row records a format migration, a member the store layout gained "
+                "at store_version '1.1'; a '1.0' meta.yaml cannot carry it"
+            )
         versions = [record.version for record in self.history]
         duplicates = sorted({version for version in versions if versions.count(version) > 1})
         if duplicates:
@@ -351,11 +395,15 @@ class StoreMeta(StoreModel):
         Returns a new value — every store model is frozen — and revalidates, so appending a
         version the history already holds is refused here rather than on the way to disk.
 
+        The layout stamp moves to ``"1.1"`` when ``record`` carries a format migration and
+        stays where it is otherwise — never lowered, since the rows it already holds keep
+        theirs.
+
         Raises:
             pydantic.ValidationError: if ``record``'s version is already in the history.
         """
         return StoreMeta(
-            store_version=self.store_version,
+            store_version="1.1" if record.format_migration is not None else self.store_version,
             current=record.version,
             history=(*self.history, record),
         )

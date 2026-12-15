@@ -20,10 +20,13 @@ reach to invoke.
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -48,6 +51,7 @@ from gebra.ir.models import (
 from gebra.versioning import (
     Component,
     Version,
+    canonical_view,
     changed_components,
     component_bytes,
     component_slice,
@@ -670,6 +674,30 @@ current = Version.initial()
 for name, build, expected in DELTAS:
     assert changed_components(workflow(), build()) == expected, name
     current = next_version(current, workflow(), build())
+
+# ir 1.2 (card SD-15), under the same guard: the pair predicate, the down-projection the
+# residual is read through, and the per-level slices — built inline, so nothing a test helper
+# imports reaches this closure.
+import json
+from gebra.ir import WorkflowIR
+from gebra.versioning import Component, components_for_path, format_migration
+
+def _doc(stamp, child_state=None, carried=True):
+    node = {"id": "book"}
+    if carried:
+        level = {"entry": "book/a", "finish": "book/a", "nodes": [{"id": "book/a"}], "edges": []}
+        if child_state is not None:
+            level["state"] = child_state
+        node["subgraph"] = level
+    return WorkflowIR.model_validate_json(json.dumps(
+        {"ir_version": stamp, "entry": "book", "finish": "book", "nodes": [node], "edges": []}
+    ))
+
+older, newer = _doc("1.0", carried=False), _doc("1.2")
+assert format_migration(older, newer) is not None
+assert changed_components(older, newer) == frozenset()
+assert changed_components(newer, _doc("1.2", child_state={"seat": "str"})) == {Component.E}
+assert components_for_path(("nodes", "subgraph", "state")) == {Component.E}
 """
 
 _REPORT = """
@@ -680,12 +708,16 @@ print([m for m in sys.modules
 
 
 def _run_guarded(probe: str = "") -> subprocess.CompletedProcess[str]:
+    # `PYTHONOPTIMIZE` is pinned off, as the audit child's is: the child states its ir 1.2
+    # block (card SD-15) inside `assert` statements, and an inherited `-O` would delete them
+    # while leaving the run green.
     return subprocess.run(
         [sys.executable, "-c", _TRIPWIRE + probe + _REPORT],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "PYTHONOPTIMIZE": "0"},
     )
 
 
@@ -706,3 +738,168 @@ def test_the_guard_trips_when_something_does_reach_the_substrate() -> None:
 
     assert completed.returncode != 0
     assert "WA07-TRIP" in completed.stderr
+
+
+# ── ir 1.2: the table per level, against the slices (card SD-15) ─────────────────────────
+#
+# DEC-39 §4: "the S/F/E slices descend into ``subgraph`` per level (child topology → S, child
+# contracts and ``runtime`` → F, child ``state`` → E)"; DEC-40 §4: ``("nodes", "barriers")`` →
+# S. The rows are held to the definitions here and to the slices below, over a 1.2 document
+# whose ``book`` node mounts a child that mounts a grandchild.
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        (("nodes", "barriers"), {S}),
+        # The member whole — a child level arriving or leaving — reaches all three.
+        (("nodes", "subgraph"), {S, F, E}),
+        (("nodes", "subgraph", "entry"), {S}),
+        (("nodes", "subgraph", "finish"), {S}),
+        (("nodes", "subgraph", "edges"), {S}),
+        (("nodes", "subgraph", "edges", "codomain"), {S}),
+        (("nodes", "subgraph", "nodes"), {S, F}),
+        (("nodes", "subgraph", "nodes", "id"), {S, F}),
+        (("nodes", "subgraph", "nodes", "annotations"), {F}),
+        (("nodes", "subgraph", "nodes", "annotations", "join_key"), {F}),
+        (("nodes", "subgraph", "nodes", "barriers"), {S}),
+        (("nodes", "subgraph", "state"), {E}),
+        (("nodes", "subgraph", "state", "remaining_steps", "managed"), {E}),
+        (("nodes", "subgraph", "runtime"), {F}),
+        (("nodes", "subgraph", "runtime", "recursion_limit"), {F}),
+        (("nodes", "subgraph", "nodes", "subgraph"), {S, F, E}),
+        (("nodes", "subgraph", "nodes", "subgraph", "state"), {E}),
+        (("nodes", "subgraph", "nodes", "subgraph", "edges"), {S}),
+        # The part-B members the existing rows already covered (DEC-40 §4).
+        (("edges", "codomain"), {S}),
+        (("nodes", "annotations", "join_key"), {F}),
+        (("state", "remaining_steps", "managed"), {E}),
+    ],
+)
+def test_an_ir_1_2_field_belongs_to_the_components_the_definitions_give_it(
+    path: tuple[str, ...], expected: set[Component]
+) -> None:
+    assert components_for_path(path) == expected
+
+
+@pytest.mark.parametrize(
+    "path",
+    [("nodes", "subgraph", "ir_version"), ("nodes", "subgraph", "nope"), ("nodes", "barrier")],
+)
+def test_a_path_a_child_level_does_not_carry_is_refused(path: tuple[str, ...]) -> None:
+    """A child level has the six level members and no ``ir_version`` of its own (IR-SPEC
+    §3.8); anything else beneath ``nodes[].subgraph`` is a caller's mistake."""
+    if path == ("nodes", "barrier"):
+        # A misspelling of a member falls back to the longest prefix, as every path does.
+        assert components_for_path(path) == {S, F}
+        return
+    with pytest.raises(KeyError):
+        components_for_path(path)
+
+
+def _mounting(**edit: Any) -> WorkflowIR:
+    """The 1.2 base: ``book`` mounts a child, and ``book/confirm`` a grandchild."""
+    from tests.diff.documents_1_2 import mounted
+
+    return mounted(grandchild=True, **edit)
+
+
+def _edited(path: tuple[str, ...]) -> WorkflowIR:
+    """The 1.2 base with one edit at ``path`` — the edit a reader of that row would make."""
+    from tests.diff.documents_1_2 import load
+
+    data = json.loads(
+        json.dumps(_mounting().model_dump(mode="json", by_alias=True, exclude_none=True))
+    )
+    book = data["nodes"][1]
+    child = book["subgraph"]
+    grandchild = child["nodes"][1]["subgraph"]
+    if path == ("nodes", "barriers"):
+        data["nodes"][3]["barriers"] = [["audit", "book"]]
+    elif path == ("nodes", "subgraph"):
+        data["nodes"][2]["subgraph"] = {
+            "entry": "audit/log",
+            "finish": "audit/log",
+            "state": {"line": "str"},
+            "nodes": [{"id": "audit/log"}],
+            "edges": [],
+        }
+    elif path == ("nodes", "subgraph", "entry"):
+        child["entry"] = ["book/search", "book/confirm"]
+    elif path == ("nodes", "subgraph", "finish"):
+        child["finish"] = ["book/search", "book/confirm"]
+    elif path == ("nodes", "subgraph", "edges"):
+        child["edges"].append({"from": "book/confirm", "to": "book/search"})
+    elif path == ("nodes", "subgraph", "nodes"):
+        child["nodes"].append({"id": "book/hold"})
+    elif path == ("nodes", "subgraph", "nodes", "annotations"):
+        child["nodes"][0]["annotations"]["pure"] = True
+    elif path == ("nodes", "subgraph", "state"):
+        child["state"]["seat"] = "str"
+    elif path == ("nodes", "subgraph", "runtime"):
+        child["runtime"] = {"recursion_limit": {"value": 9, "justification": "bounded"}}
+    elif path == ("nodes", "subgraph", "nodes", "subgraph", "state"):
+        grandchild["state"]["amount"] = "float"
+    elif path == ("nodes", "subgraph", "nodes", "subgraph", "nodes"):
+        grandchild["nodes"].append({"id": "book/confirm/refund"})
+    else:
+        raise AssertionError(path)
+    return load(data)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("nodes", "barriers"),
+        ("nodes", "subgraph"),
+        ("nodes", "subgraph", "entry"),
+        ("nodes", "subgraph", "finish"),
+        ("nodes", "subgraph", "edges"),
+        ("nodes", "subgraph", "nodes"),
+        ("nodes", "subgraph", "nodes", "annotations"),
+        ("nodes", "subgraph", "state"),
+        ("nodes", "subgraph", "runtime"),
+        ("nodes", "subgraph", "nodes", "subgraph", "state"),
+        ("nodes", "subgraph", "nodes", "subgraph", "nodes"),
+    ],
+)
+def test_the_table_predicts_what_an_edit_under_a_child_moves(path: tuple[str, ...]) -> None:
+    """The bridge again, over a 1.2 document that carries a child and a grandchild: what the
+    table says a path under ``nodes[].subgraph`` belongs to is what editing it moves in the
+    per-level slices — and what the diff engine reports (equal floors, so no migration)."""
+    from gebra.diff import workflow_diff
+
+    before, after = _mounting(), _edited(path)
+    moved = changed_components(before, after)
+
+    assert moved == components_for_path(path)
+    assert workflow_diff(before, after).bump_class == moved
+    assert next_version(Version.parse("1.0.0.0"), before, after) != Version.parse("1.0.0.0")
+
+
+def test_a_1_0_documents_slices_carry_none_of_the_ir_1_2_keys() -> None:
+    """The S slice's ``barriers`` and every slice's ``subgraphs`` appear only where a document
+    carries the member, so a 1.0 or 1.1 document's slices are the ones they were."""
+    view = canonical_view(workflow())
+    for component in Component.derived():
+        assert not {"barriers", "subgraphs"} & set(component_slice(view, component))
+
+
+def test_a_child_with_no_state_anywhere_is_absent_from_the_e_slice() -> None:
+    """A child level holding no Σ — and none beneath it — gives E nothing to count, so gaining
+    it moves S and F only."""
+    from tests.diff.documents_1_2 import load
+
+    data = json.loads(
+        json.dumps(_mounting().model_dump(mode="json", by_alias=True, exclude_none=True))
+    )
+    data["nodes"][2]["subgraph"] = {
+        "entry": "audit/log",
+        "finish": "audit/log",
+        "nodes": [{"id": "audit/log"}],
+        "edges": [],
+    }
+    after = load(data)
+
+    assert changed_components(_mounting(), after) == {S, F}
+    assert "audit" not in component_slice(canonical_view(after), Component.E)["subgraphs"]

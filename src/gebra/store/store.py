@@ -59,7 +59,13 @@ from pydantic import TypeAdapter, ValidationError
 
 from gebra.ir.canonical import CanonicalizationError
 from gebra.store.atomic import is_temp_name, write_atomic
-from gebra.store.models import Snapshot, SnapshotRecord, StoreMeta, VersionLabel
+from gebra.store.models import (
+    FormatMigrationRecord,
+    Snapshot,
+    SnapshotRecord,
+    StoreMeta,
+    VersionLabel,
+)
 from gebra.store.serialization import dump_meta, dump_snapshot, load_meta, load_snapshot
 
 __all__ = [
@@ -381,7 +387,13 @@ class SnapshotStore:
         self.snapshots_dir.mkdir(parents=True, exist_ok=True)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
 
-    def write(self, snapshot: Snapshot, *, created_at: str | None = None) -> Path:
+    def write(
+        self,
+        snapshot: Snapshot,
+        *,
+        created_at: str | None = None,
+        format_migration: FormatMigrationRecord | None = None,
+    ) -> Path:
         """Store ``snapshot`` and record it in the index. Returns the file it was written to.
 
         Two atomic writes, snapshot first: a process killed between them leaves an orphan
@@ -395,6 +407,11 @@ class SnapshotStore:
                 Defaults to the snapshot's own ``extracted_from.extracted_at``, which keeps a
                 write a function of its arguments; pass one to say when it was *stored* rather
                 than when it was made.
+            format_migration: The format migration this snapshot records against the store's
+                current one (IR-SPEC §8; card SD-15), carried on its history row and moving
+                ``store_version`` to ``"1.1"``; ``None`` — the row carries no such member —
+                otherwise. The writer decides whether the pair is one
+                (:func:`gebra.snapshot.record`); this layer records what it is told.
 
         Raises:
             StoreError: ``duplicate-version`` if the index already holds this version — the
@@ -430,6 +447,7 @@ class SnapshotStore:
             created_at=created_at
             if created_at is not None
             else snapshot.extracted_from.extracted_at,
+            format_migration=format_migration,
         )
         appended = meta.appended(record)
 

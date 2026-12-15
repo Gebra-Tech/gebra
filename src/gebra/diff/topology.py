@@ -70,11 +70,13 @@ from gebra.diff.models import (
     ledger_sort_key,
 )
 from gebra.ir.canonical import graph_version
-from gebra.ir.models import IR_VERSIONS, WorkflowIR, lowest_ir_version
+from gebra.ir.models import IR_VERSIONS, Subgraph, WorkflowIR, lowest_ir_version
 from gebra.store.models import Snapshot
 
 __all__ = [
     "DiffSubject",
+    "LevelDocument",
+    "level_topology",
     "resolve_subject",
     "topology_deltas",
     "topology_diff",
@@ -83,6 +85,10 @@ __all__ = [
 #: What can stand on either side of a diff: a bare IR, or a store snapshot (whose V.S.F.E
 #: label then rides the anchor).
 DiffSubject: TypeAlias = "WorkflowIR | Snapshot"
+
+#: One level of a document: the whole document, or a carrier's ``subgraph`` — the same six
+#: members with the same meaning at their own level (IR-SPEC §3.8).
+LevelDocument: TypeAlias = "WorkflowIR | Subgraph"
 
 #: A pairing key — the persisting authored identity under which one unmatched edge on each
 #: side collapses into an :class:`EdgeChanged`.
@@ -139,8 +145,31 @@ def topology_deltas(
     if before_anchor.graph_version == after_anchor.graph_version:
         return TopologyDiff(before=before_anchor, after=after_anchor)
 
-    edges_before, entry_before, finish_before, declared_before = _collect(topology_graph(before_ir))
-    edges_after, entry_after, finish_after, declared_after = _collect(topology_graph(after_ir))
+    nodes_delta, entry_delta, finish_delta, edges_delta = level_topology(before_ir, after_ir)
+    return TopologyDiff(
+        before=before_anchor,
+        after=after_anchor,
+        nodes=nodes_delta,
+        entry=entry_delta,
+        finish=finish_delta,
+        edges=edges_delta,
+    )
+
+
+def level_topology(
+    before: LevelDocument | None, after: LevelDocument | None
+) -> tuple[NodesDelta, WiringDelta, WiringDelta, EdgesDelta]:
+    """Steps 3–5 over one level of each side — nodes, ``entry``, ``finish`` and edges.
+
+    Internal to :mod:`gebra.diff`. A level is a whole document or a carrier's ``subgraph``
+    (IR-SPEC §3.8: a document of its own level, the same members and the same meaning), so the
+    topology of a mounted child is compared by exactly the steps the top level is (card SD-15;
+    DEC-39 §4). ``None`` is a level the side does not carry — a child gained or lost whole —
+    and contributes no node, wiring or edge, so every member of the other side is reported
+    added or removed.
+    """
+    edges_before, entry_before, finish_before, declared_before = _collect_level(before)
+    edges_after, entry_after, finish_after, declared_after = _collect_level(after)
 
     removed = edges_before - edges_after
     added = edges_after - edges_before
@@ -159,14 +188,16 @@ def topology_deltas(
         removed=declared_before - declared_after,
         rewired=rewired,
     )
-    return TopologyDiff(
-        before=before_anchor,
-        after=after_anchor,
-        nodes=nodes_delta,
-        entry=entry_delta,
-        finish=finish_delta,
-        edges=edges_delta,
-    )
+    return nodes_delta, entry_delta, finish_delta, edges_delta
+
+
+def _collect_level(
+    level: LevelDocument | None,
+) -> tuple[Counter[EdgeRef], frozenset[str], frozenset[str], frozenset[str]]:
+    """:func:`_collect` over one level's graph, or the empty universe for an absent level."""
+    if level is None:
+        return Counter(), frozenset(), frozenset(), frozenset()
+    return _collect(topology_graph(level))
 
 
 def resolve_subject(subject: DiffSubject) -> tuple[WorkflowIR, DiffAnchor]:

@@ -135,4 +135,11 @@ def _step_document(step: LineageStep) -> dict[str, Document]:
         document["bump_class"] = [component.value for component in step.bump_class]
     if step.decreased is not None:
         document["decreased"] = [component.value for component in step.decreased]
+    if step.format_migration is not None:
+        # Card SD-15: absent where the row records none, so every listing of a store with no
+        # migration row is the document it was.
+        document["format_migration"] = {
+            "from_ir_version": step.format_migration.from_ir_version,
+            "to_ir_version": step.format_migration.to_ir_version,
+        }
     return document

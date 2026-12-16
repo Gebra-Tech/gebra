@@ -32,7 +32,7 @@ Three properties of a warning are load-bearing, and each is enforced rather than
 
 :data:`~gebra.annotations.slots.AnnotationSlot` and its members, and
 :class:`~gebra.annotations.slots.SlotGrade`, are re-exported here rather than defined here.
-The nine-slot set is ANNOTATION §1's, shared "byte-for-byte" by the decorator and sidecar
+The eleven-slot set is ANNOTATION §1's, shared "byte-for-byte" by the decorator and sidecar
 surfaces, and the §5 lookup below is quantified over exactly it; the grade is §5's own
 declared-vs-heuristic line, which :mod:`gebra.annotations.inference` produces and this module
 reads back off the envelope. Both therefore have one definition, in

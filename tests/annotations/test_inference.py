@@ -309,7 +309,15 @@ def test_the_two_slot_sets_partition_the_annotatable_surface() -> None:
     one set to the other — which is what a silent upgrade *is* — fails this test.
     """
     inferable = {"input", "output", "effect", "pure"}
-    never = {"idempotent", "deterministic", "variant", "compensation", "args_schema"}
+    never = {
+        "idempotent",
+        "deterministic",
+        "variant",
+        "compensation",
+        "args_schema",
+        "projection",
+        "join_key",
+    }
 
     assert set(INFERENCE_SLOTS) == inferable
     assert set(NEVER_INFERRED) == never
@@ -332,6 +340,8 @@ def test_inference_never_yields_an_upgraded_slot(name: str) -> None:
     assert contract.variant is None
     assert contract.compensation is None
     assert contract.args_schema is None
+    assert contract.projection is None
+    assert contract.join_key is None
     assert set(contract.declared_slots()) <= set(INFERENCE_SLOTS)
 
 

@@ -90,6 +90,7 @@ from gebra.annotations.resolve import (
     ResolutionIssue,
     Surface,
     resolve,
+    without_projection,
 )
 from gebra.annotations.runtime import own_namespace
 from gebra.annotations.slots import ANNOTATION_SLOTS, AnnotationSlot
@@ -104,6 +105,7 @@ __all__ = [
     "Declarations",
     "NodeContracts",
     "resolve_node",
+    "settle_projection",
     "state_schema_of",
     "walk",
 ]
@@ -373,6 +375,35 @@ def resolve_level_node(
         opaque=declarations.opaque,
         warnings=tuple(warnings),
     )
+
+
+def settle_projection(
+    node_id: str,
+    contract: NodeContract,
+    surface: Surface | None,
+    *,
+    carries_subgraph: bool,
+) -> tuple[NodeContract, tuple[ExtractionWarning, ...]]:
+    """§3's carrier condition on one node's resolved contract (ANNOTATION-API-SPEC §3; DEC-39).
+
+    "A resolved ``projection`` on a node whose IR entry carries no ``subgraph`` subdocument names
+    a boundary that does not exist and is rejected, the slot staying absent" — warning-grade, an
+    ``annotation-invalid`` naming the node, the slot, its surface and its value. A contract with
+    no ``projection``, and one on a node whose entry carries a ``subgraph``, are returned as
+    they are, with no record.
+
+    Args:
+        node_id: The node's escaped id, which the record is filed under.
+        contract: Its resolved contract.
+        surface: The tier the ``projection`` came from, for the record.
+        carries_subgraph: Whether the node's IR entry carries a ``subgraph`` — known on the
+            builder path once the level's mounts are expanded, and ``False`` for every node on
+            the compiled-only and fragment paths, which expand no mount.
+    """
+    if contract.projection is None or carries_subgraph:
+        return contract, ()
+    kept, issue = without_projection(contract, surface)
+    return kept, _issue_warnings(node_id, (issue,))
 
 
 # ── §6's walk ────────────────────────────────────────────────────────────────────────────

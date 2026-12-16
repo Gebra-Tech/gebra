@@ -63,6 +63,14 @@ on 2026-12-15 under EX-23 — four new cases, not a change: DEC-40 carries a man
 every release writes; every golden above kept its bytes. They were taken at langgraph 1.2.22,
 langchain-core 1.8.0, pydantic 2.14.3, and their commit carries the WA-05 trailer
 `Golden-Justification: DEC-40 ir_version=1.2 …`.
+`builder-subgraph-declared` was added on 2026-12-16 under EX-24 — a new case, not a change: the
+two declared 1.2 slots, `projection` (DEC-39) and `join_key` (DEC-40), now have their
+declaration surfaces, and this golden declares both on `builder-subgraph`'s workflow — the
+carrier `book`'s `projection`, and `join_key` on `plan` and on the child node `book/search`;
+every golden above kept its bytes. It was taken at langgraph 1.2.22, langchain-core 1.8.0,
+pydantic 2.14.3, and its commit carries the WA-05 trailer
+`Golden-Justification: DEC-40 ir_version=1.2 …`, whose text names DEC-39's `projection` beside
+DEC-40's `join_key`.
 
 ## Composition — what each golden pins
 
@@ -75,6 +83,7 @@ langchain-core 1.8.0, pydantic 2.14.3, and their commit carries the WA-05 traile
 | `builder-enum-labels` | builder | a `path_map` keyed by plain `Enum` members whose stored values are exactly `str`, spelled as those values (INTROSPECTION-SPEC §6, DEC-38) — the same bytes as the graph keyed by the string-mixin twin or by plain strings |
 | `builder-subgraph` | builder | one subgraph level — an `ir_version` "1.2" document (DEC-39): the child's full-path ids (one `%2F`-escaped), wiring and own Σ; its `runtime` (a gate, `checkpointer.present` false, its builder's `recursion_limit`); a code-declared `compensation.hook` under the carrier; the carrier's edges as they are without it |
 | `builder-subgraph-nested` | builder | two subgraph levels: a grandchild's router to its own `END`, an `All` gate expanded over its own nodes, a saver of its own; the level between them with no `runtime` member (DEC-48 §3.5) |
+| `builder-subgraph-declared` | builder | the two declared 1.2 slots on `builder-subgraph`'s level (DEC-39 §3.5, DEC-40 §3.2): the carrier's `projection`, declared by `gebra.contract(projection=…)` called on the mounted compiled graph (ANNOTATION-API-SPEC §6); `join_key` as a scalar on `plan`, from its decorator, and as a sorted list on the child node `book/search`, from a sidecar entry keyed by its full path |
 | `builder-managed-value` | builder | the managed marker — an `ir_version` "1.2" document (DEC-40 §3.4): the prebuilt agent's `remaining_steps: NotRequired[RemainingSteps]` as the Σ entry `{type: int, managed: true}` (no `optional`, no `reducer`), declared read by a node |
 | `builder-barrier` | builder | `nodes[].barriers` — an `ir_version` "1.2" document (DEC-40 §3.3): an all-of group of two members on its target beside the target's two ordinary in-edges, and a one-member `add_edge` list that adds no group |
 | `builder-codomain` | builder | a `conditional` edge's `codomain` — an `ir_version` "1.2" document (DEC-40 §3.1): a `Literal` hint of three labels beside a two-label `path_map`, sorted as an identifier set, never merged into the `path_map` |
@@ -92,7 +101,9 @@ board). `builder-enum-labels` postdates that run: it was taken on the developmen
 substrate, and the CI matrix run on the commit that adds it is its first observation on
 the other cells and Pythons. EX-23's four were taken on the development substrate too; the
 conformance suite was run on them on each of the fifteen matrix cells before their commit (the
-run is recorded on that card's `artifacts`).
+run is recorded on that card's `artifacts`). `builder-subgraph-declared` was taken on the
+development substrate too; the conformance suite was run on it on each of the fifteen matrix cells
+before its commit (the run is recorded on EX-24's `artifacts`).
 `lcel-tool-bound` embeds a `BaseChatModel` `config_digest`, which projects the installed
 core's `model_fields` (INTROSPECTION-SPEC §7.4 (c)) — and from core 1.4.7 that projection
 contains `metadata.lc_versions`, **the installed core's own version string**, merged in at

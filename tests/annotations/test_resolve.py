@@ -39,7 +39,13 @@ from gebra.annotations import (
 )
 from gebra.annotations.errors import GebraContractError
 from gebra.annotations.inference import INFERENCE_SLOTS
-from gebra.ir.models import Compensation, DeterministicSpec, IdempotentKey, Variant
+from gebra.ir.models import (
+    Compensation,
+    DeterministicSpec,
+    IdempotentKey,
+    Projection,
+    Variant,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -96,6 +102,14 @@ SLOT_VALUES: Final[dict[AnnotationSlot, dict[Surface, Any]]] = {
         Surface.DECORATOR: Compensation(hook="undo"),
         Surface.SIDECAR: Compensation(hook="cancel"),
     },
+    "projection": {
+        Surface.DECORATOR: Projection.model_validate({"in": {"query": "query"}, "out": {}}),
+        Surface.SIDECAR: Projection.model_validate({"in": {}, "out": {"plan": "answer"}}),
+    },
+    "join_key": {
+        Surface.DECORATOR: "booking_ref",
+        Surface.SIDECAR: ("city_code", "destination_city"),
+    },
 }
 
 
@@ -142,7 +156,7 @@ def test_the_matrix_covers_every_slot_and_every_tier_that_can_set_it() -> None:
     """The table is complete before anything is run against it.
 
     An equality rather than a count: the tier sets come from :data:`TIER_SLOTS`, which is the
-    spec's own closure (§1's nine for the two declaration surfaces, §3's one slot for the
+    spec's own closure (§1's eleven for the two declaration surfaces, §3's one slot for the
     tool-carried tier, §4's four for inference), so a slot missing a value fails here instead
     of quietly shrinking the matrix below.
     """

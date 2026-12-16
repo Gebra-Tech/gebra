@@ -17,12 +17,14 @@ outside that table is inferred, and two slots is the whole reach:
 Four properties carry the module, and each is enforced rather than described.
 
 **NEVER-SILENT-UPGRADE, structurally.** §4: inference "**never** yields ``idempotent``,
-``deterministic``, ``variant``, or ``compensation``" — those slots unlock retry, memoisation,
-termination-witness and compensation reasoning that "must be opted into by an explicit
-declaration" — and §1 adds ``args_schema`` ("never inferred — the §4 closed pattern table has
-no pattern for it"). So the contract this module returns is built at exactly one place, from
-four literal keywords (:func:`_contribution`). A fifth slot cannot be set by a code path that
-does not exist, which is a stronger statement than a test, and the test is there as well.
+``deterministic``, ``variant``, ``compensation``, ``projection`` (ir 1.2 — DEC-39) or
+``join_key`` (ir 1.2, part B — DEC-40)" — those slots unlock retry, memoisation,
+termination-witness, compensation, cross-level state-flow and join-key reasoning that "must be
+opted into by an explicit declaration" — and §1 adds ``args_schema`` ("never inferred — the §4
+closed pattern table has no pattern for it"). So the contract this module returns is built at
+exactly one place, from four literal keywords (:func:`_contribution`). A fifth slot cannot be
+set by a code path that does not exist, which is a stronger statement than a test, and the test
+is there as well.
 
 **Nothing is evaluated.** §4: inference "consumes exactly the node callable's own AST and the
 graph state schema — nothing else — in a single pass … no imports are followed and no code is
@@ -140,13 +142,17 @@ INFERENCE_SLOTS: Final[tuple[AnnotationSlot, ...]] = ("input", "output", "effect
 #: The first four are §4's NEVER-SILENT-UPGRADE rule (DEC-08): they "unlock retry,
 #: memoisation, termination-witness, and compensation reasoning (P-02, P-06–P-08) that must be
 #: opted into by an explicit declaration". ``args_schema`` is §1's own sentence — "never
-#: inferred — the §4 closed pattern table has no pattern for it".
+#: inferred — the §4 closed pattern table has no pattern for it". The last two are the
+#: ``ir_version`` 1.2 slots the same rule names — ``projection`` (DEC-39, the cross-level state
+#: flow of P-10) and ``join_key`` (DEC-40, P-11's join keys), both declared-only.
 NEVER_INFERRED: Final[tuple[AnnotationSlot, ...]] = (
     "idempotent",
     "deterministic",
     "variant",
     "compensation",
     "args_schema",
+    "projection",
+    "join_key",
 )
 
 #: The decision D-011 conservative floor for a node that writes state (§4). One tag, from the
@@ -854,7 +860,8 @@ def _contribution(
 
     This is the NEVER-SILENT-UPGRADE rule as code rather than as a check: the constructor
     call names ``input``, ``output``, ``effect`` and ``pure`` literally, so no reachable path
-    sets ``idempotent``, ``deterministic``, ``variant``, ``compensation`` or ``args_schema``.
+    sets ``idempotent``, ``deterministic``, ``variant``, ``compensation``, ``args_schema``,
+    ``projection`` or ``join_key``.
 
     An empty key set leaves its slot **unset** rather than setting it to ``[]``. An
     ``output: []`` is a positive claim ("writes nothing") that no pattern made — and IR-SPEC

@@ -21,7 +21,7 @@ You need `gebra` installed, about twenty minutes, and ideally the previous tutor
 
 A node's contract is what the IR calls its `annotations`: what the node reads, what it writes,
 what it does to the world, and which of a few properties its author is willing to declare about
-it. **Nine slots** are settable, and §1 closes the set — the decorator surface and the sidecar
+it. **Eleven slots** are settable, and §1 closes the set — the decorator surface and the sidecar
 share it byte for byte:
 
 | Slot | Declares | Decorator |
@@ -35,24 +35,49 @@ share it byte for byte:
 | `args_schema` | a JSON Schema for the node's arguments | `contract(args_schema={…})` |
 | `variant` | a loop variant: a state key and a measure over it | `@gebra.variant(key=…, measure=…)` |
 | `compensation` | the node id of a compensating hook for this node | `@gebra.compensation(hook=…)` |
+| `projection` | on a node that mounts a compiled graph, which of its state keys cross into the child's and which of the child's come back | `contract(projection={"in": {…}, "out": {…}})`, called on the mounted compiled graph |
+| `join_key` | the key, or the set of keys, this node's output is keyed by for the merge it feeds — or, on a merge node, the keys it joins over | `contract(join_key=…)` |
 
 Four of those decorators — `@gebra.pure`, `@gebra.effect`, `@gebra.idempotent`,
-`@gebra.deterministic` — are shorthand for a single `contract` keyword. The last two are not:
-`variant` and `compensation` have no `contract(...)` keyword and are settable only through
+`@gebra.deterministic` — are shorthand for a single `contract` keyword. `variant` and
+`compensation` are not: they have no `contract(...)` keyword and are settable only through
 their own decorators. All of them stack, with each other and with `@gebra.contract`, subject to
 one rule this page comes back to: each slot is settable once.
 
-Those last two are also slots this page records rather than explains. What measures a `variant`
-may use, and what a declared one has to discharge, belong to the termination-witness
-specification; `compensation` is a slot the IR carries and whose consuming semantics are
-deferred. Neither value is interpreted by the annotation surface — both are stored as written.
+`variant` and `compensation` are also slots this page records rather than explains. What
+measures a `variant` may use, and what a declared one has to discharge, belong to the
+termination-witness specification; `compensation` is a slot the IR carries and whose consuming
+semantics are deferred. Neither value is interpreted by the annotation surface — both are
+stored as written.
+
+The last two rows are the slots `ir_version` 1.2 added, and a document that carries either is
+stamped `"1.2"`. Both are declared-only — inference never fills them — and no shorthand exists
+for either. In this release no property reads them; they are carried in the document and its
+`graph_version`. What the surfaces check is the shape — `projection` is exactly the two maps `in`
+(parent key to child key) and `out` (child key to parent key), either of which may be `{}`, of
+non-empty strings; `join_key` is a non-empty string, or a list of distinct non-empty strings
+for a composite key, and one key written as a one-item list is the same declaration as the
+string. Nothing is checked against the state schema.
+
+`projection` is also the one slot with a placement rule. It describes a boundary, so extraction
+keeps it only on a node whose IR entry carries a `subgraph` — a compiled graph mounted directly
+as the node and expanded as a level of its own; on any other node it is dropped with an
+`annotation-invalid` warning whose rule is `projection-without-subgraph`. A node that mounts a
+compiled graph binds that object, not a function, so in code the contract is declared by
+calling `gebra.contract(projection=…)` on the compiled graph before it is mounted; the call
+returns the graph unchanged. §1's signature types the decorated object as a callable, which a
+compiled graph is not to a type checker, so mypy in strict mode reports that call
+(`# type: ignore[type-var]` silences it). A `with_config` copy of the graph does not carry the
+declaration, and neither can two mounts of one graph carry two different crossings — the
+sidecar's entry for each carrier node is the way to declare those.
 
 Other things a node contract can carry are **not** on that list, and no surface on this page
 sets them: `retry_policy` is projected off the builder, `prompt_digest` and `config_digest` are
-computed by the extractor, and `source`/`map` belong to a parked track with no surface in this
-specification at all. Interrupt gates and checkpointer presence are not node contracts to begin
-with — they are `compile()` arguments, extracted rather than annotated. §1 states the line
-once: those are *extracted or computed, never annotated*.
+computed by the extractor, a router's `codomain`, a node's `barriers` and a managed value's
+`managed` flag are read off the builder, and `source`/`map` belong to a parked track with no
+surface in this specification at all. Interrupt gates and checkpointer presence are not node
+contracts to begin with — they are `compile()` arguments, extracted rather than annotated. §1
+states the line once: those are *extracted or computed, never annotated*.
 
 What each slot unlocks downstream is the validators' business, and
 [what gebra checks](../concepts/what-gebra-checks.md) is where that story is. This page is
@@ -423,7 +448,7 @@ declared showing up in a `contract-inferred` or `contract-defaulted` record is t
 ## Declaring beside the code
 
 Some node callables are not yours to decorate: a vendored function, a third-party tool, a
-bound method of a class you do not own. For those, the same nine slots live in a `gebra.toml`
+bound method of a class you do not own. For those, the same eleven slots live in a `gebra.toml`
 sidecar keyed by **IR node id** (§2).
 
 <!-- gebra:example id=the-sidecar -->
@@ -572,7 +597,16 @@ absolute path it used — or its absence — so a digest that diverges can be di
 One limit of the format is worth knowing before you meet it. TOML has no null, so an
 `args_schema` containing JSON `null` anywhere — a `default: null`, a null-bearing `enum`, a
 `type: "null"` — cannot be written in a sidecar at all and has to go through the decorator.
-Every other slot value transliterates one-to-one.
+Every other slot value transliterates one-to-one — the two `ir_version` 1.2 slots included,
+`projection` as two inline tables and `join_key` as a string or an array:
+
+```toml
+[nodes.book]
+projection = { in = { itinerary = "itinerary" }, out = { booking_ref = "booking_ref" } }
+
+[nodes.book_flight]
+join_key = ["booking_ref", "city_code"]
+```
 
 One line of that entry is also not arbitrary. `booking_ref` appears in `reads` because an
 idempotency key has to be among the node's resolved inputs — a node cannot deduplicate on
@@ -872,10 +906,11 @@ The rule that matters most, though, is about the slots that are *not* in that ta
 
 !!! warning "Inference never upgrades a claim"
 
-    Inference never yields `idempotent`, `deterministic`, `variant` or `compensation`
-    (ANNOTATION-API-SPEC §4). Those slots unlock retry, memoisation, termination-witness and
-    compensation reasoning, and they must be opted into by an explicit declaration. No amount
-    of obviously-retry-safe-looking code will produce one.
+    Inference never yields `idempotent`, `deterministic`, `variant`, `compensation`,
+    `projection` or `join_key` (ANNOTATION-API-SPEC §4). Those slots unlock retry, memoisation,
+    termination-witness, compensation, cross-level state-flow and join-key reasoning, and they
+    must be opted into by an explicit declaration. No amount of obviously-retry-safe-looking
+    code will produce one.
 
 <!-- gebra:example id=never-silent-upgrade -->
 ```python
@@ -982,7 +1017,7 @@ what inference produced for `lookup`
   input       inferred  ('query',)
   output      inferred  ('hits',)
   patterns   {'input': {'query': 'state-access'}, 'output': {'hits': 'return-literal'}}
-  never      ('idempotent', 'deterministic', 'variant', 'compensation', 'args_schema')
+  never      ('idempotent', 'deterministic', 'variant', 'compensation', 'args_schema', 'projection', 'join_key')
   depth      shallow-only (DEC-08)
 
 two nodes of the same shape, one document, two grades
@@ -996,7 +1031,7 @@ two nodes of the same shape, one document, two grades
 `lookup` is as idempotent and as deterministic as a node gets — it reads a module-level dict
 and returns what it found — and extraction declares neither. It filled `input` and `output`
 from the two patterns it was licensed to use, defaulted `effect`, and listed in
-`claims_not_upgraded` what it did not touch: the four claim slots above, plus `args_schema`,
+`claims_not_upgraded` what it did not touch: the six claim slots above, plus `args_schema`,
 which is never inferred either because the closed table has no pattern for it. That list rides
 on every inference record, which is the rule made visible rather than asserted.
 

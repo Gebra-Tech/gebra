@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The two declared `ir_version` 1.2 slots have their declaration surfaces: `projection` and
+  `join_key`** (card EX-24; ratified DEC-39 §3.5, DEC-40 §3.2 and DEC-50 §3.10;
+  ANNOTATION-API-SPEC §1–§6). The closed annotatable-slot set is eleven: `@gebra.contract` takes
+  `projection={"in": {…}, "out": {…}}` (parent key to child key, child key to parent key; either
+  map may be `{}`) and `join_key=` (a string, or a list of distinct strings for a composite key;
+  one key written as a one-item list is the same declaration as the string, and is written as
+  the string), and the `gebra.toml` sidecar takes the same two keys under `[nodes.<id>]` as two
+  inline tables and as a string or an array. A sidecar that already held either key was warned
+  `annotation-invalid` (`slot-key-unknown`) and the key ignored, as measured on the development
+  line before this change; it now fills the slot — a `projection` kept only on a node that
+  carries a `subgraph`, as below — so such a workflow's next document can carry it, and a
+  `join_key` it carries stamps it `"1.2"`; beside a snapshot whose own constructs need less than
+  `"1.2"`, that pair is a format migration and a workflow change, a declared slot being never
+  down-projected (IR-SPEC §8; read, not measured with `gebra diff`).
+  Neither slot has a shorthand, and inference never fills either. Each form ANNOTATION-API-SPEC
+  §1 refuses raises `GebraContractError` (`slot-value-invalid`) at decoration time — a `tuple`
+  or a `set` as `join_key` among them, §1 typing the keyword `str | list[str]` — and the sidecar
+  rejects the same forms with an `annotation-invalid` warning, the slot left unset; both name the
+  broken rule in `detail["violation"]` (for example `projection-member-missing` or
+  `join-key-member-repeated`) beside the member, entry, index or type they found, and the
+  sidecar's record carries the value it found. Nothing is checked against the state schema. A
+  `projection` is kept only on a node whose IR entry carries a `subgraph` — a compiled graph
+  mounted directly as the node and expanded; on any other node, on the compiled-only path and on
+  a fragment's children it is dropped with an `annotation-invalid` warning whose rule is
+  `projection-without-subgraph` (§3's carrier condition). In code it is declared by calling
+  `gebra.contract(projection=…)` on the compiled graph before mounting it (§6); mypy in strict
+  mode reports that call (`type-var`), the decorator's signature typing its argument as a
+  callable. `join_key` may sit on any node. The decorator and the sidecar give byte-identical
+  documents for one declaration, the decorator wins a disagreement (`annotation-conflict`), and
+  both slots are carried in NFC; a value holding a lone surrogate has no canonical form and is
+  dropped with `annotation-invalid` (`slot-not-carriable`), as every annotatable slot's is
+  (DEC-50 §3.10), and a `projection` map or `join_key` list in which two keys are one key in NFC
+  is dropped the same way rather than merged, its record naming the repeated key. A document that
+  carries either slot is stamped `"1.2"`; no property reads either in this release. A new
+  conformance golden, `builder-subgraph-declared`, declares both on `builder-subgraph`'s
+  workflow: `projection` on the carrier `book`, by the call on its compiled graph, and `join_key`
+  as a string on `plan`, from its decorator, and as a list on the child node `book/search`, from
+  the sidecar.
+
 - **The `ir_version` 1.2 models** (card IR-09; ratified DEC-39 and DEC-40 — one minor under
   IR-SPEC §8, the literal's only move in this cycle). `gebra.ir` loads, canonicalizes and digests
   a document stamped `"1.2"`: `Node.subgraph` carries the compiled graph a node mounts as a level
@@ -22,8 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canonical bytes and `graph_version` on §6.3's corollary for the members and, for the tokens, on
   no earlier document being able to carry one; it is measured here over the vendored corpus and
   every committed golden, each pinned unchanged. What this release does with the members:
-  `gebra.extract()` writes four, `subgraph` (card EX-21) and `managed`, `barriers` and `codomain`
-  (card EX-23), both under Changed; the validators read two — every `subgraph` level, and a
+  `gebra.extract()` writes six, `subgraph` (card EX-21) and `managed`, `barriers` and `codomain`
+  (card EX-23), both under Changed, and `projection` and `join_key` where an author declares
+  them (card EX-24, above); the validators read two — every `subgraph` level, and a
   `managed` key (card VAL-18, under Changed) — and carry `barriers`, `codomain`, `projection` and
   `join_key` unread.
 - **`gebra.ir.down_project`**, the format-migration down-projection IR-SPEC §8 defines: the
@@ -153,6 +193,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`tests/never_invokes_audit.md`, EX-39's entry).
 
 ### Changed
+
+- **Every extraction path stamps `ir_version` off the document it built** (card EX-24; IR-SPEC
+  §8's lowest sufficient minor). The builder, compiled-only and fragment paths each build the
+  document, read its floor over every level and every member, and stamp that; before, the
+  builder path read a list of its own 1.2 constructs and the other two read their edges alone,
+  which a declared `join_key` would have left below its floor — measured with the two slots
+  declarable and the fragment stamped as before, `gebra.extract()` of a fragment whose child
+  declares `join_key` ended with the document model's `ValidationError`. For a workflow that
+  declares neither slot the stamp is the one each path wrote before — every committed golden keeps
+  its bytes, and no test that pins an existing document's stamp or bytes moved. Every
+  `contract-inferred` warning's `claims_not_upgraded` now lists `projection` and `join_key`
+  after the five slots it listed, so that warning's `detail` moves for every workflow that
+  infers a slot — outside hash scope; no `graph_version` moves.
 
 - **Re-extraction under `ir_version` 1.2 is a format migration, and a mounted graph's level is
   diffed and counted** (card SD-15; IR-SPEC §8 as ratified by DEC-39 §3.7, DEC-40 §3.7 and DEC-43

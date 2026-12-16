@@ -143,6 +143,48 @@ class HostileList(list[Any]):
         raise ContractSentinelError("list.__iter__ was resolved through the subclass")
 
 
+class HostileTuple(tuple[Any, ...]):
+    """A ``tuple`` subclass whose own accessors raise — read through ``tuple.__iter__`` or not."""
+
+    def __iter__(self) -> Any:
+        raise ContractSentinelError("tuple.__iter__ was resolved through the subclass")
+
+    def __len__(self) -> int:
+        raise ContractSentinelError("tuple.__len__ was resolved through the subclass")
+
+    def __getitem__(self, index: Any) -> Any:
+        raise ContractSentinelError("tuple.__getitem__ was resolved through the subclass")
+
+
+class ClassLiar:
+    """An object that claims another class through its own ``__class__`` — which raises if read.
+
+    ``isinstance(x, C)`` reads ``x.__class__`` through the object's own attribute access when
+    ``type(x)`` is no subclass of ``C``, so a check made that way would ask this object; the two
+    1.2 slots' checks ask ``issubclass(type(x), …)``, which reads nothing of it. Hashable and
+    never renderable, so it can stand as a mapping key too.
+    """
+
+    def __init__(self, claimed: type) -> None:
+        object.__setattr__(self, "_claimed", claimed)
+
+    @property  # type: ignore[misc]
+    def __class__(self) -> type:
+        raise ContractSentinelError("__class__ was read")
+
+    def __hash__(self) -> int:
+        return 0
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    def __repr__(self) -> str:
+        raise ContractSentinelError("__repr__ was called on a rejected decorator argument")
+
+    def __str__(self) -> str:
+        raise ContractSentinelError("__str__ was called on a rejected decorator argument")
+
+
 class SlottedNode:
     """A callable that cannot carry an attribute — ANNOTATION §6's sidecar-fallback case."""
 
@@ -163,12 +205,14 @@ def _stack(fn: Callable[..., Any]) -> Callable[..., Any]:
     )
 
 
-def _all_nine(fn: Callable[..., Any]) -> Callable[..., Any]:
-    """Every one of the nine annotatable slots, declared across one stack.
+def _all_eleven(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Every one of the eleven annotatable slots, declared across one stack.
 
     ``pure=False`` rather than ``True`` because the D-011 exclusivity rule makes "pure and
     effectful" unauthorable — which is the point of the rule, and why this fixture is the one
-    that shows the surface really does reach all nine.
+    that shows the surface really does reach all eleven. ``projection`` belongs on a node that
+    mounts a compiled graph (ANNOTATION-API-SPEC §6) and extraction rejects it elsewhere; the
+    decorator surface checks its shape only, so it is declarable here.
     """
     return gebra.contract(
         reads=["itinerary"],
@@ -178,6 +222,8 @@ def _all_nine(fn: Callable[..., Any]) -> Callable[..., Any]:
         idempotent={"key": "booking_ref"},
         deterministic={"seed": 7, "temperature": 0.0},
         args_schema={"type": "object", "required": ["itinerary"]},
+        projection={"in": {"itinerary": "itinerary"}, "out": {"booking_ref": "booking_ref"}},
+        join_key=["booking_ref", "itinerary"],
     )(gebra.variant(key="remaining", measure="len")(gebra.compensation(hook="undo")(fn)))
 
 
@@ -209,8 +255,23 @@ ARMED_DECORATIONS: Final[dict[str, Callable[[Callable[..., Any]], Callable[..., 
         idempotent=HostileDict({"key": "booking_ref"}),
         args_schema=HostileDict({"enum": HostileList([1, 2])}),
     ),
+    # The two ir 1.2 slots (DEC-39, DEC-40), read through the unbound accessors: a hostile
+    # mapping, hostile maps inside it, hostile keys and values, a hostile list of hostile keys.
+    "hostile-subclass-1-2-slots": gebra.contract(
+        projection=HostileDict(
+            {
+                HostileStr("in"): HostileDict({HostileStr("itinerary"): HostileStr("plan")}),
+                HostileStr("out"): HostileDict(),
+            }
+        ),
+        join_key=HostileList([HostileStr("booking_ref"), HostileStr("city_code")]),
+    ),
+    "hostile-subclass-join-key-scalar": gebra.contract(join_key=HostileStr("booking_ref")),
+    "contract-1-2-slots": gebra.contract(
+        projection={"in": {}, "out": {"booking_ref": "booking_ref"}}, join_key="booking_ref"
+    ),
     "stack": _stack,
-    "all-nine": _all_nine,
+    "all-eleven": _all_eleven,
 }
 
 
@@ -249,8 +310,9 @@ REFUSED_DECORATIONS: Final[dict[str, Callable[[], object]]] = {
     "effects-then-pure": lambda: gebra.pure(gebra.effect("network")(armed("split"))),
     "unknown-effect-tag": lambda: gebra.effect("teleport")(armed("tag")),
     "deterministic-without-seed": lambda: gebra.deterministic(temperature=0.0)(armed("det")),
-    # The closed nine-slot surface.
+    # The closed eleven-slot surface.
     "out-of-reach-slot": lambda: untyped.contract(retry_policy={"max_attempts": 3})(armed("oor")),
+    "out-of-reach-codomain": lambda: untyped.contract(codomain=["a"])(armed("ooc")),
     "slot-with-its-own-decorator": lambda: untyped.contract(variant={"key": "n"})(armed("v")),
     "typo": lambda: untyped.contract(effect=["network"])(armed("typo")),
     "hostile-keyword": lambda: untyped.contract(**{HostileStr("retry_policy"): 1})(armed("hk2")),
@@ -264,6 +326,50 @@ REFUSED_DECORATIONS: Final[dict[str, Callable[[], object]]] = {
     "hostile-seed": lambda: untyped.deterministic(seed=HostileValue())(armed("hd")),
     "hostile-hook": lambda: untyped.compensation(hook=HostileValue())(armed("hh")),
     "bare-string-reads": lambda: gebra.contract(reads="budget")(armed("bs")),
+    # The two ir 1.2 slots' shape rules (DEC-39, DEC-40), each refusing a hostile part by type.
+    "hostile-projection": lambda: untyped.contract(projection=HostileValue())(armed("hp")),
+    "hostile-projection-member": lambda: untyped.contract(
+        projection={"in": HostileValue(), "out": {}}
+    )(armed("hpm")),
+    "hostile-projection-member-name": lambda: untyped.contract(
+        projection={HostileKey(): {}, "in": {}, "out": {}}
+    )(armed("hpn")),
+    "hostile-projection-key": lambda: untyped.contract(
+        projection={"in": {HostileKey(): "a"}, "out": {}}
+    )(armed("hpk")),
+    "hostile-projection-value": lambda: untyped.contract(
+        projection={"in": {"a": HostileValue()}, "out": {}}
+    )(armed("hpv")),
+    "hostile-join-key": lambda: untyped.contract(join_key=HostileValue())(armed("hj")),
+    "hostile-join-key-member": lambda: untyped.contract(join_key=["a", HostileValue()])(
+        armed("hjm")
+    ),
+    "repeated-hostile-join-key": lambda: untyped.contract(
+        join_key=HostileList([HostileStr("a"), HostileStr("a")])
+    )(armed("hjr")),
+    "hostile-join-key-tuple": lambda: untyped.contract(
+        join_key=HostileTuple((HostileStr("booking_ref"), HostileStr("city_code")))
+    )(armed("hjt")),
+    # A `__class__` liar at each position the two 1.2 slots' checks ask a type at: refused by
+    # its real type, its `__class__` never read.
+    "class-liar-projection": lambda: untyped.contract(projection=ClassLiar(dict))(armed("cl1")),
+    "class-liar-projection-member-name": lambda: untyped.contract(
+        projection={ClassLiar(str): {}, "in": {}, "out": {}}
+    )(armed("cl2")),
+    "class-liar-projection-member": lambda: untyped.contract(
+        projection={"in": ClassLiar(dict), "out": {}}
+    )(armed("cl3")),
+    "class-liar-projection-key": lambda: untyped.contract(
+        projection={"in": {ClassLiar(str): "a"}, "out": {}}
+    )(armed("cl4")),
+    "class-liar-projection-value": lambda: untyped.contract(
+        projection={"in": {"a": ClassLiar(str)}, "out": {}}
+    )(armed("cl5")),
+    "class-liar-join-key-str": lambda: untyped.contract(join_key=ClassLiar(str))(armed("cl6")),
+    "class-liar-join-key-list": lambda: untyped.contract(join_key=ClassLiar(list))(armed("cl7")),
+    "class-liar-join-key-member": lambda: untyped.contract(join_key=["a", ClassLiar(str)])(
+        armed("cl8")
+    ),
     "bare-effect-decorator": lambda: untyped.effect(armed("bare")),
     # The target itself.
     "slotted-target": lambda: gebra.pure(SlottedNode()),

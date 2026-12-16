@@ -90,9 +90,10 @@ def test_every_code_has_a_registry_rule() -> None:
     assert all(warning_rule(code).origin for code in ExtractionWarningCode)
 
 
-def test_the_annotatable_slot_set_is_the_closed_nine() -> None:
-    """ANNOTATION §1: "Exactly nine node-annotation slots … are settable through this spec's
-    surfaces", in their IR spellings (``reads``→``input`` and so on)."""
+def test_the_annotatable_slot_set_is_the_closed_eleven() -> None:
+    """ANNOTATION §1: "Exactly eleven node-annotation slots … are settable through this spec's
+    surfaces", in their IR spellings (``reads``→``input`` and so on) — ``projection`` (DEC-39)
+    and ``join_key`` (DEC-40) among them."""
     assert set(ANNOTATION_SLOTS) == {
         "input",
         "output",
@@ -103,8 +104,10 @@ def test_the_annotatable_slot_set_is_the_closed_nine() -> None:
         "args_schema",
         "variant",
         "compensation",
+        "projection",
+        "join_key",
     }
-    assert len(ANNOTATION_SLOTS) == 9
+    assert len(ANNOTATION_SLOTS) == 11
 
 
 # ── Structured records: what each row says it carries ────────────────────────────────────

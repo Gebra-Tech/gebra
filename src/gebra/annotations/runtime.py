@@ -409,6 +409,21 @@ def own_namespace(obj: object) -> dict[Any, Any] | None:
     return None
 
 
+def own_member(held: dict[Any, Any], name: str) -> object | None:
+    """The value an instance dictionary holds under the exact name ``name``, or ``None``.
+
+    Found by iterating the dictionary through ``dict.items`` and comparing each key with
+    ``str.__eq__``, after ``issubclass(type(key), str)`` — never a hashing lookup
+    (``dict.get``, ``in``), which would run the ``__hash__`` and ``__eq__`` of a ``str``-subclass
+    key planted in the dictionary (:func:`gebra.naming` reads a class namespace the same way).
+    """
+    for key, value in dict.items(held):
+        if issubclass(type(key), str) and str.__eq__(key, name) is True:
+            found: object = value
+            return found
+    return None
+
+
 # ── Internals ────────────────────────────────────────────────────────────────────────────
 
 

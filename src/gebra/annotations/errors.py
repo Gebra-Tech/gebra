@@ -27,7 +27,9 @@ Nothing here imports langgraph, opens a socket, or executes anything (WA-07).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import Enum
+from typing import Any
 
 __all__ = ["ContractErrorReason", "GebraContractError"]
 
@@ -38,8 +40,10 @@ class ContractErrorReason(str, Enum):
     The first four are the four §1 consistency rules, one code each, so that "each rule
     raises" is a checkable statement rather than a shared code with a variable message. The
     last three are refusals of a *shape* the surface does not have: a slot that is not one
-    of the nine, a value that is not of the slot's kind, and a target that cannot carry the
-    attribute at all. The graph-level call of §1a (``gebra.recursion_limit``, ratified —
+    of the eleven, a value that is not of the slot's kind, and a target that cannot carry the
+    attribute at all. The two ``ir_version`` 1.2 slots' shape rules (§1: ``projection``,
+    DEC-39; ``join_key``, DEC-40) raise ``slot-value-invalid``, naming the rule they break in
+    :attr:`GebraContractError.detail`. The graph-level call of §1a (``gebra.recursion_limit``, ratified —
     DEC-36) raises three of the same codes, with ``slot`` ``"runtime.recursion_limit"``:
     ``duplicate-slot`` for a second declaration on one carrier, ``slot-value-invalid`` for a
     value or justification its call-time rules refuse, ``attachment-impossible`` for a carrier
@@ -62,7 +66,7 @@ class ContractErrorReason(str, Enum):
             ``seed``. §1 names the case outright: "``@gebra.deterministic(temperature=0.0)``
             without ``seed=`` raises at decoration time"; the frozen ledger §3 shape
             ``{seed: int, temperature?: number}`` owns the ruling.
-        UNKNOWN_SLOT: A keyword that is not one of the nine annotatable slots — a typo, or
+        UNKNOWN_SLOT: A keyword that is not one of the eleven annotatable slots — a typo, or
             one of the slots §1 puts out of annotation reach ("extracted or computed, never
             annotated").
         SLOT_VALUE_INVALID: A slot's value is not of that slot's kind — a bare string where
@@ -93,11 +97,26 @@ class GebraContractError(Exception):
         reason: The :class:`ContractErrorReason` code — match on this, not on the message.
         slot: The annotation slot the refusal is about, as its IR name, or ``None`` for a
             refusal that is not about one slot (an unknown keyword, an unattachable target).
+        detail: Which part of a structured value was refused, and by which shape rule, as JSON
+            data — empty where the message and :attr:`reason` already say it all. Filled for the
+            two ``ir_version`` 1.2 slots, whose §1/§2 rules ask a refusal to name "the offending
+            member, key or value" (``projection``, DEC-39) or "the value found" (``join_key``,
+            DEC-40) and the violated rule: ``detail["violation"]`` is the rule's stable code, and
+            the members beside it locate the offending part. Every string in it was checked to
+            be a ``str`` before it was copied in, and a value of another type is named by its
+            type, so reading it renders nothing the author supplied. The sidecar loader copies it
+            into its ``annotation-invalid`` record.
     """
 
     def __init__(
-        self, message: str, *, reason: ContractErrorReason, slot: str | None = None
+        self,
+        message: str,
+        *,
+        reason: ContractErrorReason,
+        slot: str | None = None,
+        detail: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.reason = reason
         self.slot = slot
+        self.detail: Mapping[str, Any] = {} if detail is None else dict(detail)

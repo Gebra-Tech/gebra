@@ -69,7 +69,8 @@ resolved out of `gebra.annotations` like the decorators.
   the two annotation rows admit a graph-level record with no node and no slots —
   `annotation-conflict` at `detail.scope` `graph`, naming `runtime.recursion_limit` in
   `detail.slot`, and `annotation-invalid` at `detail.scope` `graph` or `runtime`; the ten-code
-  warning vocabulary and the nine-slot `AnnotationSlot` are unchanged.
+  warning vocabulary and the `AnnotationSlot` set — nine slots then, eleven since EX-24 (§1.3) —
+  are unchanged by them.
 - **The cross-check on request** (INTROSPECTION-SPEC §4.3 rule 2; DEC-47, the additive members
   landed by EX-41, 2026-12-03) — `extract()`'s keyword-only `cross_check` (default `False`),
   `Dispatch.cross_check` (default `False`), the member that carries the request to the compiled
@@ -124,6 +125,18 @@ resolved out of `gebra.annotations` like the decorators.
   `ResolutionIssue`, `ResolutionRule`, `PRECEDENCE`, `IssueKind`, `Contribution`,
   `DefaultRule`, `ANNOTATION_SLOTS`, `AnnotationSlot`, `IDENTIFIER_SLOTS`, `TIER_SLOTS`,
   `SlotGrade`, `slot_bytes`, `slot_data`, `read_contract`, `Surface`.
+- **The two declared `ir_version` 1.2 slots** (ANNOTATION-API-SPEC §1–§5; DEC-39 §3.5, DEC-40
+  §3.2; the additive members landed by EX-24, 2026-12-16) — no export was added or retired:
+  `AnnotationSlot` and `ANNOTATION_SLOTS` grow from nine members to eleven (`projection`,
+  `join_key`), and with them `SLOT_KEYWORDS`, `NodeContract`'s fields, `IDENTIFIER_SLOTS` and
+  `NEVER_INFERRED`; `contract()` gains the keywords `projection` and `join_key`;
+  `GebraContractError` gains a keyword-only `detail` (default empty), the broken shape rule and
+  where it was found; `ResolutionRule` gains `projection-without-subgraph`, §3's carrier
+  condition. Module-level and outside the package's exports: `SlotShapeRule` in
+  `gebra.annotations.contract`, the closed vocabulary of `detail["violation"]`;
+  `without_projection` in `gebra.annotations.resolve`; and `settle_projection` in
+  `gebra.extraction.contracts`. A `tuple` is refused as `join_key` on the decorator surface
+  (§1 types the keyword `str | list[str]`); the carrier's own composite-key form is a tuple.
 
 This is the **Python callable/model surface** — entry-point signatures, dispatch
 registration, the envelope/warning shapes, and the decorator/sidecar/inference/precedence
@@ -141,9 +154,9 @@ freeze exists to keep explicit rather than let drift into a quiet local call.
 
 | # | Item | What it would carry | Spec anchor | Status |
 |---|---|---|---|---|
-| 1 | `projection` | Declared parent↔child state projection for a subgraph (P-10) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 "Named deferred 1.x candidates: P-10 / P-11 slots" | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — **needs future DEC** |
+| 1 | `projection` | Declared parent↔child state projection for a subgraph (P-10) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 "Named deferred 1.x candidates: P-10 / P-11 slots" | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — filed as **needs future DEC**; the record is DEC-39 (2026-11-03), at `ir_version` 1.2, as `annotations.projection`, declared-only. Landed by EX-24 on both declaration surfaces — `contract(projection=…)` applied as a call to the mounted compiled graph, and the sidecar — and kept only on a node whose IR entry carries a `subgraph`; on any other node it is rejected with `annotation-invalid` (`projection-without-subgraph`) |
 | 2 | Subgraph child-topology expansion | Child nodes, child edges, and the child's own `entry`/`finish`/Σ for a discovered subgraph (ir 1.0/1.1 carries the parent node only) | INTROSPECTION-SPEC §4.1 (Subgraph discovery); DEC-19 (2026-08-03) | Named "the first 1.x feature"; its own design register (boundary-edge encoding, child `entry`/`finish`/Σ carriage, per-level sentinel ban, `ir_version` bump, H3 activation, P-10 consumption) is ratified as **not to be improvised in 1.0** — filed as **needs future DEC**; the record is DEC-39 (2026-11-03), at `ir_version` 1.2 and with no boundary edge. Landed by EX-21 for a compiled `StateGraph` mounted directly as a node; a mount extraction leaves unexpanded (INTROSPECTION-SPEC §4.1's reasons), and a subgraph reached any other way, is still its parent node only |
-| 3 | `join_key` | Declared branch join keys for a merge node (P-11) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — **needs future DEC** |
+| 3 | `join_key` | Declared branch join keys for a merge node (P-11) | INTROSPECTION-SPEC §7.3 item 2; IR-SPEC §8 | Deferred to 1.x by walkthrough #1 (DEC-09, 2026-07-18) — filed as **needs future DEC**; the record is DEC-40 (2026-11-10), at `ir_version` 1.2, as `annotations.join_key` — a string, or a set of strings — declared-only, any node may carry it. Landed by EX-24 on both declaration surfaces, `contract(join_key=…)` and the sidecar |
 | 4 | `codomain` | A router codomain declared independently of `path_map` (P-05(i) coverage) | INTROSPECTION-SPEC §7.3 item 5; §6 codomain-capture rule (DEC-29, 2026-08-10) | Disposition awaited walkthrough #2 (not ratified by walkthrough #1), and the hint landed in provenance only, warning-free — filed as **needs future DEC**; the record is DEC-40 (2026-11-10), at `ir_version` 1.2. Landed by EX-23: the hint's distinct label set is a `.branches` router's `conditional` edge's `codomain`, and no provenance record is written (DEC-50 §3.11) |
 | 5 | `kind: join` | The all-of barrier semantics of `waiting_edges` (flattened in 1.0/1.1 output to one `normal` edge per source, with a `barrier-flattened` warning) | INTROSPECTION-SPEC §7.3 item 3 | Candidate name recorded; flattening was the accepted 1.0 posture — filed as **needs future DEC**; the record is DEC-40 (2026-11-10), at `ir_version` 1.2, as `nodes[].barriers`, never an edge kind. Landed by EX-23: a group of two or more distinct members rides its target node, disclosed `barrier-read-per-edge`, and `barrier-flattened` is never emitted |
 | 6 | Managed-value marker slot | A `RemainingSteps`-style managed-value declaration (P-02 corroborating provenance only in 1.0/1.1 output, never a core-IR field there) | INTROSPECTION-SPEC §3 (`.channels` row); §7.3 item 4 | No candidate slot name was recorded — filed as **needs future DEC**; the record is DEC-40 (2026-11-10), at `ir_version` 1.2, as the Σ entry's `managed` flag. Landed by EX-23 for a managed key the builder holds as no channel; `managed_state_keys` stays the top level's provenance list |

@@ -108,8 +108,8 @@ from langchain_core.runnables.retry import RunnableRetry
 from gebra.annotations.inference import SourceCache, read_node_source
 from gebra.annotations.sidecar import SidecarReading
 from gebra.annotations.slots import SlotGrade
-from gebra.extraction.base import ObjectFamily, type_identity
-from gebra.extraction.contracts import resolve_node, walk
+from gebra.extraction.base import ObjectFamily, stamped, type_identity
+from gebra.extraction.contracts import resolve_node, settle_projection, walk
 from gebra.extraction.digests import NodeDigests, digests_for
 from gebra.extraction.envelope import ExtractedFrom, ExtractionEnvelope
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
@@ -117,7 +117,7 @@ from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
 from gebra.extraction.stock import is_binding
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
 from gebra.ir.identity import join_node_id, synthetic_segment
-from gebra.ir.models import Annotations, Node, NormalEdge, WorkflowIR, lowest_ir_version
+from gebra.ir.models import Annotations, Node, NormalEdge, WorkflowIR
 
 if TYPE_CHECKING:
     from gebra.annotations.contract import NodeContract
@@ -427,17 +427,19 @@ class FragmentReading:
             for node_id, contract in sorted(self.nodes.items())
         )
         edges = tuple(self.edges)
-        return WorkflowIR(
-            # IR-SPEC §8's minimal stamping through the one helper (see the builder path): a
-            # fragment carries no router, so this is "1.0" by the policy rather than by a
-            # literal that would have to be found again if that ever changed.
-            ir_version=lowest_ir_version(edges),
-            entry=_collapse(self.entry),
-            finish=_collapse(self.finish),
-            state=None,
-            nodes=nodes,
-            edges=edges,
-            runtime=None,
+        # IR-SPEC §8's minimal stamping, read off the built document as on the builder path: a
+        # fragment carries no router, so its edges floor nothing, and a decorated child that
+        # declares `join_key` floors the document at "1.2" as any 1.2 construct does.
+        return stamped(
+            lambda stamp: WorkflowIR(
+                ir_version=stamp,
+                entry=_collapse(self.entry),
+                finish=_collapse(self.finish),
+                state=None,
+                nodes=nodes,
+                edges=edges,
+                runtime=None,
+            )
         )
 
     def _contract(self, node_id: str, runnable: object) -> NodeContract | None:
@@ -471,6 +473,15 @@ class FragmentReading:
             cache=self.cache,
         )
         self.warnings.extend(resolved.warnings)
+        # No fragment child carries a `subgraph`, so §3's carrier condition rejects every
+        # `projection` here (DEC-39 §3.5).
+        contract, rejected = settle_projection(
+            node_id,
+            resolved.contract,
+            resolved.resolution.surfaces.get("projection"),
+            carries_subgraph=False,
+        )
+        self.warnings.extend(rejected)
         defaulted = (
             ()
             if resolved.inference is None
@@ -502,7 +513,7 @@ class FragmentReading:
                     },
                 )
             )
-        return resolved.contract
+        return contract
 
 
 def _annotations(contract: NodeContract | None, digests: NodeDigests | None) -> Annotations | None:

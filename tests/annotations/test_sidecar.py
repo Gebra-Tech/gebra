@@ -43,7 +43,13 @@ from gebra.annotations import (
     read_sidecar,
     repository_root,
 )
-from gebra.ir.models import Compensation, DeterministicSpec, IdempotentKey, Variant
+from gebra.ir.models import (
+    Compensation,
+    DeterministicSpec,
+    IdempotentKey,
+    Projection,
+    Variant,
+)
 from tests.sample_workflows import sentinel_sidecars as ss
 
 if TYPE_CHECKING:
@@ -608,8 +614,8 @@ def test_a_rejected_slot_leaves_the_others_standing(tmp_path: Path) -> None:
     assert rules(reading) == (SidecarRule.SLOT_VALUE_INVALID.value,)
 
 
-def test_an_unknown_slot_key_names_the_nine(tmp_path: Path) -> None:
-    """§2 bullet 2, "typos included" — and the message says what the nine are."""
+def test_an_unknown_slot_key_names_the_eleven(tmp_path: Path) -> None:
+    """§2 bullet 2, "typos included" — and the message says what the eleven are."""
     path = ss.write_sidecar(tmp_path, ss.SIDECAR_FIXTURES["unknown_slot_key"].text)
 
     (issue,) = read_sidecar(path).issues
@@ -617,7 +623,8 @@ def test_an_unknown_slot_key_names_the_nine(tmp_path: Path) -> None:
     assert issue.node == "plan_step"
     assert issue.detail["key"] == "retry_policy"
     assert issue.detail["slot_keywords"] == tuple(SLOT_KEYWORDS)
-    assert len(SLOT_KEYWORDS) == 9
+    assert len(SLOT_KEYWORDS) == 11
+    assert "the eleven annotatable slots" in issue.message
 
 
 def test_the_ir_spelling_of_a_slot_is_not_an_accepted_key(tmp_path: Path) -> None:
@@ -695,17 +702,18 @@ def test_an_out_of_range_integer_is_refused_on_both_surfaces(tmp_path: Path) -> 
 # ── The values themselves ────────────────────────────────────────────────────────────────
 
 
-def test_the_nine_slots_load_into_the_carrier_the_decorator_builds(tmp_path: Path) -> None:
+def test_the_eleven_slots_load_into_the_carrier_the_decorator_builds(tmp_path: Path) -> None:
     """§3's value identity is byte-equality of canonicalizations — so the carriers must match.
 
     This is the test EX-08's pre-review asked for by name: a TOML ``temperature = 0`` and a
     decorator ``temperature=0.0`` have to become one value, or §3's "identical values are not
     a conflict" rule would report a conflict between two spellings of the same declaration.
     Asserting the whole :class:`NodeContract` rather than that one slot is what keeps the
-    other eight from drifting apart later — there is one normalization path
-    (``normalize_declared_value``), and this is what says so.
+    other ten from drifting apart later — there is one normalization path
+    (``normalize_declared_value``), and this is what says so. The two ``ir_version`` 1.2
+    slots are in the file too (DEC-39, DEC-40).
     """
-    path = ss.write_sidecar(tmp_path, ss.SIDECAR_FIXTURES["nine_slots"].text)
+    path = ss.write_sidecar(tmp_path, ss.ELEVEN_SLOTS)
 
     @gebra.contract(
         reads=["query", "budget"],
@@ -719,6 +727,8 @@ def test_the_nine_slots_load_into_the_carrier_the_decorator_builds(tmp_path: Pat
             "required": ["query"],
             "properties": {"query": {"type": "string"}},
         },
+        join_key=["plan", "query"],
+        projection={"in": {"query": "question"}, "out": {"answer": "plan"}},
     )
     @gebra.variant(key="remaining", measure="len")
     @gebra.compensation(hook="act_step")
@@ -750,9 +760,16 @@ def test_the_nine_slots_load_into_the_carrier_the_decorator_builds(tmp_path: Pat
         ("args_schema", {"type": "object"}, {"type": "object"}),
         ("variant", {"key": "n", "measure": "len"}, Variant(key="n", measure="len")),
         ("compensation", {"hook": "act_step"}, Compensation(hook="act_step")),
+        (
+            "projection",
+            {"in": {"query": "question"}, "out": {}},
+            Projection.model_validate({"in": {"query": "question"}, "out": {}}),
+        ),
+        ("join_key", ["plan"], "plan"),
+        ("join_key", ["plan", "query"], ("plan", "query")),
     ],
 )
-def test_the_normalization_seam_is_total_over_the_nine(
+def test_the_normalization_seam_is_total_over_the_eleven(
     keyword: str, authored: object, carried: object
 ) -> None:
     """One normalization path, exercised directly over every slot it is meant to be total on.
@@ -778,6 +795,8 @@ def test_the_normalization_seam_is_total_over_the_nine(
         "args_schema",
         "variant",
         "compensation",
+        "projection",
+        "join_key",
     }
 
 

@@ -116,7 +116,16 @@ the envelope member stays.
 ``barrier-flattened`` is never emitted (DEC-40 §3.3; :func:`_read_waiting_edges`); a managed
 value the builder holds as no channel is a Σ entry marked ``managed`` (DEC-40 §3.4;
 :mod:`gebra.extraction.state`). Every 1.2 construct floors the document's stamp at ``"1.2"``, and
-a document carrying none stamps as before (:meth:`_Reading.stamp`).
+a document carrying none stamps as before — the stamp is read off the built document
+(:func:`~gebra.extraction.base.stamped`).
+
+**The two declared 1.2 slots.** ``projection`` and ``join_key`` reach a node through the
+ANNOTATION-API-SPEC §3 chain like every annotatable slot (:func:`_read_contracts`). ``join_key``
+needs nothing more; a ``projection`` stays only on a node whose IR entry carries a ``subgraph``
+— §3's carrier condition, which can be read only once the level's mounts are expanded
+(:meth:`_Reading.settle_carriers`, called at the end of
+:func:`~gebra.extraction.children.expand_mounts`); on any other node it is rejected with an
+``annotation-invalid`` (DEC-39 §3.5).
 """
 
 from __future__ import annotations
@@ -133,9 +142,10 @@ from langgraph.types import RetryPolicy as SubstrateRetryPolicy
 
 from gebra.annotations.contract import NodeContract
 from gebra.annotations.inference import SourceCache
+from gebra.annotations.resolve import Surface
 from gebra.annotations.sidecar import SidecarReading
-from gebra.extraction.base import ObjectFamily, holds_lone_surrogate, type_identity
-from gebra.extraction.contracts import resolve_level_node, state_schema_of
+from gebra.extraction.base import ObjectFamily, holds_lone_surrogate, stamped, type_identity
+from gebra.extraction.contracts import resolve_level_node, settle_projection, state_schema_of
 from gebra.extraction.digests import NodeDigests, digests_for
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
@@ -166,7 +176,6 @@ from gebra.ir.models import (
     ConditionalEdge,
     DynamicEdge,
     Edge,
-    IrVersion,
     Node,
     NormalEdge,
     RetryPolicy,
@@ -175,7 +184,6 @@ from gebra.ir.models import (
     StateField,
     Subgraph,
     WorkflowIR,
-    lowest_ir_version,
 )
 
 if TYPE_CHECKING:
@@ -403,6 +411,10 @@ class _Reading:
     contracts: dict[str, NodeContract] = field(default_factory=dict)
     """The ANNOTATION §3 resolved contract per node id — the four tiers, already elected."""
 
+    projection_surfaces: dict[str, Surface] = field(default_factory=dict)
+    """The tier each resolved ``projection`` came from, by node id — what §3's carrier
+    condition names when it rejects one (:meth:`settle_carriers`)."""
+
     digests: dict[str, NodeDigests] = field(default_factory=dict)
     """What INTROSPECTION §7.4 had to say per node id — only the carriers get an entry."""
 
@@ -490,19 +502,21 @@ class _Reading:
         ``None`` — the slot absent — otherwise.
         """
         edges = self._edges()
-        return WorkflowIR(
-            # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28; DEC-39 §3.3; DEC-40 §3.6):
-            # the lowest minor sufficient for what this document actually contains — see
-            # `stamp`. Deriving it from what is written rather than from a flag on this collector
-            # means the stamp cannot disagree with the document: there is no second place to
-            # keep in step.
-            ir_version=self.stamp(edges),
-            entry=_collapse(self.entry),
-            finish=_collapse(self.finish),
-            state=self.state,
-            nodes=self._nodes(),
-            edges=edges,
-            runtime=runtime,
+        nodes = self._nodes()
+        # IR-SPEC §8's minimal-stamping policy (ratified — DEC-28; DEC-39 §3.3; DEC-40 §3.6): the
+        # lowest minor sufficient for what this document actually contains, read off the built
+        # document — so the stamp cannot disagree with it: there is no second place to keep in
+        # step, and a declared `projection` or `join_key` floors it as any 1.2 construct does.
+        return stamped(
+            lambda stamp: WorkflowIR(
+                ir_version=stamp,
+                entry=_collapse(self.entry),
+                finish=_collapse(self.finish),
+                state=self.state,
+                nodes=nodes,
+                edges=edges,
+                runtime=runtime,
+            )
         )
 
     def subgraph(self, runtime: Runtime | None) -> Subgraph:
@@ -518,19 +532,26 @@ class _Reading:
             runtime=runtime,
         )
 
-    def stamp(self, edges: tuple[Edge, ...]) -> IrVersion:
-        """IR-SPEC §8's lowest sufficient minor for this level and every level it carries.
+    def settle_carriers(self) -> None:
+        """§3's carrier condition over this level, once its mounts are expanded (DEC-39 §3.5).
 
-        ``"1.2"`` iff a node of this level carries an expanded child or ``barriers``, or a Σ
-        entry of it is managed (DEC-39 §3.3; DEC-40 §3.6) — a child level's own constructs are
-        inside its carrier's ``subgraph``, which already floors the document at ``"1.2"`` —
-        else the edges' floor, which reads a ``codomain`` the edges carry as ``"1.2"`` and a
-        ``dynamic`` edge — a router that declares no targets, or a node whose routing
-        declaration this path does not read (DEC-45) — as ``"1.1"``; ``"1.0"`` otherwise.
+        A ``projection`` stays on a node whose IR entry carries a ``subgraph`` — a direct mount
+        this level expanded — and is rejected with an ``annotation-invalid`` on any other node:
+        a node with no mount, and a mount left unexpanded, whatever its reason. The record
+        follows the level's own records and its children's, which are in by now.
         """
-        if self.subgraphs or self.barriers or _carries_managed(self.state):
-            return "1.2"
-        return lowest_ir_version(edges)
+        for node_id in sorted(self.contracts):
+            contract = self.contracts[node_id]
+            if contract.projection is None:
+                continue
+            kept, warnings = settle_projection(
+                node_id,
+                contract,
+                self.projection_surfaces.get(node_id),
+                carries_subgraph=node_id in self.subgraphs,
+            )
+            self.contracts[node_id] = kept
+            self.warnings.extend(warnings)
 
     def groups(self, node_id: str) -> tuple[tuple[str, ...], ...] | None:
         """The node's ``barriers`` in canonical order (IR-SPEC §6.2), or ``None`` for none:
@@ -568,14 +589,6 @@ class _Reading:
             for source, target in sorted(self.normal_edges)
         )
         return (*normal, *self.conditional_edges)
-
-
-def _carries_managed(state: dict[str, str | StateField] | None) -> bool:
-    """Whether a Σ this level's reading wrote holds a managed entry (DEC-40 §3.4) — its values
-    each a ``str`` or a :class:`StateField` the state reading built itself."""
-    if state is None:
-        return False
-    return any(type(value) is StateField and value.managed for value in state.values())
 
 
 def _group_order(group: tuple[str, ...]) -> bytes:
@@ -702,6 +715,9 @@ def _read_contracts(
         )
         reading.contracts[node_id] = resolved.contract
         reading.warnings.extend(resolved.warnings)
+        surface = resolved.resolution.surfaces.get("projection")
+        if resolved.contract.projection is not None and surface is not None:
+            reading.projection_surfaces[node_id] = surface
 
 
 def _read_digests(builder: StateGraph[Any], reading: _Reading) -> None:

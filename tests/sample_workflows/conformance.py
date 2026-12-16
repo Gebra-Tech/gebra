@@ -40,6 +40,12 @@ resolution:
 * ``builder-subgraph-nested`` — the same child mounting a second one, so two levels: a
   grandchild whose router's ``END`` is its own, whose ``All`` gate names its nodes only, and
   which holds a saver of its own; its parent's ``runtime`` is absent.
+* ``builder-subgraph-declared`` — ``builder-subgraph``'s one level with both declared 1.2
+  slots (DEC-39 §3.5, DEC-40 §3.2, card EX-24): the carrier ``book``'s ``projection``, declared
+  by ``gebra.contract(projection=…)`` applied as a call to the mounted compiled graph
+  (ANNOTATION-API-SPEC §6); a scalar ``join_key`` on ``plan`` from its decorator; and a list
+  ``join_key`` on the child node ``book/search`` from :data:`DECLARED_SIDECAR`, keyed by its
+  full path.
 * ``builder-managed-value`` — the prebuilt agent's ``remaining_steps: NotRequired[RemainingSteps]``,
   a managed value the builder holds as no channel: the Σ entry ``{type: int, managed: true}``,
   declared read by a node (DEC-40 §3.4, card EX-23) — an ``ir_version`` ``"1.2"`` document.
@@ -710,10 +716,10 @@ def _fare_builder() -> StateGraph[FareState]:
     return builder
 
 
-def _trip_builder(legs: Any) -> StateGraph[TripState]:
+def _trip_builder(legs: Any, plan: Any = _plan_trip) -> StateGraph[TripState]:
     """The outermost graph, mounting ``legs`` as ``book``."""
     builder = StateGraph(TripState)
-    builder.add_node("plan", _plan_trip)
+    builder.add_node("plan", plan)
     builder.add_node("book", legs)
     builder.add_edge(START, "plan")
     builder.add_edge("plan", "book")
@@ -725,6 +731,39 @@ def build_subgraph() -> StateGraph[TripState]:
     """One level: ``book`` mounts the child, with a gate, a limit and checkpointing declined."""
     legs = gebra.recursion_limit(_leg_builder(), 6, justification="two legs, three tries each")
     return _trip_builder(legs.compile(interrupt_before=["choose/confirm"], checkpointer=False))
+
+
+@gebra.contract(join_key="query")
+def _plan_trip_declared(state: TripState) -> dict[str, str]:
+    return _trip("builder-subgraph-declared.plan_trip")  # type: ignore[no-any-return]
+
+
+#: The list form of ``join_key`` on a child-level node, keyed by its full path (INTROSPECTION-SPEC
+#: §4.1: a child node's sidecar entry is keyed by its full path).
+DECLARED_SIDECAR: Final = """\
+schema = "gebra-sidecar-v1"
+
+[nodes."book/search"]
+join_key = ["query", "choice"]
+"""
+
+
+def build_subgraph_declared() -> StateGraph[TripState]:
+    """``build_subgraph``'s level with both declared 1.2 slots (DEC-39, DEC-40; EX-24).
+
+    ``projection`` maps the carrier's Σ key ``query`` to the child's ``query`` and the child's
+    ``choice`` back to ``itinerary``. It is declared by applying ``gebra.contract(...)`` to the
+    mounted compiled graph as a call — "a compiled graph is not decorated" (ANNOTATION-API-SPEC
+    §6) — on a child compiled here, so no other case's child carries it.
+    """
+    legs = gebra.recursion_limit(_leg_builder(), 6, justification="two legs, three tries each")
+    mounted = legs.compile(interrupt_before=["choose/confirm"], checkpointer=False)
+    # ANNOTATION-API-SPEC §1 types the decorated object as a callable, and a compiled graph is
+    # no callable to a type checker, though §6 prescribes this call (PD-125).
+    gebra.contract(projection={"in": {"query": "query"}, "out": {"choice": "itinerary"}})(
+        mounted  # type: ignore[type-var]
+    )
+    return _trip_builder(mounted, plan=_plan_trip_declared)
 
 
 def build_subgraph_nested() -> StateGraph[TripState]:
@@ -875,6 +914,9 @@ CASES: Final[dict[str, ConformanceCase]] = {
     "builder-enum-labels": ConformanceCase(family="builder", build=build_enum_labels),
     "builder-subgraph": ConformanceCase(family="builder", build=build_subgraph),
     "builder-subgraph-nested": ConformanceCase(family="builder", build=build_subgraph_nested),
+    "builder-subgraph-declared": ConformanceCase(
+        family="builder", build=build_subgraph_declared, sidecar=DECLARED_SIDECAR
+    ),
     "builder-managed-value": ConformanceCase(family="builder", build=build_managed_value),
     "builder-barrier": ConformanceCase(family="builder", build=build_barrier),
     "builder-codomain": ConformanceCase(family="builder", build=build_codomain),

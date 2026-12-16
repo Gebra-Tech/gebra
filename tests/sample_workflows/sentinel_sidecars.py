@@ -88,8 +88,11 @@ def _limit(body: str) -> str:
     return f"{SCHEMA_LINE}\n[runtime]\nrecursion_limit = {{ {body} }}\n"
 
 
-#: A sidecar declaring all nine annotatable slots on one node — the §2 example's vocabulary,
-#: in the §1 keyword spellings the example itself writes.
+#: A sidecar declaring the nine annotatable slots of ``ir_version`` 1.0 on one node — the §2
+#: example's vocabulary, in the §1 keyword spellings the example itself writes. The two 1.2
+#: slots are :data:`ELEVEN_SLOTS`'s, kept out of this fixture because a valid ``join_key``
+#: floors the extracted document at ``"1.2"`` and the extraction tests that read this file
+#: compare the stamp with a sidecar-less extraction.
 NINE_SLOTS: Final = f"""
 {SCHEMA_LINE}
 
@@ -110,6 +113,15 @@ required = ["query"]
 [nodes.plan_step.args_schema.properties.query]
 type = "string"
 """
+
+#: All eleven annotatable slots on one node — :data:`NINE_SLOTS` plus the two ``ir_version``
+#: 1.2 slots in the §2 grammar (DEC-39, DEC-40). Read by the loader tests only.
+ELEVEN_SLOTS: Final = NINE_SLOTS.replace(
+    'compensation  = { hook = "act_step" }',
+    'compensation  = { hook = "act_step" }\n'
+    'join_key      = ["plan", "query"]\n'
+    'projection    = { in = { query = "question" }, out = { answer = "plan" } }',
+)
 
 SIDECAR_FIXTURES: Final[dict[str, SidecarFixture]] = {
     # ── Loaded, nothing rejected ─────────────────────────────────────────────────────────

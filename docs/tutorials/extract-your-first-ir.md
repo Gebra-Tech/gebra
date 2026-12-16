@@ -185,7 +185,7 @@ one record in full
   node    plan
   slots   input, output
   message input and output inferred from the closed ANNOTATION-API-SPEC §4 patterns rather than declared; the claim is heuristic-grade and no other slot was upgraded
-  detail  {'surface': 'inference', 'patterns': {'input': {'question': 'state-access'}, 'output': {'notes': 'return-annotation-keys'}}, 'claims_not_upgraded': ('idempotent', 'deterministic', 'variant', 'compensation', 'args_schema'), 'depth': 'shallow-only (DEC-08)'}
+  detail  {'surface': 'inference', 'patterns': {'input': {'question': 'state-access'}, 'output': {'notes': 'return-annotation-keys'}}, 'claims_not_upgraded': ('idempotent', 'deterministic', 'variant', 'compensation', 'args_schema', 'projection', 'join_key'), 'depth': 'shallow-only (DEC-08)'}
 ```
 
 That is your first IR. `gebra.extract()` returned an **extraction envelope** with three
@@ -284,7 +284,8 @@ Six warnings, two codes, and together they account for every heuristic slot in t
   full record shows `input` came from `state-access` (the literal `state["question"]` read in
   the body) and `output` from `return-annotation-keys` (the `-> Notes` `TypedDict`). The
   detail also carries `claims_not_upgraded`: inference never reaches `idempotent`,
-  `deterministic`, `variant`, `compensation` or `args_schema`. That is the rule the whole
+  `deterministic`, `variant`, `compensation`, `args_schema`, `projection` or `join_key`. That
+  is the rule the whole
   class rests on — **inference never upgrades a claim** (INTROSPECTION-SPEC §0).
 - **`contract-defaulted`** — `effect` is never inferred at all: the closed §4 pattern table
   covers `input` and `output` and nothing else, so an undeclared `effect` falls to the
@@ -302,11 +303,11 @@ the inferred contract is a floor and not a survey.
 and is display-only; everything a tool should branch on is in `code`, `node`, `slots` and
 `detail`. That gives you a precise rule for reading any extracted document:
 
-> A **contract** slot on a node — one of the nine an author can declare — is **declared**
+> A **contract** slot on a node — one of the eleven an author can declare — is **declared**
 > exactly when no `contract-inferred` or `contract-defaulted` warning in the envelope names
 > that `(node, slot)` pair (ANNOTATION-API-SPEC §5).
 
-The rule is quantified over those nine and no further. `retry_policy` is projected off the
+The rule is quantified over those eleven and no further. `retry_policy` is projected off the
 builder, and `prompt_digest`/`config_digest` are computed by the extractor, so no contract
 warning ever names them and the rule says nothing about them.
 

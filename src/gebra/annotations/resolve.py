@@ -58,12 +58,13 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from gebra.annotations.contract import NodeContract
+from gebra.annotations.runtime import own_member, own_namespace
 from gebra.annotations.slots import ANNOTATION_SLOTS, AnnotationSlot, SlotGrade
 from gebra.ir.canonical import CanonicalizationError, canonical_annotations_bytes
-from gebra.ir.models import Annotations, Compensation, IdempotentKey, Variant
+from gebra.ir.models import Annotations, Compensation, IdempotentKey, Projection, Variant
 
 __all__ = [
     "IDENTIFIER_SLOTS",
@@ -79,6 +80,7 @@ __all__ = [
     "resolve",
     "slot_bytes",
     "slot_data",
+    "without_projection",
 ]
 
 
@@ -117,7 +119,7 @@ PRECEDENCE: Final[tuple[Surface, ...]] = (
 )
 
 #: Which slots each tier is *able* to speak about, where the spec closes the set. The
-#: decorator and the sidecar share the whole §1 nine "byte-for-byte"; the tool-carried tier is
+#: decorator and the sidecar share the whole §1 eleven "byte-for-byte"; the tool-carried tier is
 #: one slot by §3's own sentence; inference is §4's two patterns plus the two D-011 default
 #: slots, and its closure is the NEVER-SILENT-UPGRADE rule
 #: (:data:`gebra.annotations.inference.INFERENCE_SLOTS` is the producer side of the same set).
@@ -133,11 +135,13 @@ TIER_SLOTS: Final[Mapping[Surface, frozenset[AnnotationSlot]]] = {
 }
 
 #: The slots whose value carries identifier-role strings (IR-SPEC §6.3: ``input``/``output``
-#: entries, ``idempotent.key``, ``variant.key``). :func:`carriable` NFC-normalizes exactly
-#: these; ``compensation.hook`` is node-id-role and is normalized through the same rule at one
-#: remove, since §5.1 normalizes a segment before escaping it.
+#: entries, ``idempotent.key``, ``variant.key``, and from ``ir_version`` 1.2 the keys and values
+#: of ``projection.in``/``projection.out`` — DEC-39 — and the members of ``join_key`` — DEC-40,
+#: whose members "join … the library's identifier slots", PD-069). :func:`carriable`
+#: NFC-normalizes exactly these; ``compensation.hook`` is node-id-role and is normalized through
+#: the same rule at one remove, since §5.1 normalizes a segment before escaping it.
 IDENTIFIER_SLOTS: Final[frozenset[AnnotationSlot]] = frozenset(
-    {"input", "output", "idempotent", "variant"}
+    {"input", "output", "idempotent", "variant", "projection", "join_key"}
 )
 
 
@@ -172,6 +176,12 @@ class ResolutionRule(str, Enum):
         SLOT_NOT_CARRIABLE: The resolved value has no canonical form, so a node emitting it
             would have no ``graph_version``. Not one of §3's four; see the module docstring
             for why the §3 repair vocabulary is the right home for it.
+        PROJECTION_WITHOUT_SUBGRAPH: §3's carrier condition (``ir_version`` 1.2 — DEC-39): "a
+            resolved ``projection`` on a node whose IR entry carries no ``subgraph``
+            subdocument names a boundary that does not exist and is rejected, the slot staying
+            absent". Not the lower-tier repair — the slot goes, whichever tier declared it.
+            The chain cannot see a node's IR entry, so extraction applies the rule once the
+            level's mounts are expanded (:func:`without_projection`).
 
     §3's fourth named invariant — "the ``deterministic`` object shape (ledger §3)" — has no
     code here on purpose, and the absence is a claim rather than an omission: the seedless
@@ -188,7 +198,15 @@ class ResolutionRule(str, Enum):
     IDEMPOTENT_KEY_NOT_IN_INPUT = "idempotent-key-not-in-input"
     IRREVERSIBLE_IDEMPOTENT = "irreversible-idempotent"
     SLOT_NOT_CARRIABLE = "slot-not-carriable"
+    PROJECTION_WITHOUT_SUBGRAPH = "projection-without-subgraph"
 
+
+#: What the NFC step hands on for a carried ``projection`` or ``join_key`` it cannot copy — a map,
+#: key, value or member of another type, or a value of another kind: an exact object the model
+#: refuses without reading it, so the carried object itself never reaches the model or the
+#: canonical test. What ``gebra.extract()`` then gives (pydantic's ``ValidationError``, as for a
+#: malformed carried ``input`` as found) is decision card EX-D14's to rule (PD-124).
+_NOT_COPIED: Final = object()
 
 #: The effect tag decision D-012 refuses to see beside ``idempotent: true``.
 _IRREVERSIBLE: Final = "irreversible"
@@ -292,8 +310,13 @@ def slot_data(slot: AnnotationSlot, value: object) -> Any:
     Routed through :class:`~gebra.ir.models.Annotations` rather than rendered, so the shape a
     reader sees in an ``annotation-conflict`` is the shape the IR would have carried, and so
     that a sub-model (``{"key": …}``, ``{"seed": …}``) becomes an object instead of a repr.
+    Dumped by alias, as the IR is serialized: ``projection``'s first member is ``in`` there,
+    not the Python field name ``in_`` (IR-SPEC §2.5 note 8) — the one aliased member a slot
+    holds.
     """
-    dumped: dict[str, Any] = _one_slot(slot, value).model_dump(mode="json", exclude_none=True)
+    dumped: dict[str, Any] = _one_slot(slot, value).model_dump(
+        mode="json", exclude_none=True, by_alias=True
+    )
     return dumped.get(slot)
 
 
@@ -459,13 +482,25 @@ def _discard_uncarriable(
                     "slot": slot,
                     "surfaces": {"discarded": surface.value},
                     "values": {"discarded": _describe(slot, value)},
+                    **_nfc_repetition(slot, value),
                 },
             )
         )
 
 
 def _normalized(slot: AnnotationSlot, value: object) -> object:
-    """The identifier-role strings inside ``value`` in NFC; everything else untouched."""
+    """The identifier-role strings inside ``value`` in NFC; everything else untouched.
+
+    ``projection`` and ``join_key`` hold *sets* of identifier-role strings — a map's keys, a key
+    set's members — where two spellings that differ only in normal form are one key once
+    normalized. Normalizing such a pair would merge two declared keys into one, which no rule
+    licenses (a merged crossing, a repeated member IR-SPEC §3.10 refuses). So such a value is
+    left as written: the canonical form then refuses its non-NFC spelling, and
+    :func:`carriable` drops the slot with ``slot-not-carriable`` — the landed resolver's posture
+    for a value the canonical form refuses (EX-11), which DEC-50 §3.10 confirms for a value
+    holding a lone surrogate — rather than merging; the record names the repetition
+    (:func:`_nfc_repetition`).
+    """
     if slot in ("input", "output") and isinstance(value, tuple):
         return tuple(_nfc(member) for member in value)
     if slot == "idempotent" and isinstance(value, IdempotentKey):
@@ -474,7 +509,102 @@ def _normalized(slot: AnnotationSlot, value: object) -> object:
         return Variant(key=_nfc(value.key), measure=value.measure)
     if slot == "compensation" and isinstance(value, Compensation):
         return Compensation(hook=_nfc(value.hook))
+    if slot == "projection":
+        if not issubclass(type(value), Projection):
+            return _NOT_COPIED
+        return _normalized_projection(cast(Projection, value))
+    if slot == "join_key" and issubclass(type(value), tuple):
+        members = tuple(tuple.__iter__(cast("tuple[object, ...]", value)))
+        if not all(issubclass(type(member), str) for member in members):
+            return _NOT_COPIED
+        written = tuple(str.__str__(cast(str, member)) for member in members)
+        keys = tuple(_nfc(key) for key in written)
+        if len(set(keys)) != len(keys):
+            return written
+        # IR-SPEC §6.3: one key is the scalar, and `gebra.extract()` emits the collapsed form.
+        return keys[0] if len(keys) == 1 else keys
+    if slot == "join_key":
+        if not issubclass(type(value), str):
+            return _NOT_COPIED
+        return _nfc(str.__str__(cast(str, value)))
     return value
+
+
+def _normalized_projection(projection: Projection) -> object:
+    """``projection`` with each key and value in NFC, as a new model of exact ``str`` copies —
+    or the copies as written, where two keys of one map are one key in NFC (see
+    :func:`_normalized`).
+
+    A carried value is read as the decorator reads an author's (:mod:`gebra.annotations.contract`):
+    a contract built past validation — pydantic's ``model_copy(update=…)``, or a subclass of the
+    carrier — can hold an author's own objects, so the two maps are taken from the model's own
+    instance dictionary, each asked its type with ``issubclass(type(x), …)`` and read through
+    ``dict.items``, every key and value copied with ``str.__str__`` before it is normalized. A map
+    or an entry of another type gives :data:`_NOT_COPIED`, never the carried object.
+    """
+    held = own_namespace(projection)
+    copies: list[dict[str, str]] = []
+    for name in ("in_", "out"):
+        written = None if held is None else own_member(held, name)
+        if not issubclass(type(written), dict):
+            return _NOT_COPIED
+        copied: dict[str, str] = {}
+        for key, value in dict.items(cast("dict[object, object]", written)):
+            if not (issubclass(type(key), str) and issubclass(type(value), str)):
+                return _NOT_COPIED
+            copied[str.__str__(cast(str, key))] = str.__str__(cast(str, value))
+        copies.append(copied)
+    normalized = [{_nfc(key): _nfc(value) for key, value in copied.items()} for copied in copies]
+    chosen = (
+        copies
+        if any(len(maps) != len(copied) for maps, copied in zip(normalized, copies, strict=True))
+        else normalized
+    )
+    return Projection.model_validate({"in": chosen[0], "out": chosen[1]})
+
+
+def _nfc_repetition(slot: AnnotationSlot, value: object) -> dict[str, Any]:
+    """Where a dropped ``projection`` or ``join_key`` repeats a key in NFC — the invariant §3's
+    record names (ANNOTATION-API-SPEC §3: "the violated invariant") — as the shape rule's own
+    code and location (``SlotShapeRule``), or nothing for a value dropped for another reason.
+
+    Reads only what :func:`_normalized` handed back for such a value: a ``tuple`` of exact
+    ``str`` copies, or a :class:`~gebra.ir.models.Projection` this module built of them.
+    """
+    if slot == "join_key" and type(value) is tuple:
+        seen: dict[str, int] = {}
+        for index, member in enumerate(tuple.__iter__(value)):
+            if type(member) is not str:
+                return {}
+            key = _nfc(member)
+            if key in seen:
+                return {
+                    "violation": "join-key-member-repeated",
+                    "index": index,
+                    "earlier": seen[key],
+                    "entry": key,
+                }
+            seen[key] = index
+        return {}
+    if slot == "projection" and type(value) is Projection:
+        held = own_namespace(value)
+        for member, name in (("in", "in_"), ("out", "out")):
+            written = None if held is None else own_member(held, name)
+            if type(written) is not dict:
+                return {}
+            keys: set[str] = set()
+            for key in dict.__iter__(written):
+                if type(key) is not str:
+                    return {}
+                normalized = _nfc(key)
+                if normalized in keys:
+                    return {
+                        "violation": "projection-key-repeated",
+                        "member": member,
+                        "entry": normalized,
+                    }
+                keys.add(normalized)
+    return {}
 
 
 def _nfc(value: object) -> Any:
@@ -616,6 +746,48 @@ def _first_violation(
             )
 
     return None
+
+
+def without_projection(
+    contract: NodeContract, surface: Surface | None
+) -> tuple[NodeContract, ResolutionIssue]:
+    """§3's carrier condition, where it fails: ``contract`` less its ``projection``, and the record.
+
+    §3: "a resolved ``projection`` on a node whose IR entry carries no ``subgraph`` subdocument
+    names a boundary that does not exist and is rejected, the slot staying absent (IR-SPEC
+    §3.9; ir 1.2 — DEC-39)". The caller is extraction, which alone knows whether the node's
+    entry carries a ``subgraph`` — on the builder path once the node's level has had its
+    mounts expanded; on the compiled-only and fragment paths, where no node carries one, for
+    every ``projection``.
+
+    Args:
+        contract: A resolved contract that carries a ``projection``.
+        surface: The tier the ``projection`` came from (:attr:`Resolution.surfaces`), named in
+            the record as §3's repair rule asks for "surfaces".
+
+    Returns:
+        The contract without the slot, and one ``annotation-invalid`` finding naming the slot,
+        its surface, its value and the rule.
+    """
+    issue = _invalid(
+        ResolutionRule.PROJECTION_WITHOUT_SUBGRAPH,
+        (
+            "the resolved contract declares a projection on a node whose IR entry carries no "
+            "subgraph, which names a boundary that does not exist; the slot is rejected "
+            "(ANNOTATION-API-SPEC §3; IR-SPEC §3.9; DEC-39)"
+        ),
+        ("projection",),
+        {"projection": contract.projection},
+        {} if surface is None else {"projection": surface},
+    )
+    kept = NodeContract.model_validate(
+        {
+            slot: contract.slot_value(slot)
+            for slot in contract.declared_slots()
+            if slot != "projection"
+        }
+    )
+    return kept, issue
 
 
 def _invalid(

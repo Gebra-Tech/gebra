@@ -2,13 +2,15 @@
 
 §1 closes two sets, and both are load-bearing well beyond the decorator surface:
 
-* **The nine annotatable slots.** "Exactly nine node-annotation slots (ledger §3) are
+* **The eleven annotatable slots.** "Exactly eleven node-annotation slots (ledger §3) are
   settable through this spec's surfaces, and the decorator (§1) and sidecar (§2) share the
-  set byte-for-byte". Everything else a node contract can carry is "extracted or computed,
-  never annotated" — ``retry_policy`` is projected from the builder, ``prompt_digest`` /
-  ``config_digest`` are extractor-computed, ``runtime.interrupts`` /
-  ``runtime.checkpointer`` are compile-surface reads, and ``source`` / ``map`` belong to the
-  parked data-isolation track (D-017).
+  set byte-for-byte" — the nine of ``ir_version`` 1.0 and, at 1.2, ``projection`` (ratified —
+  DEC-39) and ``join_key`` (ratified — DEC-40). Everything else a node contract can carry is
+  "extracted or computed, never annotated" — ``retry_policy`` is projected from the builder,
+  ``prompt_digest`` / ``config_digest`` are extractor-computed, ``runtime.interrupts`` /
+  ``runtime.checkpointer`` are compile-surface reads, a router's ``codomain``, a node's
+  ``barriers`` and a managed value's ``managed`` flag are read off the builder (DEC-40), and
+  ``source`` / ``map`` belong to the parked data-isolation track (D-017).
 * **The five effect tags.** The decision D-011 vocabulary
   ``{network, write, external, irreversible, billable}``; "an unknown tag is an error" on the
   decorator surface (§1) and a rejected tag with an ``annotation-invalid`` warning on the
@@ -41,7 +43,9 @@ from typing import Final, Literal, TypeAlias
 
 __all__ = ["ANNOTATION_SLOTS", "EFFECT_TAGS", "AnnotationSlot", "SlotGrade"]
 
-#: The nine node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set".
+#: The eleven node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set":
+#: the nine of ``ir_version`` 1.0, then ``projection`` (1.2 — DEC-39) and ``join_key`` (1.2,
+#: part B — DEC-40), both declared-only.
 AnnotationSlot: TypeAlias = Literal[
     "input",
     "output",
@@ -52,6 +56,8 @@ AnnotationSlot: TypeAlias = Literal[
     "args_schema",
     "variant",
     "compensation",
+    "projection",
+    "join_key",
 ]
 
 #: :data:`AnnotationSlot`'s members, for iteration and membership tests. The order is the
@@ -67,6 +73,8 @@ ANNOTATION_SLOTS: Final[tuple[AnnotationSlot, ...]] = (
     "args_schema",
     "variant",
     "compensation",
+    "projection",
+    "join_key",
 )
 
 #: The closed decision D-011 effect vocabulary (ANNOTATION §1, §2). Adding a tag is a

@@ -378,6 +378,7 @@ def test_coverage_spans_all_four_edge_kinds_and_every_ir_version() -> None:
     assert newer == {
         "builder-subgraph",
         "builder-subgraph-nested",
+        "builder-subgraph-declared",
         "builder-managed-value",
         "builder-barrier",
         "builder-codomain",

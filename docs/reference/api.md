@@ -122,6 +122,8 @@ contract(
     idempotent: bool | dict[str, str] | None = None,
     deterministic: bool | dict[str, int | float] | None = None,
     args_schema: dict[str, object] | None = None,
+    projection: dict[str, dict[str, str]] | None = None,
+    join_key: str | list[str] | None = None,
     **unknown: object,
 ) -> Callable[[F], F]
 ```
@@ -139,13 +141,15 @@ Declare a node contract, and return the decorated callable unchanged (§1).
 - `idempotent` — `True`/`False`, or `{"key": "<state key>"}`. Whether the key is a member of the node's resolved `input` is checked at *extraction*, warning-grade (§1) — a decorator cannot know the resolved input set.
 - `deterministic` — `True`/`False`, or `{"seed": <int>}` with an optional `"temperature"`. The object form requires `seed`.
 - `args_schema` — A JSON Schema object for the node/tool argument shape. JSON data throughout, since it is serialized into the IR and digested.
-- `**unknown` — Accepted only in order to be refused, with a message saying why. No keyword here is ever attached: the surface is the nine slots and nothing else.
+- `projection` — The declared parent↔child state projection — IR `projection` (`ir_version` 1.2, DEC-39): `{"in": {<parent key>: <child key>}, "out": {<child key>: <parent key>}}`, both members required, either may be `{}`, every key and value a non-empty string. It belongs on a node that mounts a compiled graph, and §6 declares it there by applying `contract(projection=...)` to the mounted compiled object as a call; on a node whose IR entry carries no `subgraph` extraction rejects it, warning-grade (§3's carrier condition). Whether a named key exists in either level's Σ is P-10's reading, never checked here.
+- `join_key` — The declared join key set — IR `join_key` (`ir_version` 1.2, part B, DEC-40): a non-empty string, or a non-empty list of distinct non-empty strings. Any node may carry it; nothing is checked against Σ. One key is carried as the string, whichever way it was written — the canonical form is a scalar iff one key.
+- `**unknown` — Accepted only in order to be refused, with a message saying why. No keyword here is ever attached: the surface is the eleven slots and nothing else.
 
 **Returns** — A decorator that attaches the declared slots and returns its argument unchanged.
 
 **Raises**
 
-- `GebraContractError` — on any §1 consistency violation, on a keyword outside the nine annotatable slots, or on a value that is not of its slot's kind.
+- `GebraContractError` — on any §1 consistency violation, on a keyword outside the eleven annotatable slots, or on a value that is not of its slot's kind.
 
 #### `gebra.deterministic`
 
@@ -228,6 +232,7 @@ A decorator stack contradicts itself — raised at import time (§1).
 
 - `reason` — The `ContractErrorReason` code — match on this, not on the message.
 - `slot` — The annotation slot the refusal is about, as its IR name, or `None` for a refusal that is not about one slot (an unknown keyword, an unattachable target).
+- `detail` — Which part of a structured value was refused, and by which shape rule, as JSON data — empty where the message and `reason` already say it all. Filled for the two `ir_version` 1.2 slots, whose §1/§2 rules ask a refusal to name "the offending member, key or value" (`projection`, DEC-39) or "the value found" (`join_key`, DEC-40) and the violated rule: `detail["violation"]` is the rule's stable code, and the members beside it locate the offending part. Every string in it was checked to be a `str` before it was copied in, and a value of another type is named by its type, so reading it renders nothing the author supplied. The sidecar loader copies it into its `annotation-invalid` record.
 
 ### Defined in `gebra.annotations.runtime`, re-exported by `gebra`
 
@@ -4109,7 +4114,7 @@ AnnotationSlot: TypeAlias = ...
 
 *type alias*, defined in `gebra.annotations.slots`. Also exported as `gebra.annotations.AnnotationSlot`.
 
-The nine node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set".
+The eleven node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set": the nine of `ir_version` 1.0, then `projection` (1.2 — DEC-39) and `join_key` (1.2, part B — DEC-40), both declared-only.
 
 #### `gebra.extraction.SlotGrade`
 
@@ -5479,7 +5484,7 @@ SLOT_KEYWORDS: Final[Mapping[str, AnnotationSlot]] = ...
 
 *constant*, defined in `gebra.annotations.contract`.
 
-The declaration spelling of each annotatable slot → the IR slot it fills. §1 states the nine as pairs (`reads`→`input`, `writes`→`output`, `effects`→`effect`) and §2's sidecar example writes the left-hand side, so this table is the *one* vocabulary both declaration surfaces are keyed by — "the decorator (§1) and sidecar (§2) share the set byte-for-byte" (§1).
+The declaration spelling of each annotatable slot → the IR slot it fills. §1 states the eleven as pairs (`reads`→`input`, `writes`→`output`, `effects`→`effect`) and §2's sidecar example writes the left-hand side, so this table is the *one* vocabulary both declaration surfaces are keyed by — "the decorator (§1) and sidecar (§2) share the set byte-for-byte" (§1).
 
 #### `gebra.annotations.NodeContract`
 
@@ -5494,17 +5499,19 @@ class NodeContract(BaseModel):
     args_schema: dict[str, Any] | None = None
     variant: Variant | None = None
     compensation: Compensation | None = None
+    projection: Annotated[Projection | None, AfterValidator(_require_projection)] = None
+    join_key: Annotated[str | tuple[str, ...] | None, AfterValidator(_require_join_key)] = None
 ```
 
 *model*, defined in `gebra.annotations.contract`.
 
 A declared node contract — what `__gebra_contract__` holds (ANNOTATION §1).
 
-Exactly the nine annotatable slots, in their IR spellings and IR shapes, so that §3's precedence chain and §5's grade lookup read it without translating. A slot is **declared iff its value is not** `None` — §3's "Set means not-`None`" rule, which is why an explicit `pure=False` occupies its slot and an omitted one does not, and why no separate record of "which slots were set" is needed.
+Exactly the eleven annotatable slots, in their IR spellings and IR shapes, so that §3's precedence chain and §5's grade lookup read it without translating. A slot is **declared iff its value is not** `None` — §3's "Set means not-`None`" rule, which is why an explicit `pure=False` occupies its slot and an omitted one does not, and why no separate record of "which slots were set" is needed.
 
-Frozen, `extra="forbid"` and `strict=True`, following the A6 conventions the IR and envelope bases carry: the value reaches `graph_version` through the §3 resolution, so an unknown member has to be an error rather than silently-dropped content, and a slot that could be *rebound* after attachment could move a digest with no re-decoration in sight. One residual, stated because `frozen` is easy to over-read: freezing prevents rebinding a slot, not mutation *inside* one, and `args_schema` is the one slot whose value has an interior. Its arrays are frozen into tuples, but its objects stay ordinary `dict`s — a read-only proxy could not be canonicalized, since `graph_version()` reads foreign content with `isinstance(..., dict)`. So a holder of the carrier can still edit the schema in place.
+Frozen, `extra="forbid"` and `strict=True`, following the A6 conventions the IR and envelope bases carry: the value reaches `graph_version` through the §3 resolution, so an unknown member has to be an error rather than silently-dropped content, and a slot that could be *rebound* after attachment could move a digest with no re-decoration in sight. One residual, stated because `frozen` is easy to over-read: freezing prevents rebinding a slot, not mutation *inside* one, and `args_schema` and `projection` are the two slots whose values have an interior. `args_schema`'s arrays are frozen into tuples, but its objects stay ordinary `dict` objects — a read-only proxy could not be canonicalized, since `graph_version()` reads foreign content with `isinstance(..., dict)` — and `projection`'s two maps are the `dict` objects of the IR's own `Projection`, built fresh by this module rather than the author's. So a holder of the carrier can still edit either in place.
 
-Values arrive here already normalized by this module's decorators — plain strings, bools, ints, floats, tuples, JSON data, and the four IR sub-models — so this model never validates a raw user value and never renders one.
+Values arrive here already normalized by this module's decorators — plain strings, bools, ints, floats, tuples, JSON data, and the five IR sub-models — so this model never validates a raw user value and never renders one. The two `ir_version` 1.2 slots also carry their §1 shape as a validator, for a contract built directly rather than by a decorator or the sidecar: what neither surface would attach, this model does not hold either, so §3's resolved-contract pass never meets a malformed one.
 
 #### `gebra.annotations.compensation`
 
@@ -5528,6 +5535,8 @@ contract(
     idempotent: bool | dict[str, str] | None = None,
     deterministic: bool | dict[str, int | float] | None = None,
     args_schema: dict[str, object] | None = None,
+    projection: dict[str, dict[str, str]] | None = None,
+    join_key: str | list[str] | None = None,
     **unknown: object,
 ) -> Callable[[F], F]
 ```
@@ -5545,13 +5554,15 @@ Declare a node contract, and return the decorated callable unchanged (§1).
 - `idempotent` — `True`/`False`, or `{"key": "<state key>"}`. Whether the key is a member of the node's resolved `input` is checked at *extraction*, warning-grade (§1) — a decorator cannot know the resolved input set.
 - `deterministic` — `True`/`False`, or `{"seed": <int>}` with an optional `"temperature"`. The object form requires `seed`.
 - `args_schema` — A JSON Schema object for the node/tool argument shape. JSON data throughout, since it is serialized into the IR and digested.
-- `**unknown` — Accepted only in order to be refused, with a message saying why. No keyword here is ever attached: the surface is the nine slots and nothing else.
+- `projection` — The declared parent↔child state projection — IR `projection` (`ir_version` 1.2, DEC-39): `{"in": {<parent key>: <child key>}, "out": {<child key>: <parent key>}}`, both members required, either may be `{}`, every key and value a non-empty string. It belongs on a node that mounts a compiled graph, and §6 declares it there by applying `contract(projection=...)` to the mounted compiled object as a call; on a node whose IR entry carries no `subgraph` extraction rejects it, warning-grade (§3's carrier condition). Whether a named key exists in either level's Σ is P-10's reading, never checked here.
+- `join_key` — The declared join key set — IR `join_key` (`ir_version` 1.2, part B, DEC-40): a non-empty string, or a non-empty list of distinct non-empty strings. Any node may carry it; nothing is checked against Σ. One key is carried as the string, whichever way it was written — the canonical form is a scalar iff one key.
+- `**unknown` — Accepted only in order to be refused, with a message saying why. No keyword here is ever attached: the surface is the eleven slots and nothing else.
 
 **Returns** — A decorator that attaches the declared slots and returns its argument unchanged.
 
 **Raises**
 
-- `GebraContractError` — on any §1 consistency violation, on a keyword outside the nine annotatable slots, or on a value that is not of its slot's kind.
+- `GebraContractError` — on any §1 consistency violation, on a keyword outside the eleven annotatable slots, or on a value that is not of its slot's kind.
 
 #### `gebra.annotations.deterministic`
 
@@ -5651,7 +5662,7 @@ class ContractErrorReason(str, Enum):
 
 Why decoration was refused — a stable code to branch on.
 
-The first four are the four §1 consistency rules, one code each, so that "each rule raises" is a checkable statement rather than a shared code with a variable message. The last three are refusals of a *shape* the surface does not have: a slot that is not one of the nine, a value that is not of the slot's kind, and a target that cannot carry the attribute at all. The graph-level call of §1a (`gebra.recursion_limit`, ratified — DEC-36) raises three of the same codes, with `slot` `"runtime.recursion_limit"`: `duplicate-slot` for a second declaration on one carrier, `slot-value-invalid` for a value or justification its call-time rules refuse, `attachment-impossible` for a carrier that will not hold the attribute.
+The first four are the four §1 consistency rules, one code each, so that "each rule raises" is a checkable statement rather than a shared code with a variable message. The last three are refusals of a *shape* the surface does not have: a slot that is not one of the eleven, a value that is not of the slot's kind, and a target that cannot carry the attribute at all. The two `ir_version` 1.2 slots' shape rules (§1: `projection`, DEC-39; `join_key`, DEC-40) raise `slot-value-invalid`, naming the rule they break in `GebraContractError.detail`. The graph-level call of §1a (`gebra.recursion_limit`, ratified — DEC-36) raises three of the same codes, with `slot` `"runtime.recursion_limit"`: `duplicate-slot` for a second declaration on one carrier, `slot-value-invalid` for a value or justification its call-time rules refuse, `attachment-impossible` for a carrier that will not hold the attribute.
 
 **Attributes**
 
@@ -5659,7 +5670,7 @@ The first four are the four §1 consistency rules, one code each, so that "each 
 - `PURE_EFFECT_EXCLUSIVE` — `pure=True` and a non-empty `effects` were both declared (decision D-011). Checked over the whole stack, so declaring them through two different decorators is caught the same way as declaring both at once.
 - `UNKNOWN_EFFECT_TAG` — An `effects` tag outside the closed D-011 vocabulary `EFFECT_TAGS`. §1: "an unknown tag is an error".
 - `DETERMINISTIC_SEED_REQUIRED` — The `deterministic` object form was used without `seed`. §1 names the case outright: "`@gebra.deterministic(temperature=0.0)` without `seed=` raises at decoration time"; the frozen ledger §3 shape `{seed: int, temperature?: number}` owns the ruling.
-- `UNKNOWN_SLOT` — A keyword that is not one of the nine annotatable slots — a typo, or one of the slots §1 puts out of annotation reach ("extracted or computed, never annotated").
+- `UNKNOWN_SLOT` — A keyword that is not one of the eleven annotatable slots — a typo, or one of the slots §1 puts out of annotation reach ("extracted or computed, never annotated").
 - `SLOT_VALUE_INVALID` — A slot's value is not of that slot's kind — a bare string where a sequence of state keys is meant, a non-string effect tag, an `args_schema` that is not a JSON object, a recursion limit that is not an integer of at least `1` or a blank justification. Also the refusal to overwrite a namespaced attribute gebra did not attach — a `__gebra_contract__` that is not a `NodeContract`, a `__gebra_runtime__` that is not a declaration the §1a call would write.
 - `ATTACHMENT_IMPOSSIBLE` — The target cannot carry `__gebra_contract__` at all — a slotted or frozen object, a `functools.partial`. §6 names this case and names its answer: "the **sidecar is the designated fallback**".
 
@@ -5677,6 +5688,7 @@ A decorator stack contradicts itself — raised at import time (§1).
 
 - `reason` — The `ContractErrorReason` code — match on this, not on the message.
 - `slot` — The annotation slot the refusal is about, as its IR name, or `None` for a refusal that is not about one slot (an unknown keyword, an unattachable target).
+- `detail` — Which part of a structured value was refused, and by which shape rule, as JSON data — empty where the message and `reason` already say it all. Filled for the two `ir_version` 1.2 slots, whose §1/§2 rules ask a refusal to name "the offending member, key or value" (`projection`, DEC-39) or "the value found" (`join_key`, DEC-40) and the violated rule: `detail["violation"]` is the rule's stable code, and the members beside it locate the offending part. Every string in it was checked to be a `str` before it was copied in, and a value of another type is named by its type, so reading it renders nothing the author supplied. The sidecar loader copies it into its `annotation-invalid` record.
 
 ### Defined in `gebra.annotations.inference`
 
@@ -5712,7 +5724,7 @@ NEVER_INFERRED: Final[tuple[AnnotationSlot, ...]] = ...
 
 The slots inference **never** yields, written out from the specs rather than derived from `INFERENCE_SLOTS`, so that a test can assert the two partition `ANNOTATION_SLOTS` instead of restating the code.
 
-The first four are §4's NEVER-SILENT-UPGRADE rule (DEC-08): they "unlock retry, memoisation, termination-witness, and compensation reasoning (P-02, P-06–P-08) that must be opted into by an explicit declaration". `args_schema` is §1's own sentence — "never inferred — the §4 closed pattern table has no pattern for it".
+The first four are §4's NEVER-SILENT-UPGRADE rule (DEC-08): they "unlock retry, memoisation, termination-witness, and compensation reasoning (P-02, P-06–P-08) that must be opted into by an explicit declaration". `args_schema` is §1's own sentence — "never inferred — the §4 closed pattern table has no pattern for it". The last two are the `ir_version` 1.2 slots the same rule names — `projection` (DEC-39, the cross-level state flow of P-10) and `join_key` (DEC-40, P-11's join keys), both declared-only.
 
 #### `gebra.annotations.Blocker`
 
@@ -5992,14 +6004,12 @@ Source: [`src/gebra/annotations/resolve.py`](https://github.com/Gebra-Tech/gebra
 #### `gebra.annotations.IDENTIFIER_SLOTS`
 
 ```python
-IDENTIFIER_SLOTS: Final[frozenset[AnnotationSlot]] = frozenset(
-    {"input", "output", "idempotent", "variant"}
-)
+IDENTIFIER_SLOTS: Final[frozenset[AnnotationSlot]] = ...
 ```
 
 *constant*, defined in `gebra.annotations.resolve`.
 
-The slots whose value carries identifier-role strings (IR-SPEC §6.3: `input`/`output` entries, `idempotent.key`, `variant.key`). `carriable()` NFC-normalizes exactly these; `compensation.hook` is node-id-role and is normalized through the same rule at one remove, since §5.1 normalizes a segment before escaping it.
+The slots whose value carries identifier-role strings (IR-SPEC §6.3: `input`/`output` entries, `idempotent.key`, `variant.key`, and from `ir_version` 1.2 the keys and values of `projection.in`/`projection.out` — DEC-39 — and the members of `join_key` — DEC-40, whose members "join … the library's identifier slots", PD-069). `carriable()` NFC-normalizes exactly these; `compensation.hook` is node-id-role and is normalized through the same rule at one remove, since §5.1 normalizes a segment before escaping it.
 
 #### `gebra.annotations.PRECEDENCE`
 
@@ -6024,7 +6034,7 @@ TIER_SLOTS: Final[Mapping[Surface, frozenset[AnnotationSlot]]] = ...
 
 *constant*, defined in `gebra.annotations.resolve`.
 
-Which slots each tier is *able* to speak about, where the spec closes the set. The decorator and the sidecar share the whole §1 nine "byte-for-byte"; the tool-carried tier is one slot by §3's own sentence; inference is §4's two patterns plus the two D-011 default slots, and its closure is the NEVER-SILENT-UPGRADE rule (`gebra.annotations.inference.INFERENCE_SLOTS` is the producer side of the same set).
+Which slots each tier is *able* to speak about, where the spec closes the set. The decorator and the sidecar share the whole §1 eleven "byte-for-byte"; the tool-carried tier is one slot by §3's own sentence; inference is §4's two patterns plus the two D-011 default slots, and its closure is the NEVER-SILENT-UPGRADE rule (`gebra.annotations.inference.INFERENCE_SLOTS` is the producer side of the same set).
 
 This table does not *filter* — a contribution is taken as it comes, so an out-of-tier slot would still resolve. It is here because the precedence matrix is a claim about which cells exist, and a test quantified over the table is how that claim stays checkable.
 
@@ -6114,6 +6124,7 @@ class ResolutionRule(str, Enum):
     IDEMPOTENT_KEY_NOT_IN_INPUT = "idempotent-key-not-in-input"
     IRREVERSIBLE_IDEMPOTENT = "irreversible-idempotent"
     SLOT_NOT_CARRIABLE = "slot-not-carriable"
+    PROJECTION_WITHOUT_SUBGRAPH = "projection-without-subgraph"
 ```
 
 *enumeration*, defined in `gebra.annotations.resolve`.
@@ -6127,6 +6138,7 @@ The §3 rule a `ResolutionIssue` reports — a stable code to branch on.
 - `IDEMPOTENT_KEY_NOT_IN_INPUT` — §1 — `idempotent={"key": k}` "requires `k` to appear in the node's resolved `input` set". Advisory when the resolved `input` is heuristic-grade (§1: "a heuristic-grade input set cannot ground a hard verdict against a declared key; the warning records both grades").
 - `IRREVERSIBLE_IDEMPOTENT` — §1/decision D-012 — `effects` containing `irreversible` together with `idempotent=True` "is rejected as a design error".
 - `SLOT_NOT_CARRIABLE` — The resolved value has no canonical form, so a node emitting it would have no `graph_version`. Not one of §3's four; see the module docstring for why the §3 repair vocabulary is the right home for it.
+- `PROJECTION_WITHOUT_SUBGRAPH` — §3's carrier condition (`ir_version` 1.2 — DEC-39): "a resolved `projection` on a node whose IR entry carries no `subgraph` subdocument names a boundary that does not exist and is rejected, the slot staying absent". Not the lower-tier repair — the slot goes, whichever tier declared it. The chain cannot see a node's IR entry, so extraction applies the rule once the level's mounts are expanded (`without_projection()`).
 
 #### `gebra.annotations.Surface`
 
@@ -6484,7 +6496,7 @@ AnnotationSlot: TypeAlias = ...
 
 *type alias*, defined in `gebra.annotations.slots`. Also exported as `gebra.extraction.AnnotationSlot`.
 
-The nine node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set".
+The eleven node-annotation slots ANNOTATION §1 calls "the closed annotatable-slot set": the nine of `ir_version` 1.0, then `projection` (1.2 — DEC-39) and `join_key` (1.2, part B — DEC-40), both declared-only.
 
 #### `gebra.annotations.SlotGrade`
 

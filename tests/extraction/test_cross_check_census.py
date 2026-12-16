@@ -304,6 +304,7 @@ OUTCOMES: dict[str, tuple[str, tuple[str, ...]]] = {
     "conformance.build_resolved": ("declined: the compiled graph binds, at the node", ()),
     "conformance.build_send": (PERFORMED, ()),
     "conformance.build_subgraph": (PERFORMED, ()),
+    "conformance.build_subgraph_declared": (PERFORMED, ()),
     "conformance.build_subgraph_nested": (PERFORMED, ()),
     "conformance.build_surface": (PERFORMED, ()),
     "sentinel_cli.build_graph": (PERFORMED, ()),

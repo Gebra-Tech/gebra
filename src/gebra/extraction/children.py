@@ -159,6 +159,9 @@ def expand_mounts(reading: _Reading, *, sidecar: SidecarReading, path: Expansion
             reading.unexpanded.append(
                 UnexpandedMount(node.node_id, UnexpandedReason.NO_BUILDER, reading.carrier)
             )
+    # Which of the level's nodes carry a `subgraph` is known only now: ANNOTATION-API-SPEC §3's
+    # carrier condition is settled here, once per level (DEC-39 §3.5).
+    reading.settle_carriers()
 
 
 def _expand(

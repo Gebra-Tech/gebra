@@ -861,7 +861,7 @@ def _runtime_reportable(value: object) -> Any:
 
 
 def _unknown_slot_key(node_id: str, keyword: str, path: Path) -> SidecarIssue:
-    """§2 bullet 2 — a key outside the closed nine, "typos included".
+    """§2 bullet 2 — a key outside the closed eleven, "typos included".
 
     ``recursion_limit`` is one such key with a home of its own: it is the graph-level slot, so
     the message points at the ``[runtime]`` table rather than leaving it at "not a node slot"
@@ -880,7 +880,7 @@ def _unknown_slot_key(node_id: str, keyword: str, path: Path) -> SidecarIssue:
         rule=SidecarRule.SLOT_KEY_UNKNOWN,
         message=(
             f"the sidecar entry for {node_id!r} has the key {keyword!r}, which is not one of "
-            f"the nine annotatable slots ({', '.join(SLOT_KEYWORDS)}); the key is ignored "
+            f"the eleven annotatable slots ({', '.join(SLOT_KEYWORDS)}); the key is ignored "
             f"(ANNOTATION-API-SPEC §1's closed set, shared byte-for-byte with §2){pointer}"
         ),
         node=node_id,
@@ -910,6 +910,14 @@ def _slot_value_issue(
     decorator refuses is a value the sidecar refuses, and the two can never drift into
     accepting different things. What differs is only the grade: an error there, this warning
     here, per §2.
+
+    For the two ``ir_version`` 1.2 slots §2 asks more of the record: a ``projection`` refusal
+    names "the offending member, key or value and the violated rule" (DEC-39), a ``join_key``
+    refusal "the value found and the violated rule" (DEC-40). The check's own
+    :attr:`~gebra.annotations.errors.GebraContractError.detail` — the broken rule as
+    ``violation``, and the member, key, index or type it found — is copied into the record, and
+    ``value`` carries the parsed value itself as JSON data (:func:`_shape_reportable`) rather
+    than the type summary the other slots' values get.
     """
     rule = (
         SidecarRule.DETERMINISTIC_SEED_REQUIRED
@@ -930,10 +938,37 @@ def _slot_value_issue(
             "file": str(path),
             "rule": rule.value,
             "key": keyword,
-            "value": _reportable(value),
+            "value": (
+                _shape_reportable(value, depth=0) if slot in _SHAPE_REPORTED else _reportable(value)
+            ),
             "reason": error.reason.value,
+            **error.detail,
         },
     )
+
+
+#: The slots whose rejected value a record carries whole (§2; DEC-39, DEC-40).
+_SHAPE_REPORTED: Final[frozenset[str]] = frozenset({"projection", "join_key"})
+
+#: How deep :func:`_shape_reportable` copies; a ``projection`` is two levels of tables.
+_SHAPE_DEPTH: Final = 4
+
+
+def _shape_reportable(value: object, *, depth: int) -> Any:
+    """A parsed TOML value as JSON data, for the record of a rejected ``projection``/``join_key``.
+
+    Tables and arrays are copied member by member, each through :func:`_reportable`'s reading
+    of a scalar; a table key is a TOML key, always a string. Past :data:`_SHAPE_DEPTH` a
+    container is named by its type, which a well-formed value of either slot never reaches.
+    Everything here came out of the TOML parser, so nothing in it has a method of an author's.
+    """
+    if depth < _SHAPE_DEPTH and isinstance(value, dict):
+        return {
+            str(key): _shape_reportable(member, depth=depth + 1) for key, member in value.items()
+        }
+    if depth < _SHAPE_DEPTH and isinstance(value, list):
+        return [_shape_reportable(member, depth=depth + 1) for member in value]
+    return _reportable(value)
 
 
 def _absolute(path: Path) -> Path:

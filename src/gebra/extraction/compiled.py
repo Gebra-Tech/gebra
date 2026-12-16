@@ -184,9 +184,9 @@ from langgraph.types import CachePolicy, RetryPolicy, Send
 from gebra.annotations.inference import SourceCache
 from gebra.annotations.runtime import describe_declared
 from gebra.annotations.sidecar import SidecarReading
-from gebra.extraction.base import ObjectFamily, type_identity
+from gebra.extraction.base import ObjectFamily, stamped, type_identity
 from gebra.extraction.builder import END_LABEL, read_builder
-from gebra.extraction.contracts import resolve_node
+from gebra.extraction.contracts import resolve_node, settle_projection
 from gebra.extraction.disclosures import (
     DIRECT_MOUNT_READ,
     GET_SUBGRAPHS_READ,
@@ -236,7 +236,6 @@ from gebra.ir.models import (
     Runtime,
     Subgraph,
     WorkflowIR,
-    lowest_ir_version,
 )
 from gebra.naming import class_identity
 
@@ -3054,18 +3053,20 @@ def _extract_compiled_only(
         ),
         *reading.conditional_edges,
     )
-    ir = WorkflowIR(
-        # IR-SPEC §8's minimal stamping, through the one helper rather than a literal: this
-        # path draws rather than reads declarations, so it emits no `dynamic` edge today and
-        # the answer is "1.0" — said by the policy, so a future drawn-router reading cannot
-        # leave a stale version behind it.
-        ir_version=lowest_ir_version(edges),
-        entry=_collapse(reading.entry),
-        finish=_collapse(reading.finish),
-        state=None,
-        nodes=tuple(Node(id=node_id, annotations=contracts.get(node_id)) for node_id in node_ids),
-        edges=edges,
-        runtime=runtime.runtime,
+    nodes = tuple(Node(id=node_id, annotations=contracts.get(node_id)) for node_id in node_ids)
+    # IR-SPEC §8's minimal stamping, read off the built document as on the builder path: this
+    # path draws rather than reads declarations, so its edges floor nothing today, and a node
+    # the sidecar gives a `join_key` floors the document at "1.2" as any 1.2 construct does.
+    ir = stamped(
+        lambda stamp: WorkflowIR(
+            ir_version=stamp,
+            entry=_collapse(reading.entry),
+            finish=_collapse(reading.finish),
+            state=None,
+            nodes=nodes,
+            edges=edges,
+            runtime=runtime.runtime,
+        )
     )
     discovery = _discover_subgraphs(workflow)
     return ExtractionEnvelope(
@@ -3170,15 +3171,22 @@ def _resolve_without_builder(
             state_schema=None,
             cache=cache,
         )
-        members = {
-            slot: resolved.contract.slot_value(slot) for slot in resolved.contract.declared_slots()
-        }
+        # No node of this path carries a `subgraph` (a child is never extracted compiled-only,
+        # DEC-39 §3.4), so §3's carrier condition rejects every `projection` here.
+        contract, rejected = settle_projection(
+            node_id,
+            resolved.contract,
+            resolved.resolution.surfaces.get("projection"),
+            carries_subgraph=False,
+        )
+        members = {slot: contract.slot_value(slot) for slot in contract.declared_slots()}
         # The empty case is unreachable while §4's D-011 defaults fill `pure`/`effect` for every
         # node, and it is kept because that is a property of the *chain*, not of this loop: an
         # empty `Annotations` object is not the same document as no annotations at all (§6.3).
         if members:  # pragma: no branch
             contracts[node_id] = Annotations.model_validate(members)
         warnings.extend(resolved.warnings)
+        warnings.extend(rejected)
     return contracts, tuple(warnings)
 
 

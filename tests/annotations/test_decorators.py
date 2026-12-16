@@ -1,4 +1,4 @@
-"""The §1 decorator surface: identity, the four consistency rules, the closed nine slots.
+"""The §1 decorator surface: identity, the four consistency rules, the closed eleven slots.
 
 Three claims, and the file is organized as three sections plus the WA-07 tripwire:
 
@@ -8,7 +8,7 @@ Three claims, and the file is organized as three sections plus the WA-07 tripwir
 2. **Each of the four §1 consistency rules raises ``GebraContractError``, at import time.**
    The per-rule tests raise in process; ``test_each_consistency_rule_raises_at_import_time``
    makes the *timing* half real by importing four modules in a fresh interpreter.
-3. **The annotatable-slot set is closed at nine.** Reachability (all nine are declarable) and
+3. **The annotatable-slot set is closed at eleven.** Reachability (all eleven are declarable) and
    closure (nothing else is) are asserted separately, because either one alone would pass
    with a surface that was wrong in the other direction.
 """
@@ -215,6 +215,11 @@ _DUPLICATE_STACKS: dict[str, Any] = {
     ),
     "variant": (gebra.variant(key="a", measure="len"), gebra.variant(key="b", measure="len")),
     "compensation": (gebra.compensation(hook="a"), gebra.compensation(hook="b")),
+    "projection": (
+        gebra.contract(projection={"in": {}, "out": {}}),
+        gebra.contract(projection={"in": {"a": "a"}, "out": {}}),
+    ),
+    "join_key": (gebra.contract(join_key="a"), gebra.contract(join_key=["a", "b"])),
 }
 
 
@@ -418,13 +423,14 @@ def test_each_consistency_rule_raises_at_import_time(rule: str, tmp_path: Path) 
     assert f"{module}.py" in result.stderr
 
 
-# ── 3. The nine-slot closed surface ──────────────────────────────────────────────────────
+# ── 3. The eleven-slot closed surface ────────────────────────────────────────────────────
 
 
-def test_the_carrier_carries_exactly_the_nine_annotatable_slots() -> None:
-    """§1: "Exactly nine node-annotation slots (ledger §3) are settable through this spec's
-    surfaces". The set is written out here rather than imported, so this compares the code
-    against the spec instead of against itself."""
+def test_the_carrier_carries_exactly_the_eleven_annotatable_slots() -> None:
+    """§1: "Exactly eleven node-annotation slots (ledger §3) are settable through this spec's
+    surfaces" — the nine of ir 1.0 with ``projection`` (DEC-39) and ``join_key`` (DEC-40). The
+    set is written out here rather than imported, so this compares the code against the spec
+    instead of against itself."""
     assert set(NodeContract.model_fields) == {
         "input",
         "output",
@@ -435,9 +441,11 @@ def test_the_carrier_carries_exactly_the_nine_annotatable_slots() -> None:
         "args_schema",
         "variant",
         "compensation",
+        "projection",
+        "join_key",
     }
     assert set(ANNOTATION_SLOTS) == set(NodeContract.model_fields)
-    assert len(ANNOTATION_SLOTS) == 9
+    assert len(ANNOTATION_SLOTS) == 11
 
 
 def test_the_slot_set_has_one_definition() -> None:
@@ -451,8 +459,8 @@ def test_the_slot_set_has_one_definition() -> None:
     assert taxonomy_slots is ANNOTATION_SLOTS
 
 
-def test_all_nine_slots_are_reachable_through_the_decorators() -> None:
-    """Closure would be trivially satisfiable by a surface that reached fewer than nine.
+def test_all_eleven_slots_are_reachable_through_the_decorators() -> None:
+    """Closure would be trivially satisfiable by a surface that reached fewer than eleven.
 
     ``pure=False`` rather than ``True``: D-011 exclusivity makes "pure and effectful"
     unauthorable, so ``False`` is the only way one stack declares both slots — which is the
@@ -460,7 +468,7 @@ def test_all_nine_slots_are_reachable_through_the_decorators() -> None:
     """
     target = armed("everything")
 
-    sc.ARMED_DECORATIONS["all-nine"](target)
+    sc.ARMED_DECORATIONS["all-eleven"](target)
 
     carried = read_contract(target)
     assert carried is not None
@@ -478,16 +486,23 @@ def test_all_nine_slots_are_reachable_through_the_decorators() -> None:
         "checkpointer",
         "source",
         "map",
+        "codomain",
+        "barriers",
+        "managed",
     ],
 )
 def test_a_slot_out_of_annotation_reach_is_refused_with_its_reason(slot: str) -> None:
-    """§1: every other ledger slot is "extracted or computed, never annotated"."""
+    """§1: every other ledger slot is "extracted or computed, never annotated" — the
+    ir 1.2 ``codomain``, ``barriers`` and ``managed`` among them ("Nor is there one for a
+    router's ``codomain``, a node's ``barriers`` or a managed value's ``managed`` flag";
+    DEC-40 §4 names this mirror)."""
     with pytest.raises(GebraContractError) as caught:
         untyped.contract(**{slot: "anything"})(armed("reaching"))
 
     assert caught.value.reason is ContractErrorReason.UNKNOWN_SLOT
     assert caught.value.slot == slot
-    assert "closed at nine" in str(caught.value)
+    assert "closed at eleven" in str(caught.value)
+    assert "never annotated" in str(caught.value) or slot in ("source", "map")
 
 
 def test_recursion_limit_is_refused_with_a_pointer_at_its_two_graph_level_surfaces() -> None:
@@ -512,7 +527,7 @@ def test_recursion_limit_is_refused_with_a_pointer_at_its_two_graph_level_surfac
 def test_an_annotatable_slot_without_a_contract_route_points_at_its_decorator(
     slot: str, decorator: str
 ) -> None:
-    """``variant`` and ``compensation`` are two of the nine, but not ``contract()`` keywords."""
+    """``variant`` and ``compensation`` are two of the eleven, but not ``contract()`` keywords."""
     with pytest.raises(GebraContractError) as caught:
         untyped.contract(**{slot: {}})(armed("misrouted"))
 
@@ -550,10 +565,10 @@ def test_a_near_miss_keyword_is_refused_with_the_keyword_that_was_meant(
 def test_an_ir_spelling_is_refused_with_the_keyword_that_carries_it(
     spelling: str, keyword: str
 ) -> None:
-    """Three of the nine have a keyword spelled differently from the slot they set.
+    """Three of the eleven have a keyword spelled differently from the slot they set.
 
-    Telling someone who wrote ``input=[...]`` that it is "not one of the nine annotatable
-    slots" would be false — it is one of the nine, under the name the IR uses. The answer they
+    Telling someone who wrote ``input=[...]`` that it is "not one of the eleven annotatable
+    slots" would be false — it is one of the eleven, under the name the IR uses. The answer they
     need is the keyword.
     """
     with pytest.raises(GebraContractError) as caught:
@@ -563,7 +578,7 @@ def test_an_ir_spelling_is_refused_with_the_keyword_that_carries_it(
     assert f"Write {keyword}=." in str(caught.value)
 
 
-def test_the_carrier_refuses_a_member_outside_the_nine() -> None:
+def test_the_carrier_refuses_a_member_outside_the_eleven() -> None:
     """Closure is structural, not a convention the decorators happen to keep."""
     with pytest.raises(ValidationError):
         NodeContract(retry_policy={"max_attempts": 3})  # type: ignore[call-arg]
@@ -1069,6 +1084,10 @@ def test_decoration_invokes_nothing_and_imports_no_substrate() -> None:
         ("sc.HostileDict({'a': 1})['a']\n", "dict.__getitem__ was resolved through the subclass"),
         ("list(sc.HostileDict({'a': 1}))\n", "dict.__iter__ was resolved through the subclass"),
         ("sc.SlottedNode()()\n", "a slotted node was invoked"),
+        ("list(sc.HostileTuple((1,)))\n", "tuple.__iter__ was resolved through the subclass"),
+        ("len(sc.HostileTuple((1,)))\n", "tuple.__len__ was resolved through the subclass"),
+        ("sc.HostileTuple((1,))[0]\n", "tuple.__getitem__ was resolved through the subclass"),
+        ("isinstance(sc.ClassLiar(dict), dict)\n", "__class__ was read"),
     ],
     ids=[
         "substrate",
@@ -1088,6 +1107,10 @@ def test_decoration_invokes_nothing_and_imports_no_substrate() -> None:
         "hostile-dict-getitem",
         "hostile-dict-iter",
         "slotted-call",
+        "hostile-tuple-iter",
+        "hostile-tuple-len",
+        "hostile-tuple-getitem",
+        "class-liar-isinstance",
     ],
 )
 def test_each_raiser_is_armed(probe: str, expected: str) -> None:
@@ -1119,7 +1142,12 @@ def test_the_tripwire_covers_the_surface_this_card_lands() -> None:
     assert set(sc.ARMED_DECORATIONS) & set(sc.REFUSED_DECORATIONS) == set()
     # Counts alone would let a load-bearing entry be swapped for a trivial one, so the
     # entries that carry the *distinctive* half of the claim are pinned by name.
-    assert {"stack", "all-nine", "hostile-subclass-values"} <= set(sc.ARMED_DECORATIONS)
+    assert {
+        "stack",
+        "all-eleven",
+        "hostile-subclass-values",
+        "hostile-subclass-1-2-slots",
+    } <= set(sc.ARMED_DECORATIONS)
     assert {
         "duplicate-slot",
         "pure-with-effects",
@@ -1130,4 +1158,13 @@ def test_the_tripwire_covers_the_surface_this_card_lands() -> None:
         "hostile-keyword",
         "slotted-target",
         "foreign-carrier",
+        "hostile-join-key-tuple",
+        "class-liar-projection",
+        "class-liar-projection-member-name",
+        "class-liar-projection-member",
+        "class-liar-projection-key",
+        "class-liar-projection-value",
+        "class-liar-join-key-str",
+        "class-liar-join-key-list",
+        "class-liar-join-key-member",
     } <= set(sc.REFUSED_DECORATIONS)

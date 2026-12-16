@@ -15,20 +15,25 @@ decorator that builds no callable has nothing to call, and one that returns its 
 unchanged cannot have run that input's body.
 
 **One attribute, in IR spellings.** The attached value is a :class:`NodeContract` — a frozen
-model whose members are exactly the nine annotatable slots of
+model whose members are exactly the eleven annotatable slots of
 :data:`~gebra.annotations.slots.ANNOTATION_SLOTS`, named as the IR names the slots rather
 than as the decorator arguments spell them (``reads``→``input``, ``writes``→``output``,
 ``effects``→``effect``). That is the vocabulary §5's (node id, slot) grade lookup and §3's
 per-slot precedence chain are written in, so the carrier speaks it directly, and
-``extra="forbid"`` makes the nine-slot closure structural rather than a convention.
+``extra="forbid"`` makes the eleven-slot closure structural rather than a convention.
 
-**Errors at import time, and only these four.** §1's consistency rules raise
+**Errors at import time, and only these six.** §1's consistency rules raise
 :class:`~gebra.annotations.errors.GebraContractError` "at import time — cheap, early, never
-at extraction". Exactly four rules live here: the at-most-once slot rule, ``pure``/``effects``
-exclusivity, the closed effect vocabulary, and the ``deterministic`` object form's required
-``seed``. The two decision D-012 checks §1 states in the same list — an idempotency key that
-must appear in the resolved ``input``, and ``irreversible`` together with ``idempotent=True``
-— are deliberately **not** here: §1 says both "need the *resolved* contract, so they run at
+at extraction". Exactly six rules live here: the at-most-once slot rule, ``pure``/``effects``
+exclusivity, the closed effect vocabulary, the ``deterministic`` object form's required
+``seed``, and the shapes of the two ``ir_version`` 1.2 slots — ``projection`` (DEC-39) and
+``join_key`` (DEC-40), each refused with the rule it breaks named in
+:attr:`~gebra.annotations.errors.GebraContractError.detail` (:class:`SlotShapeRule`). What
+those two rules leave to the *resolved* contract — the ``projection`` carrier condition, the
+NFC identifier role — is extraction's (§3). The two decision D-012 checks §1 states in the same
+list — an idempotency key that must appear in the resolved ``input``, and ``irreversible``
+together with ``idempotent=True`` — are deliberately **not** here: §1 says both "need the
+*resolved* contract, so they run at
 extraction, not decoration — warning-grade, never an error". Enforcing either here would turn
 a warning into an import failure and would judge a stack against an ``input`` set that does
 not exist yet.
@@ -42,6 +47,14 @@ the one other place this package reads user-supplied values. Foreign containers 
 through unbound built-in accessors for the same reason (:mod:`gebra.ir.canonical` established
 the pattern), and a ``**kwargs`` key is copied into a plain ``str`` before anything looks at
 it, since CPython admits a ``str`` subclass there.
+
+The two ``ir_version`` 1.2 slots go further than the shapes before them, because their
+values are containers of strings an author may build from their own classes: their checks ask
+an object's type with ``issubclass(type(x), …)`` rather than ``isinstance``, which can read a
+``__class__`` the object answers itself, and read every container, key and member through
+``dict``'s, ``list``'s, ``tuple``'s and ``str``'s own unbound methods — so no method of a
+``dict``, ``list`` or ``str`` subclass the author passes runs, and what is kept is an exact
+``str`` copy of each key, value and member.
 
 Nothing here imports langgraph or opens a socket, and no decoration path calls the object it
 decorates. **Two residuals, stated rather than implied**, because "executes nothing" would be
@@ -65,21 +78,24 @@ from __future__ import annotations
 import difflib
 import math
 from collections.abc import Callable, Iterable, Mapping
+from enum import Enum
 from types import MappingProxyType
-from typing import Any, Final, TypeVar, overload
+from typing import Annotated, Any, Final, TypeVar, cast, overload
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from gebra.annotations.errors import ContractErrorReason, GebraContractError
+from gebra.annotations.runtime import own_member, own_namespace
 from gebra.annotations.slots import ANNOTATION_SLOTS, EFFECT_TAGS, AnnotationSlot
 from gebra.ir.canonical import I_JSON_MAX_INT, I_JSON_MIN_INT
-from gebra.ir.models import Compensation, DeterministicSpec, IdempotentKey, Variant
+from gebra.ir.models import Compensation, DeterministicSpec, IdempotentKey, Projection, Variant
 from gebra.naming import type_identity
 
 __all__ = [
     "CONTRACT_ATTRIBUTE",
     "SLOT_KEYWORDS",
     "NodeContract",
+    "SlotShapeRule",
     "compensation",
     "contract",
     "deterministic",
@@ -105,9 +121,10 @@ F = TypeVar("F", bound=Callable[..., object])
 #: exists so a self-referential mapping becomes a message rather than a ``RecursionError``.
 _MAX_SCHEMA_DEPTH: Final = 64
 
-#: The keywords :func:`contract` accepts, in signature order — the seven of the nine slots
+#: The keywords :func:`contract` accepts, in signature order — the nine of the eleven slots
 #: that have a ``contract()`` route. ``variant`` and ``compensation`` are annotatable too,
-#: but only through their own decorators (§1).
+#: but only through their own decorators (§1); ``projection`` and ``join_key`` have no
+#: shorthand (DEC-40 §3.2: "no shorthand — ``projection``'s precedent").
 _CONTRACT_KEYWORDS: Final[tuple[str, ...]] = (
     "reads",
     "writes",
@@ -116,6 +133,8 @@ _CONTRACT_KEYWORDS: Final[tuple[str, ...]] = (
     "idempotent",
     "deterministic",
     "args_schema",
+    "projection",
+    "join_key",
 )
 
 #: Ledger slots §1 puts "out of annotation reach", each with why. Reaching for one is a
@@ -149,6 +168,18 @@ _OUT_OF_REACH: Final[Mapping[str, str]] = MappingProxyType(
         ),
         "source": "part of the parked data-isolation track (D-017), with no surface in this spec",
         "map": "part of the parked data-isolation track (D-017), with no surface in this spec",
+        "codomain": (
+            "extracted, never annotated: a router has no contract surface, and its codomain is "
+            "read off its return hint (ANNOTATION-API-SPEC §1; IR-SPEC §2.4)"
+        ),
+        "barriers": (
+            "extracted, never annotated: a node's all-of barriers are read off the builder's "
+            "waiting_edges (ANNOTATION-API-SPEC §1; IR-SPEC §3.11)"
+        ),
+        "managed": (
+            "extracted, never annotated: a managed value's flag is read off the builder's "
+            "state schema (ANNOTATION-API-SPEC §1; IR-SPEC §2.2)"
+        ),
     }
 )
 
@@ -160,7 +191,7 @@ _IR_SPELLINGS: Final[Mapping[str, str]] = MappingProxyType(
 )
 
 #: The declaration spelling of each annotatable slot → the IR slot it fills. §1 states the
-#: nine as pairs (``reads``→``input``, ``writes``→``output``, ``effects``→``effect``) and §2's
+#: eleven as pairs (``reads``→``input``, ``writes``→``output``, ``effects``→``effect``) and §2's
 #: sidecar example writes the left-hand side, so this table is the *one* vocabulary both
 #: declaration surfaces are keyed by — "the decorator (§1) and sidecar (§2) share the set
 #: byte-for-byte" (§1).
@@ -175,14 +206,107 @@ SLOT_KEYWORDS: Final[Mapping[str, AnnotationSlot]] = MappingProxyType(
         "args_schema": "args_schema",
         "variant": "variant",
         "compensation": "compensation",
+        "projection": "projection",
+        "join_key": "join_key",
     }
 )
+
+
+class SlotShapeRule(str, Enum):
+    """The shape rule a ``projection`` or ``join_key`` value breaks — a stable code to branch on.
+
+    §1 states each slot's shape in one sentence and lists what "raises at decoration time"; §2
+    has the sidecar reject the same forms with an ``annotation-invalid`` naming "the offending
+    member, key or value and the violated rule" (``projection``, DEC-39) or "the value found and
+    the violated rule" (``join_key``, DEC-40). One code per refused form, carried as
+    ``detail["violation"]`` on the error and on the sidecar's record, is that rule as a field
+    rather than as a message. The codes are this build's names for the forms §1 and §2 list;
+    the forms themselves are the specification's.
+    """
+
+    PROJECTION_NOT_A_MAPPING = "projection-not-a-mapping"
+    """The value is not a mapping (§1: "MUST be a mapping")."""
+    PROJECTION_MEMBER_MISSING = "projection-member-missing"
+    """``in`` or ``out`` is absent (§1: "a missing … member")."""
+    PROJECTION_MEMBER_UNKNOWN = "projection-member-unknown"
+    """A member other than ``in`` and ``out`` (§1: "a … extra member")."""
+    PROJECTION_MEMBER_NOT_A_MAPPING = "projection-member-not-a-mapping"
+    """``in`` or ``out`` is not a mapping (§1: "a non-mapping member")."""
+    PROJECTION_KEY_NOT_A_STRING = "projection-key-not-a-string"
+    """A key of ``in``/``out`` is not a string (§1: "a non-string key")."""
+    PROJECTION_VALUE_NOT_A_STRING = "projection-value-not-a-string"
+    """A value of ``in``/``out`` is not a string (§1: "a non-string … value")."""
+    PROJECTION_KEY_EMPTY = "projection-key-empty"
+    """A key is the empty string (§1: "every key and value MUST be a non-empty … string")."""
+    PROJECTION_VALUE_EMPTY = "projection-value-empty"
+    """A value is the empty string (§1, the same sentence)."""
+    PROJECTION_KEY_REPEATED = "projection-key-repeated"
+    """Two keys of one mapping — two of its members, or two keys of ``in`` or of ``out`` — are
+    one string once each is copied out of the ``str`` subclass it was written in: a map would
+    keep one of them, and the other would be lost unseen."""
+    JOIN_KEY_NOT_A_STRING_OR_LIST = "join-key-not-a-string-or-list"
+    """Neither a string nor a list (§1: "a non-string scalar")."""
+    JOIN_KEY_EMPTY_STRING = "join-key-empty-string"
+    """The empty string (§1: "an empty string")."""
+    JOIN_KEY_EMPTY_LIST = "join-key-empty-list"
+    """The empty list (§1: "an empty list")."""
+    JOIN_KEY_MEMBER_NOT_A_STRING = "join-key-member-not-a-string"
+    """A member that is not a string (§1: "a non-string … member")."""
+    JOIN_KEY_MEMBER_EMPTY = "join-key-member-empty"
+    """A member that is the empty string (§1: "an … empty member")."""
+    JOIN_KEY_MEMBER_REPEATED = "join-key-member-repeated"
+    """A member written twice (§1: "a duplicate member")."""
+
+
+def _require_projection(projection: Projection | None) -> Projection | None:
+    """§1's ``projection`` shape, on a :class:`NodeContract` built directly — and the check's own
+    copy kept, never the object passed in.
+
+    The surfaces check the shape where it is written; this is the same check, so that a contract
+    built by hand holds no form neither surface would attach. A ``Projection`` whose maps were
+    replaced past its own validation (pydantic's ``model_copy(update=…)``) holds whatever was put
+    there, so its maps are taken from its own instance dictionary and the carrier keeps the new
+    model of exact copies the check builds.
+    """
+    if projection is None:
+        return None
+    held = own_namespace(projection)
+    members = (
+        {}
+        if held is None
+        else {
+            name: member
+            for name, field in (("in", "in_"), ("out", "out"))
+            if (member := own_member(held, field)) is not None
+        }
+    )
+    try:
+        return _projection_value(members)
+    except GebraContractError as error:
+        raise ValueError(str(error)) from None
+
+
+def _require_join_key(join_key: str | tuple[str, ...] | None) -> str | tuple[str, ...] | None:
+    """§1's ``join_key`` shape, on a :class:`NodeContract` built directly (see
+    :func:`_require_projection`)."""
+    if join_key is None:
+        return None
+    # The carrier's own form of a composite key is a tuple; the surfaces' is a list (§1).
+    written: object = (
+        list(tuple.__iter__(cast("tuple[str, ...]", join_key)))
+        if issubclass(type(join_key), tuple)
+        else join_key
+    )
+    try:
+        return _join_key_value(written)
+    except GebraContractError as error:
+        raise ValueError(str(error)) from None
 
 
 class NodeContract(BaseModel):
     """A declared node contract — what ``__gebra_contract__`` holds (ANNOTATION §1).
 
-    Exactly the nine annotatable slots, in their IR spellings and IR shapes, so that §3's
+    Exactly the eleven annotatable slots, in their IR spellings and IR shapes, so that §3's
     precedence chain and §5's grade lookup read it without translating. A slot is **declared
     iff its value is not** ``None`` — §3's "Set means not-``None``" rule, which is why an
     explicit ``pure=False`` occupies its slot and an omitted one does not, and why no
@@ -193,15 +317,20 @@ class NodeContract(BaseModel):
     an unknown member has to be an error rather than silently-dropped content, and a slot
     that could be *rebound* after attachment could move a digest with no re-decoration in
     sight. One residual, stated because ``frozen`` is easy to over-read: freezing prevents
-    rebinding a slot, not mutation *inside* one, and ``args_schema`` is the one slot whose
-    value has an interior. Its arrays are frozen into tuples, but its objects stay ordinary
-    ``dict``s — a read-only proxy could not be canonicalized, since
-    :func:`gebra.ir.canonical.graph_version` reads foreign content with ``isinstance(...,
-    dict)``. So a holder of the carrier can still edit the schema in place.
+    rebinding a slot, not mutation *inside* one, and ``args_schema`` and ``projection`` are the
+    two slots whose values have an interior. ``args_schema``'s arrays are frozen into tuples,
+    but its objects stay ordinary ``dict`` objects — a read-only proxy could not be
+    canonicalized, since :func:`gebra.ir.canonical.graph_version` reads foreign content with
+    ``isinstance(..., dict)`` — and ``projection``'s two maps are the ``dict`` objects of the
+    IR's own :class:`~gebra.ir.models.Projection`, built fresh by this module rather than the
+    author's. So a holder of the carrier can still edit either in place.
 
     Values arrive here already normalized by this module's decorators — plain strings, bools,
-    ints, floats, tuples, JSON data, and the four IR sub-models — so this model never
-    validates a raw user value and never renders one.
+    ints, floats, tuples, JSON data, and the five IR sub-models — so this model never
+    validates a raw user value and never renders one. The two ``ir_version`` 1.2 slots also
+    carry their §1 shape as a validator, for a contract built directly rather than by a
+    decorator or the sidecar: what neither surface would attach, this model does not hold
+    either, so §3's resolved-contract pass never meets a malformed one.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
@@ -219,6 +348,13 @@ class NodeContract(BaseModel):
     """A JSON Schema object; 1.0 imposes no schema algebra on its contents (ledger §3)."""
     variant: Variant | None = None
     compensation: Compensation | None = None
+    projection: Annotated[Projection | None, AfterValidator(_require_projection)] = None
+    """Declared parent↔child state projection — IR ``projection`` (§1; ``ir_version`` 1.2,
+    DEC-39). Meaningful on a node that mounts a compiled graph; the carrier condition is §3's,
+    applied at extraction, where the node's IR entry is known."""
+    join_key: Annotated[str | tuple[str, ...] | None, AfterValidator(_require_join_key)] = None
+    """Declared join key set — IR ``join_key`` (§1; ``ir_version`` 1.2, part B — DEC-40): a
+    string for one key, a tuple of distinct strings otherwise, as authored."""
 
     @classmethod
     def model_construct(cls, _fields_set: set[str] | None = None, **values: Any) -> Any:
@@ -309,7 +445,7 @@ def normalize_declared_value(keyword: str, value: object) -> object:
             that is §1's import-time error; the sidecar loader catches it and degrades to an
             ``annotation-invalid`` warning (§2), which is why the reason code and ``slot`` are
             carried rather than only a message.
-        KeyError: if ``keyword`` is not one of the nine. Callers check membership first —
+        KeyError: if ``keyword`` is not one of the eleven. Callers check membership first —
             both surfaces have their own answer for an unknown key.
     """
     slot = SLOT_KEYWORDS[keyword]
@@ -327,6 +463,10 @@ def normalize_declared_value(keyword: str, value: object) -> object:
         return _args_schema_value(value)
     if keyword == "variant":
         return _variant_value(value)
+    if keyword == "projection":
+        return _projection_value(value)
+    if keyword == "join_key":
+        return _join_key_value(value)
     return _compensation_value(value)
 
 
@@ -358,6 +498,8 @@ def contract(
     idempotent: bool | dict[str, str] | None = None,
     deterministic: bool | dict[str, int | float] | None = None,
     args_schema: dict[str, object] | None = None,
+    projection: dict[str, dict[str, str]] | None = None,
+    join_key: str | list[str] | None = None,
     **unknown: object,
 ) -> Callable[[F], F]:
     """Declare a node contract, and return the decorated callable unchanged (§1).
@@ -381,14 +523,27 @@ def contract(
             ``"temperature"``. The object form requires ``seed``.
         args_schema: A JSON Schema object for the node/tool argument shape. JSON data
             throughout, since it is serialized into the IR and digested.
+        projection: The declared parent↔child state projection — IR ``projection``
+            (``ir_version`` 1.2, DEC-39): ``{"in": {<parent key>: <child key>}, "out":
+            {<child key>: <parent key>}}``, both members required, either may be ``{}``, every
+            key and value a non-empty string. It belongs on a node that mounts a compiled
+            graph, and §6 declares it there by applying ``contract(projection=...)`` to the
+            mounted compiled object as a call; on a node whose IR entry carries no
+            ``subgraph`` extraction rejects it, warning-grade (§3's carrier condition).
+            Whether a named key exists in either level's Σ is P-10's reading, never checked
+            here.
+        join_key: The declared join key set — IR ``join_key`` (``ir_version`` 1.2, part B,
+            DEC-40): a non-empty string, or a non-empty list of distinct non-empty strings.
+            Any node may carry it; nothing is checked against Σ. One key is carried as the
+            string, whichever way it was written — the canonical form is a scalar iff one key.
         **unknown: Accepted only in order to be refused, with a message saying why. No
-            keyword here is ever attached: the surface is the nine slots and nothing else.
+            keyword here is ever attached: the surface is the eleven slots and nothing else.
 
     Returns:
         A decorator that attaches the declared slots and returns its argument unchanged.
 
     Raises:
-        GebraContractError: on any §1 consistency violation, on a keyword outside the nine
+        GebraContractError: on any §1 consistency violation, on a keyword outside the eleven
             annotatable slots, or on a value that is not of its slot's kind.
     """
     if unknown:
@@ -409,6 +564,10 @@ def contract(
         declared["deterministic"] = _deterministic_value(deterministic)
     if args_schema is not None:
         declared["args_schema"] = _args_schema_value(args_schema)
+    if projection is not None:
+        declared["projection"] = _projection_value(projection)
+    if join_key is not None:
+        declared["join_key"] = _join_key_value(join_key)
 
     def decorate(fn: F) -> F:
         return _attach(fn, declared, surface="@gebra.contract")
@@ -631,7 +790,7 @@ def _refuse_pure_with_effects(declaration: NodeContract, *, surface: str) -> Non
 
 
 def _refuse_unknown_keywords(unknown: Mapping[str, object]) -> None:
-    """Refuse everything outside the nine annotatable slots, saying which kind of outside.
+    """Refuse everything outside the eleven annotatable slots, saying which kind of outside.
 
     The keyword is copied into a plain ``str`` before anything else touches it. CPython
     admits a ``str`` *subclass* as a ``**kwargs`` key, and every operation below would
@@ -653,13 +812,13 @@ def _refuse_unknown_keywords(unknown: Mapping[str, object]) -> None:
         detail = "an annotatable slot under its IR name rather than its keyword"
         suggestion = f" Write {_IR_SPELLINGS[name]}=."
     else:
-        detail = "not one of the nine annotatable slots"
+        detail = "not one of the eleven annotatable slots"
         close = difflib.get_close_matches(name, _CONTRACT_KEYWORDS, n=1, cutoff=0.6)
         if close:
             suggestion = f" Did you mean {close[0]!r}?"
     raise GebraContractError(
         f"@gebra.contract() got {name!r}, which is {detail}. It accepts "
-        f"{', '.join(_CONTRACT_KEYWORDS)}; the annotatable-slot set is closed at nine "
+        f"{', '.join(_CONTRACT_KEYWORDS)}; the annotatable-slot set is closed at eleven "
         f"(ANNOTATION-API-SPEC §1).{suggestion}",
         reason=ContractErrorReason.UNKNOWN_SLOT,
         slot=name,
@@ -901,6 +1060,232 @@ def _compensation_value(value: object) -> Compensation:
             slot="compensation",
         )
     return Compensation(hook=_reference(members["hook"], argument="compensation hook"))
+
+
+def _projection_value(value: object) -> Projection:
+    """``projection`` as the IR's two maps, checked where it was written (§1, §2; DEC-39 §3.5).
+
+    §1: a mapping "with exactly the members ``in`` and ``out``, each a mapping of string to
+    string (either MAY be empty); every key and value MUST be a non-empty NFC identifier-role
+    string". The shape is checked here, on both surfaces; what is left is the resolved
+    contract's — the carrier condition, and the NFC role, in which the resolution normalizes
+    each key and value (§3; IR-SPEC §6.3). Nothing is checked against Σ: "whether a named key
+    exists in either level's schema … is P-10's reading of the IR, never this spec's".
+
+    Every object is asked its type with ``issubclass(type(x), …)`` and read through ``dict``'s
+    and ``str``'s own unbound methods, so the maps the IR carries are new ``dict`` objects of
+    exact ``str`` copies — none of the author's objects is kept, and no method of theirs runs.
+
+    Raises:
+        GebraContractError: ``slot-value-invalid``, naming the broken rule in ``detail``
+            (:class:`SlotShapeRule`) with the member, key or type it found.
+    """
+    if not issubclass(type(value), dict):
+        raise _shape_error(
+            "projection",
+            SlotShapeRule.PROJECTION_NOT_A_MAPPING,
+            f"projection is a {type_identity(value)}; it is a dict with the two members "
+            '"in" and "out"',
+            found=type_identity(value),
+        )
+    maps: dict[str, dict[str, str]] = {}
+    for name, member in dict.items(cast("dict[object, object]", value)):
+        if not issubclass(type(name), str):
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_MEMBER_UNKNOWN,
+                f"projection has a member named by a {type_identity(name)}; its only members "
+                'are "in" and "out"',
+                found=type_identity(name),
+            )
+        member_name = str.__str__(cast(str, name))
+        if member_name not in ("in", "out"):
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_MEMBER_UNKNOWN,
+                f'projection has the member {member_name!r}; its only members are "in" and "out"',
+                member=member_name,
+            )
+        if member_name in maps:
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_KEY_REPEATED,
+                f"projection names its member {member_name!r} twice",
+                member=member_name,
+            )
+        maps[member_name] = _projection_map(member, member=member_name)
+    for member_name in ("in", "out"):
+        if member_name not in maps:
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_MEMBER_MISSING,
+                f"projection has no {member_name!r} member; both members are required, and an "
+                "empty map {} says nothing crosses in that direction",
+                member=member_name,
+            )
+    return Projection.model_validate({"in": maps["in"], "out": maps["out"]})
+
+
+def _projection_map(value: object, *, member: str) -> dict[str, str]:
+    """One of ``projection``'s two maps, as a new ``dict`` of exact ``str`` copies."""
+    if not issubclass(type(value), dict):
+        raise _shape_error(
+            "projection",
+            SlotShapeRule.PROJECTION_MEMBER_NOT_A_MAPPING,
+            f"projection[{member!r}] is a {type_identity(value)}; it is a dict of state key "
+            "to state key",
+            member=member,
+            found=type_identity(value),
+        )
+    copied: dict[str, str] = {}
+    for key, target in dict.items(cast("dict[object, object]", value)):
+        if not issubclass(type(key), str):
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_KEY_NOT_A_STRING,
+                f"projection[{member!r}] has a {type_identity(key)} key; each key is a state key",
+                member=member,
+                found=type_identity(key),
+            )
+        name = str.__str__(cast(str, key))
+        if name == "":
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_KEY_EMPTY,
+                f"projection[{member!r}] has the empty string as a key; each key is a non-empty "
+                "state key",
+                member=member,
+            )
+        if not issubclass(type(target), str):
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_VALUE_NOT_A_STRING,
+                f"projection[{member!r}][{name!r}] is a {type_identity(target)}; each value is "
+                "a state key",
+                member=member,
+                entry=name,
+                found=type_identity(target),
+            )
+        mapped = str.__str__(cast(str, target))
+        if mapped == "":
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_VALUE_EMPTY,
+                f"projection[{member!r}][{name!r}] is the empty string; each value is a "
+                "non-empty state key",
+                member=member,
+                entry=name,
+            )
+        if name in copied:
+            raise _shape_error(
+                "projection",
+                SlotShapeRule.PROJECTION_KEY_REPEATED,
+                f"projection[{member!r}] holds the key {name!r} twice — two keys of one map "
+                "that are one string",
+                member=member,
+                entry=name,
+            )
+        copied[name] = mapped
+    return copied
+
+
+def _join_key_value(value: object) -> str | tuple[str, ...]:
+    """``join_key`` as the carrier holds it, checked where it was written (§1, §2; DEC-40 §3.2).
+
+    §1: "a non-empty string, or a non-empty list of distinct non-empty strings, each in the NFC
+    identifier role … a non-string scalar, an empty string, an empty list, a non-string or
+    empty member or a duplicate member raises at decoration time". §1 types the keyword
+    ``str | list[str]`` and DEC-40 §3.2 rules "the keyword accepting ``str | list[str]``", so a
+    ``tuple``, a ``set`` and anything else are refused. The NFC role is the resolved contract's,
+    as for the other identifier slots (§3; IR-SPEC §6.3); nothing is checked against Σ.
+
+    **One key is carried as its string**, whichever way it was written: IR-SPEC §6.3 makes the
+    canonical form "a scalar string iff the declared key set is a singleton", and
+    ``gebra.extract()`` "emits these collapsed forms directly" — so ``"k"`` and ``["k"]`` are one
+    value on the carrier, as §3's value identity already reads them. Several keys keep the order
+    they were written in; canonicalization sorts them (§6.2), as it sorts ``input``.
+
+    Read as :func:`_projection_value` reads its maps: no method of the author's ``str`` or
+    ``list`` subclass runs, and each member is kept as an exact ``str`` copy — so
+    two members that are one string once copied are the duplicate §1 refuses.
+
+    Raises:
+        GebraContractError: ``slot-value-invalid``, naming the broken rule in ``detail``.
+    """
+    if issubclass(type(value), str):
+        key = str.__str__(cast(str, value))
+        if key == "":
+            raise _shape_error(
+                "join_key",
+                SlotShapeRule.JOIN_KEY_EMPTY_STRING,
+                "join_key is the empty string, which declares no key",
+            )
+        return key
+    if issubclass(type(value), list):
+        members = tuple(list.__iter__(cast("list[object]", value)))
+    else:
+        raise _shape_error(
+            "join_key",
+            SlotShapeRule.JOIN_KEY_NOT_A_STRING_OR_LIST,
+            f"join_key is a {type_identity(value)}; it is a string, or a list of strings for a "
+            "composite key",
+            found=type_identity(value),
+        )
+    if not members:
+        raise _shape_error(
+            "join_key",
+            SlotShapeRule.JOIN_KEY_EMPTY_LIST,
+            "join_key is an empty list, which declares no key",
+        )
+    keys: dict[str, int] = {}
+    for index, member in enumerate(members):
+        if not issubclass(type(member), str):
+            raise _shape_error(
+                "join_key",
+                SlotShapeRule.JOIN_KEY_MEMBER_NOT_A_STRING,
+                f"join_key[{index}] is a {type_identity(member)}; each key is a string",
+                index=index,
+                found=type_identity(member),
+            )
+        key = str.__str__(cast(str, member))
+        if key == "":
+            raise _shape_error(
+                "join_key",
+                SlotShapeRule.JOIN_KEY_MEMBER_EMPTY,
+                f"join_key[{index}] is the empty string; each key is a non-empty data key",
+                index=index,
+            )
+        earlier = keys.get(key)
+        if earlier is not None:
+            raise _shape_error(
+                "join_key",
+                SlotShapeRule.JOIN_KEY_MEMBER_REPEATED,
+                f"join_key repeats the key {key!r}, at [{earlier}] and [{index}]; the list is a "
+                "set of distinct keys",
+                index=index,
+                earlier=earlier,
+                entry=key,
+            )
+        keys[key] = index
+    written = tuple(keys)
+    return written[0] if len(written) == 1 else written
+
+
+def _shape_error(
+    slot: AnnotationSlot, rule: SlotShapeRule, message: str, **located: object
+) -> GebraContractError:
+    """One refusal of a ``projection`` or ``join_key`` shape, its rule in ``detail``.
+
+    ``located`` holds only exact ``str`` copies, indexes and type names, so the record renders
+    nothing the author supplied.
+    """
+    record = "DEC-39" if slot == "projection" else "DEC-40"
+    return GebraContractError(
+        f"{message} (ANNOTATION-API-SPEC §1; {record})",
+        reason=ContractErrorReason.SLOT_VALUE_INVALID,
+        slot=slot,
+        detail={"violation": rule.value, **located},
+    )
 
 
 def _exact_integer(value: int, *, path: str) -> int:

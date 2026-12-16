@@ -3517,6 +3517,87 @@ through `type`'s own descriptors — so this card's tests are red on the library
 record, the `runtime` and the reason, never on a recorder (the card's evidence,
 `docs/plan/artifacts/EX-38/` in the maintainers' development-process repository).
 
+### EX-24 — the declared ir 1.2 slots `projection` and `join_key`: their two surfaces, the carrier condition and the stamp
+
+No extraction path is added. Both slots reach a node through ANNOTATION-API-SPEC §3's chain as
+every annotatable slot does: the decorator tier through §6's walk — a node that mounts a compiled
+graph has always had its bound object walked and its own instance dictionary read for
+`__gebra_contract__`, which is where §6's `gebra.contract(projection=…)` call on the compiled graph
+puts the declaration (the call reads `__dict__` and writes the carrier, as `gebra.contract(reads=…)`
+does) — and the sidecar tier through the loader, whose values are what `tomllib` parsed. What
+extraction adds over the carrier reads only what extraction built: §3's carrier condition
+(`builder._Reading.settle_carriers`, at the end of each level's `children.expand_mounts`;
+`contracts.settle_projection` on every path) asks whether a node's id — an exact `str` extraction
+made — is a key of the level's expanded children and rebuilds the contract without the slot; the
+stamp (`base.stamped`) builds the document once at the newest minor and, when its floor is lower,
+again at the floor, from parts already read, and reads the floor with `lowest_ir_version`.
+
+Extraction makes no read of an author's object for a carrier gebra's decorators or sidecar built.
+A carried contract can hold an author's objects — through pydantic's `model_copy(update=…)`, or as
+an author's own `NodeContract` subclass, as `contracts._hook_under` records — and the resolver's two
+new branches read such a value as the decorator reads an author's: `issubclass(type(x), …)`, the
+model's own dictionary (`runtime.own_namespace`) iterated rather than probed by hashing
+(`runtime.own_member`), `dict.items` and `tuple.__iter__` unbound, `str.__str__` copies before NFC.
+They keep exact copies, and where a map, key, value or member is of another type, or the value is
+of another kind, they hand on an exact stand-in the model refuses without reading it
+(`resolve._NOT_COPIED`), never the carried object — what `gebra.extract()` then gives (pydantic's
+`ValidationError` — as a carried `input` holding an `int` gives as found, where an `input` member
+whose `__class__` claims `str` is read through that `__class__` and ends with a `TypeError`, EX-D14
+fact 3) is EX-D14's to rule (PD-124). The
+constructor's own `projection` check reads the model the same way and keeps its copy. The chain's
+own `slot_value`, `declared_slots` and `!=` on such a carrier now reach the two slots as they reach
+the nine, and `contracts._hook_under` reads a carried `Compensation`'s own dictionary with
+`dict.get`, as found (EX-D14 fact 3, routed there).
+
+The decoration surface is where an author's objects are read, at the author's own call:
+`contract(projection=…, join_key=…)` asks each object's type with `issubclass(type(x), …)` and
+reads every container, key and member through `dict.items`, `list.__iter__`, `tuple.__iter__` and
+`str.__str__`, keeping exact `str` copies in new `dict` and `tuple` objects; a refusal names what
+it refused by `type_identity` (EX-30) and renders none of it. Attaching the carrier is §1's
+`setattr`, unchanged — on a compiled graph as on a function.
+
+Held by `tests/extraction/test_declared_slots.py` and `tests/annotations/test_decorators.py`,
+each recorder with its armed control in the same test:
+
+- *recording `str`, `dict`, `list` and `tuple` subclasses under a recording metaclass* as a
+  projection's mapping, its two maps, their keys and values, and as `join_key`'s list and its
+  members (a recording tuple is refused as `join_key` by its type, nothing recorded) — every hook they define records: `__class__` and `__getattribute__` on each;
+  `__hash__`, `__eq__`, `__ne__`, `__lt__`, `__le__`, `__gt__`, `__ge__`, `__bool__`, `__str__`,
+  `__repr__`, `__format__`, `__len__` and `encode` on the `str`; `items`, `keys`, `values`, `get`,
+  `__getitem__`, `__missing__`, `__iter__`, `__len__`, `__contains__`, `__bool__`, `__eq__` and
+  `__ne__` on the `dict`; `__iter__`, `__len__`, `__getitem__`, `__contains__`, `__bool__`,
+  `__eq__` and `__ne__` on the `list`, and those with `__hash__` on the `tuple`; and the
+  metaclass's `__getattribute__`, `__instancecheck__`, `__subclasscheck__`, `__eq__`, `__ne__`,
+  `__hash__` and `__repr__`, each called in the control. Nothing is recorded at decoration,
+  through an extraction of the decorated node or its document's digest, through an extraction of
+  a mounted compiled graph carrying a `model_copy`-built contract that holds a recording map and a
+  recording tuple, nor by the constructor's `projection` check, a planted twin key included, nor
+  through an extraction of a mounted compiled graph carrying a `model_copy`-built contract whose
+  value a branch can only read by type or cannot copy at all — a scalar or list `join_key` of a
+  recording class, a tuple `join_key` holding a member that is no `str`, a map that is no `dict`,
+  a key or a value that is no `str`, a planted twin key, a `projection` that is no model —
+  whatever `gebra.extract()` then gives; each carrier holds exact `str`,
+  `dict` and `tuple` objects; a refused recording member is named by its type with nothing
+  recorded;
+- *the decorator's guarded child*, which replays every entry of
+  `tests/sample_workflows/sentinel_contracts.py` in a fresh interpreter: the armed entries
+  `hostile-subclass-1-2-slots`, `hostile-subclass-join-key-scalar`, `contract-1-2-slots` and
+  `all-eleven`, read successfully
+  through hooks that raise if reached, and the refused entries `hostile-projection`,
+  `hostile-projection-member`, `hostile-projection-member-name`, `hostile-projection-key`,
+  `hostile-projection-value`, `hostile-join-key`, `hostile-join-key-member`,
+  `repeated-hostile-join-key`, `hostile-join-key-tuple`, `out-of-reach-codomain` and a
+  `__class__` liar (`ClassLiar`, whose `__class__` raises) at each position the two slots' checks
+  ask a type at, each refused with `GebraContractError` and never with the sentinel's own error;
+  the raisers' controls include `HostileTuple`'s `__iter__` and an `isinstance` that reads the
+  liar's `__class__`;
+- every node body in `test_declared_slots.py` raises if run and records the run, no test leaves a
+  record, and a control shows a body recording when run.
+
+**What moved with it.** Every `contract-inferred` record's `claims_not_upgraded` lists
+`projection` and `join_key` (ANNOTATION-API-SPEC §4); `slot_data` dumps a slot's value by alias,
+which moves only a `projection`'s payload (`in`, not `in_`), the one aliased member a slot holds.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

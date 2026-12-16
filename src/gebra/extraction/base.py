@@ -24,11 +24,13 @@ Nothing here imports langgraph, opens a socket, or executes anything (WA-07).
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from enum import Enum
 from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict
 
+from gebra.ir.models import IR_VERSIONS, IrVersion, WorkflowIR, lowest_ir_version
 from gebra.naming import type_identity
 
 __all__ = ["ExtractionModel", "ObjectFamily", "type_identity"]
@@ -51,6 +53,31 @@ def holds_lone_surrogate(text: str) -> bool:
     nothing a caller supplied.
     """
     return _SURROGATE.search(text) is not None
+
+
+def stamped(document: Callable[[IrVersion], WorkflowIR]) -> WorkflowIR:
+    """The document ``document`` builds, stamped as IR-SPEC §8 has it: over the built document.
+
+    §8: "emitters **MUST** stamp the LOWEST minor sufficient for the document's constructs —
+    ``"1.2"`` iff a 1.2 construct is present at any level, else ``"1.1"`` iff a ``dynamic`` edge
+    is present, else ``"1.0"``". The constructs are read off the document itself, every level
+    and every member :func:`~gebra.ir.models.lowest_ir_version` reads — an id's synthetic
+    segment, a ``subgraph``, ``barriers``, a ``managed`` entry, a declared ``projection`` or
+    ``join_key``, a ``dynamic`` edge, a ``codomain`` — so the stamp cannot disagree with what
+    the emitter wrote, whichever reading wrote it.
+
+    The document is built once at the newest minor, which the loader admits for any content
+    (§2.5 note 7 refuses only a stamp *below* the document's floor), its floor read, and — when
+    the floor is lower — built again at the floor through the constructor, so the result is
+    validated as any document is.
+
+    Args:
+        document: Builds the document at the stamp it is given, from parts already read — it
+            reads no object under extraction.
+    """
+    newest = document(IR_VERSIONS[-1])
+    floor = lowest_ir_version(newest)
+    return newest if floor == newest.ir_version else document(floor)
 
 
 class ObjectFamily(str, Enum):

@@ -1090,6 +1090,98 @@ anywhere, and the note carries the fact instead. Two routers on one node are mar
 counted on the note. A run report overlays such a diagram like any other, and its `[F1]`
 markers share the same bracket block: `plan [D1 F1]`.
 
+### A mounted subgraph and a barrier target
+
+An `ir_version: 1.2` document can carry a mounted graph's nodes as a `subgraph` of the node
+that mounts it, and a node's `barriers` — the groups of nodes whose edges into it were added
+together as one `add_edge([...], node)` call. The diagram draws every level: the mounting node
+stays one box of its own level, and its children are drawn inside a cluster titled with its
+id, with their own START and END. No arrow joins the two levels, because the document states
+none. A barrier target takes a `[B1]` marker and a note naming its groups; the edges into it
+are the same arrows as before.
+
+<!-- gebra:example id=displaying-a-subgraph-and-a-barrier -->
+```python
+from pathlib import Path
+
+from gebra.cli import main
+from gebra.ir import Node, NormalEdge, Subgraph, WorkflowIR, write_ir
+
+child = Subgraph(
+    entry=("trip/flights", "trip/hotels"),
+    finish=("trip/book",),
+    nodes=(
+        Node(id="trip/book", barriers=(("trip/flights", "trip/hotels"),)),
+        Node(id="trip/flights"),
+        Node(id="trip/hotels"),
+    ),
+    edges=(
+        NormalEdge(kind="normal", from_="trip/flights", to="trip/book"),
+        NormalEdge(kind="normal", from_="trip/hotels", to="trip/book"),
+    ),
+)
+workflow = WorkflowIR(
+    ir_version="1.2",
+    entry="plan",
+    finish="trip",
+    nodes=(Node(id="plan"), Node(id="trip", subgraph=child)),
+    edges=(NormalEdge(kind="normal", from_="plan", to="trip"),),
+)
+write_ir(workflow, Path("trip.ir.yaml"))
+
+print("exit", main(["display", "--ir", "trip.ir.yaml"]))
+```
+
+<!-- gebra:output id=displaying-a-subgraph-and-a-barrier -->
+```text
+%% gebra display: workflow definition as Mermaid (DIAGRAM-STYLE-GUIDE)
+%% subject: trip.ir.yaml (ir-document)
+%% ir_version: 1.2
+flowchart TD
+
+  START(["START"])
+  n_plan["plan"]
+  n_trip["trip"]
+  END(["END"])
+  subgraph c_trip["trip subgraph"]
+    s_trip(["START"])
+    n_trip_2fbook["trip/book [B1]"]
+    n_trip_2fflights["trip/flights"]
+    n_trip_2fhotels["trip/hotels"]
+    e_trip(["END"])
+  end
+
+  START --> n_plan
+  n_trip --> END
+  n_plan --> n_trip
+  s_trip --> n_trip_2fflights
+  s_trip --> n_trip_2fhotels
+  n_trip_2fbook --> e_trip
+  n_trip_2fflights --> n_trip_2fbook
+  n_trip_2fhotels --> n_trip_2fbook
+
+  subgraph gebra_barriers["gebra barrier groups"]
+    b_1["B1 all-of barrier - trip/book: 1 group (trip/flights, trip/hotels) - each member's normal edge into the node is drawn as its own arrow, and the document does not state whether the node waits on a group alone"]
+  end
+
+  classDef gebra_sentinel fill:#f3f4f6,stroke:#374151,color:#111827
+  classDef gebra_info fill:#f3f4f6,stroke:#6b7280,color:#111827
+  class START,END,s_trip,e_trip gebra_sentinel
+  class b_1 gebra_info
+exit 0
+```
+
+Read the cluster as the definition reads: `trip` is one step of the outer graph, and the
+cluster shows what that step mounts, wired from its own START to its own END. The barrier note
+says only what the document records — the group, and that each member's own edge is drawn —
+and not whether `trip/book` waits on that group alone, which the document does not state. A
+run report over such a document paints a finding inside a child level on that level's own box
+or arrow inside the cluster, as it paints a top-level finding; a reference from one level to a
+node of another is drawn as a dashed box of its own level, never as an arrow between levels.
+One older exception holds at every level today: a finding about an unresolved `from` or `finish`
+member is listed in the legend as not drawn, because no drawn edge joins the reference to
+itself.
+
 ## `gebra history`
 
 ```

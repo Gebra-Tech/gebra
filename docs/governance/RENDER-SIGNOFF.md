@@ -10,7 +10,8 @@
 > the sign-off wording, not an unevidenced opinion; the owner's merge of the CLI-07 change
 > is the recording act (WA-08: the human owner is always the merger).
 
-**Status: RECORDED**, 2026-08-23, card CLI-07.
+**Status: RECORDED**, 2026-08-23, card CLI-07; **re-recorded** 2026-12-16, card CLI-13, for the
+IR 1.2 diagram variants (the last bullet of §2).
 
 ## 1. What "renders cleanly" is taken to mean
 
@@ -65,6 +66,21 @@ a witness or failure means, and what a pass is, remain the property catalog's (W
 - **The diagram surface is in scope too.** `tests/display/test_corpus.py` renders every
   corpus-derived IR plain and overlaid with its own `verify()` run, parse-checks each
   emission against the style guide's checker, and sweeps the rendered text.
+- **The IR 1.2 diagram variants (re-recorded at CLI-13).** A document's subgraph levels and a
+  node's barrier groups are new diagram variants (DIAGRAM-STYLE-GUIDE §3.5–§3.6).
+  `tests/display/test_levels.py` renders every canonical document of IR-10's vector set
+  (`tests/ir/golden/ir-1.2/`, 20 documents) plain and overlaid with its own `verify()` run,
+  parse-checks each emission, checks that each level is drawn inside its carrier's cluster
+  with its own START and END and that no link joins two levels, and reads every `[Fn]` paint
+  back from the text to check it sits on an element the finding's anchor names, inside the
+  level its full-path ids locate — or, for a P-01 unresolved-reference anchor, onto the dashed
+  reference of the level that carries it. IR-10's own reports hold two findings; the nested
+  fixtures add findings inside a child (a dangling reference, a reference to another level's
+  node, an orphan, a cycle), an `entry` at each level naming the other level's node, and one
+  dangling string at two levels, and hold every one of them drawn. `tests/cli/test_display_verb.py` pins three new goldens through the shipped verb
+  (`display/document-nested.mmd`, `document-nested-overlaid.mmd` and
+  `document-nested-overlaid.html`); the earlier display goldens and the corpus sweep are
+  byte-identical, which is the record that 1.0 and 1.1 diagrams did not move.
 
 ## 3. What this sign-off does not claim
 

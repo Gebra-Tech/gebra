@@ -324,11 +324,11 @@ def test_an_anchor_naming_no_vertex_paints_nothing() -> None:
 
 def test_severity_precedence_keeps_the_highest_and_accumulates_markers() -> None:
     painter = _Painter()
-    painter.paint_vertex("a", "warning", "F1")
-    painter.paint_vertex("a", "fatal", "F2")
-    painter.paint_vertex("a", "error", "F3")
-    assert painter.vertex_severity["a"] == "fatal"
-    assert painter.vertex_markers["a"] == ["F1", "F2", "F3"]
+    painter.paint_vertex((0, "a"), "warning", "F1")
+    painter.paint_vertex((0, "a"), "fatal", "F2")
+    painter.paint_vertex((0, "a"), "error", "F3")
+    assert painter.vertex_severity[(0, "a")] == "fatal"
+    assert painter.vertex_markers[(0, "a")] == ["F1", "F2", "F3"]
     painter.paint_link(0, "error", "F1")
     painter.paint_link(0, "warning", "F2")
     assert painter.link_severity[0] == "error"
@@ -403,7 +403,7 @@ def test_build_overlay_header_quotes_the_reports_own_facts() -> None:
     ir = fixture_ir(FAILING_FIXTURE)
     report = verify(ir)
     overlay = build_overlay(
-        build_graph_model(ir, carry_unresolved_references=True),
+        (build_graph_model(ir, carry_unresolved_references=True),),
         report,
         digest=graph_version(ir),
     )

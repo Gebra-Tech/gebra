@@ -65,10 +65,12 @@
    byte-comparable with nothing normalized.
 4. **Line discipline.** Every line, including the last, ends with `\n`; the same bytes are
    written to a stream and to `--output`. Indentation inside the flowchart body is two
-   spaces; blank lines separate the header, the node definitions, the edges, the dispatch
-   notes (§3.3, when present), the findings legend (§4.3, when present), and the style
-   directives, in that order — the two chrome blocks in that order, so a reader meets what
-   the definition declares (§3) before what a run recorded (§4).
+   spaces, and two more for each enclosing subgraph block (§3.5's level clusters nest); blank
+   lines separate the header, the node definitions (§3.5's level clusters among them), the
+   edges, the dispatch notes (§3.3, when present), the barrier notes (§3.6, when present), the
+   findings legend (§4.3, when present), and the style directives, in that order — the chrome
+   blocks in that order, so a reader meets what the definition declares (§3) before what a
+   run recorded (§4).
 5. **Header comments.** The artifact opens with `%%` comment lines (invisible in a rendered
    diagram; part of the text artifact) stating, in order:
    - `%% gebra display: workflow definition as Mermaid (DIAGRAM-STYLE-GUIDE)`
@@ -89,12 +91,17 @@ not borrow LangGraph's `:`-nesting convention (PD-034 finding 6).
    reference, §3.2) maps to `n_` + the escape of the vertex string: each character in
    `[A-Za-z0-9]` is kept; every other character is replaced by `_` + two lowercase hex
    digits per UTF-8 byte (`_` itself becomes `_5f`). The escape is injective, so two
-   distinct vertices can never collide on a Mermaid id.
+   distinct vertices can never collide on a Mermaid id. This is the mapping of a document's
+   top level and of every declared node at any level; a child level's own START and END and,
+   in a document of more than one level, every carried reference take rule 5's
+   level-qualified ids.
 2. **Chrome ids.** Findings-legend nodes are `f_1`, `f_2`, … in finding order, and `f_0` for
    the §4.3 statement entry when there is no finding to number; that subgraph's id is
    `gebra_findings`. Dispatch-note nodes (§3.3) are `d_1`, `d_2`, … in note order, in the
-   subgraph `gebra_dynamic`. The four id families (`START`/`END`, `n_…`, `d_…` +
-   `gebra_dynamic`, `f_…` + `gebra_findings`) are prefix-disjoint by construction.
+   subgraph `gebra_dynamic`; barrier-note nodes (§3.6) are `b_1`, `b_2`, … in note order, in
+   the subgraph `gebra_barriers`. The id families (`START`/`END`, `n_…`, rule 5's `s_…`,
+   `e_…`, `r_…` and `c_…`, `d_…` + `gebra_dynamic`, `b_…` + `gebra_barriers`, `f_…` +
+   `gebra_findings`) are prefix-disjoint by construction.
 3. **No emitted id is a Mermaid keyword.** The reserved words (`end`, `subgraph`,
    `flowchart`, `graph`, `classDef`, `class`, `linkStyle`, `style`, `click`, `direction`,
    `default`) cannot arise from the mapping above (`END` is upper-case; every other id
@@ -109,6 +116,19 @@ not borrow LangGraph's `:`-nesting convention (PD-034 finding 6).
    `__start__`/`__end__` render as `START`/`END` (PROPERTY-CATALOG-SPEC §0.3's display
    sentinels — the same spelling a report shown beside the diagram uses); every other
    vertex renders its id byte-for-byte, never unescaped and never re-derived.
+5. **Level-qualified ids (ir 1.2 — §3.5).** A document's levels share one Mermaid id space,
+   and only a declared node's id is unique across them (IR-SPEC §2.1, DEC-39 §3.2): every
+   level has its own START and END, and two levels may each carry a reference of one
+   spelling — or one level a reference spelling another level's node. Writing `esc(x)` for
+   rule 1's escape, a child level whose carrier is `c` draws its START as `s_` + `esc(c)`
+   and its END as `e_` + `esc(c)`, both labeled with the display sentinels, and is drawn in
+   the cluster `c_` + `esc(c)`; in a document of more than one level, a carried reference `x`
+   of the level whose carrier is `c` is `r_` + `esc(c)` + `__` + `esc(x)`, with `esc(c)`
+   empty at the top level (`r___` + `esc(x)`). Declared nodes keep rule 1's `n_` + `esc(id)`
+   at every level, and a document of one level — every 1.0 and 1.1 document — takes rule 1
+   alone, so its ids do not move. The qualified forms are injective: every `_` the escape
+   writes is followed by two hex digits, so an escape never contains `__`, and `__` splits
+   the carrier's escape from the reference's.
 
 ## 3. Topology
 
@@ -120,7 +140,9 @@ carry_unresolved_references=True)`. This is the one shared implementation of the
 label-expansion rule "every graph-algorithm consumer already applies" (PD-034), so the
 topology the diagram draws is expressed in exactly the vocabulary the validators anchor
 findings to; the emitter runs **none** of the analyses that model offers (no reachability,
-no components) — verification content enters only through a run report (§4).
+no components) — verification content enters only through a run report (§4). Over a 1.2
+document with subgraph levels the model is read **per level** (§3.5): each level's own,
+built from that level's members alone, with its own START and END.
 
 Concretely:
 
@@ -253,6 +275,84 @@ The §4.1 pairing refusals are not declines of a *document*: they refuse an over
 does not name this drawing's graph, and the drawing itself is emitted for the same document
 without `--report`.
 
+### 3.5 Subgraph levels (ir 1.2 — DEC-39)
+
+A node's `subgraph` member (IR-SPEC §3.8; ratified — DEC-39) carries a mounted child as a
+document of its own **level** — its own `entry`/`finish`, nodes and edges — and **no edge joins
+two levels**: the carrier is one vertex of its own level, and its children are members of the
+subdocument's `nodes[]` and of no other level's (DEC-39 §3.1; PROPERTY-CATALOG-SPEC §0.3's
+subgraph-levels convention). Ruled at **CLI-13 ([PD-126])**:
+
+1. **Every level is drawn**, in the order `gebra.verify.graph.document_levels` returns — the
+   evaluation order every validator reads: the top level first, then each carrier's level
+   depth-first, siblings in ledger order — each as §3.1's model of that level alone, with its
+   own START and END stadiums (§2.5's ids, the display sentinel labels, `gebra_sentinel`), its
+   declared nodes, its carried references and its edges in §3.3's vocabulary. A child's own
+   `entry`/`finish` members are drawn as that level's (m1)/(m2) wirings, from its own START and
+   to its own END.
+2. **A carrier stays one vertex of its own level** — the rectangle it was, with its own
+   incidences — and **owns a cluster**: `subgraph c_<esc>["<carrier> subgraph"]`, holding its
+   level's vertex definitions in §3.2's order and then the clusters of that level's own
+   carriers, nested to any depth, so a cluster sits inside the cluster of the level whose node
+   carries it. The title names the carrier by its id, byte-for-byte. **No connector** joins
+   the carrier to its cluster, and no edge joins two levels: the document states none, and the
+   drawing states nothing the document does not (DEC-39 §3.11).
+3. **A reference names a vertex of its own level only.** A child's edge naming a node of
+   another level — the carrier's level included — is that child level's unresolved reference,
+   drawn as that level's dashed carried reference (§3.2) inside its cluster, as P-01 reports it
+   at that level; a top-level edge naming a child's id is likewise the top level's carried
+   reference. §2.5's qualified ids keep each apart from the declared node of the same spelling.
+4. **Edges are emitted level by level** in the same order, each level's in §3.3's model order,
+   so the top level's link indices are the ones it would have alone and §4.4's paints index one
+   sequence across the levels.
+5. **Dispatch notes are per level** (§3.3): a `from` string is a reference of its own level,
+   so one spelling at two levels is two sources; notes are numbered in level order, and each
+   marker rides its own level's vertex.
+6. **A cluster takes no style**: the renderer's default subgraph frame, as a declared node
+   takes the default rectangle (§3.2); node fill stays §4.4's severity channel.
+
+Every vertex drawn is a level's declared node, a reference a level's own edges, `entry`,
+`finish` or `path_map` name (§3.2's carried references, drawn at the top level since CLI-06),
+or a level's own sentinel; no vertex is invented. The guide reads DEC-39 §3.11's "no vertex
+absent from `nodes[]`", at every level as at the top, as excluding invented vertices
+([PD-126]) — DEC-26's phantom rule being the closest ratified analogy and not a rule over
+drawings. A document carrying no `subgraph` member has one level and draws exactly the
+picture it drew before.
+
+### 3.6 Barrier targets (ir 1.2 — DEC-40)
+
+A node's `barriers` member (IR-SPEC §3.11; ratified — DEC-40 §3.3) records the `waiting_edges`
+all-of groups whose target is that node. It contributes **no member to $G$**
+(PROPERTY-CATALOG-SPEC §0.3): the edges into the target are the ordinary `normal` edges the
+document already carries, one per member, and the group is node metadata, not an edge. So the
+drawing adds no arrow, no hyperedge and no junction vertex for it — the in-edges stay the
+arrows §3.3 draws — and carries the groups **on the target** instead, in the form §3.3 gives a
+`dynamic` edge. Ruled at **CLI-13 ([PD-126])**:
+
+1. **A marker on the target vertex**: `[Bn]`, in the shared bracket block after any `Dn` and
+   before the §4.4 finding markers — `join [D1 B1 F2]`.
+2. **A rendered barrier note**, which `Bn` resolves to: a
+   `subgraph gebra_barriers["gebra barrier groups"]` block of one node per target, after the
+   dispatch notes and before the findings legend, labeled on one line:
+
+   ```
+   B<i> all-of barrier - <target>: <count> <groups> - each member's normal edge into the node is drawn as its own arrow, and the document does not state whether the node waits on a group alone
+   ```
+
+   where `<count>` reads `1 group` or `N groups` and `<groups>` writes each group as its
+   members in document order, comma-separated inside parentheses, the groups in document order
+   separated by spaces — `2 groups (cars, hotels) (flights, hotels)`. The last clause is
+   DEC-40 §3.3's own limit: the document records the group and nothing about the target's
+   other triggers.
+3. **One note per target**, numbered `B1, B2, …` in `nodes[]` order, levels in §3.5's order.
+   The target is named by its id, byte-for-byte; a target is always a declared node of its
+   level, so every marker has a vertex.
+4. **The target takes no style of its own**, for §3.3 rule 6's reason; the notes take
+   `gebra_info`, like the dispatch notes.
+
+A 1.2 document that carries neither `subgraph` nor `barriers` draws the 1.1 picture: the
+stamp is a header fact (§1.5), not a drawing one.
+
 ## 4. The verification overlay
 
 ### 4.1 Pairing: overlays name their own graph
@@ -348,6 +448,16 @@ Resolution details, fixed so two implementations cannot diverge:
   stated forward-only — `gebra.verify.base.from_display`'s own caveat).
 - A pair with **parallel edges** paints all of them: the record names vertices, not which
   parallel edge, and painting a subset would be a derivation the record does not license.
+- **Levels (ir 1.2 — §3.5).** A full-path node id locates its level (PROPERTY-CATALOG-SPEC
+  §0.3: findings name a node by its full §5 path, unique over the whole document). An anchor
+  is resolved **within the level of each declared node it names** and, for an
+  unresolved-reference anchor (P-01 condition (iv)), **within each level at which its
+  unresolved string is a carried reference**, by the first bullet's order read at that level —
+  the display sentinels to that level's START and END; an anchor naming neither is resolved
+  within every level. It is painted wherever it resolves (the record names vertices, not a
+  level, and painting a subset would be the derivation the parallel-edge bullet refuses). A
+  link is painted only between two vertices of one level, since no link joins two levels
+  (§3.5).
 - Multiple findings on one element: the element takes the **highest** severity's style
   (fatal > error > warning) and accumulates every marker — `[F1 F3]`.
 - Cycle and SCC paints are linkStyle runs, never `subgraph` boxes: a vertex can sit in two
@@ -363,7 +473,11 @@ keeps out of the drawing, a report-side name resolving to no vertex — is still
 still in the legend, suffixed ` - not drawn in this diagram`. The legend is the complete
 finding list; the picture is the subset with drawable anchors. (For a report that passed
 §4.1's digest check, anchors resolve in practice; the rule exists so the corner cases
-degrade to honesty rather than silence.)
+degrade to honesty rather than silence. Since CLI-13 a 1.2 document's child levels are
+drawn (§3.5), so a finding a run report names at a child's id resolves as a top-level finding
+does. One known corner predates CLI-13 and is not ruled here, at every level alike: a P-01
+anchor for an unresolved `from` or an unresolved `finish` member names that reference as both
+its source and its unresolved target, which no drawn edge joins, so it is listed not drawn.)
 
 ## 5. Palette
 
@@ -383,15 +497,17 @@ Link paints: fatal `stroke:#7f1d1d,stroke-width:3px`; error
 `stroke:#dc2626,stroke-width:2px`; warning `stroke:#d97706,stroke-width:2px`.
 
 `gebra_info` styles the chrome entries that grade nothing: the zero-findings legend entry
-(§4.3) and every dispatch note (§3.3). Only the classes an emission
-uses are declared in it. Severity is **never** carried by color alone: the severity word is
+(§4.3), every dispatch note (§3.3) and every barrier note (§3.6). A child level's own START
+and END (§3.5) take `gebra_sentinel` like the top level's; a level cluster takes no class.
+Only the classes an emission uses are declared in it. Severity is **never** carried by color alone: the severity word is
 in the legend line and the `[Fn]` marker is on the painted element, so a monochrome
 rendering of the diagram loses styling, not facts — the same degradation rule the terminal
 surface holds (REPORT-FORMAT-SPEC §5.1 rule 7, carried to this artifact).
 
 Emission order of the style block: `classDef` lines (fixed order: fatal, error, warning,
 sentinel, unresolved, info — those used), then `class` assignment lines grouped per class
-in definition order, then `linkStyle` lines in ascending link index.
+in definition order (the node definitions block's order, clusters included), then `linkStyle`
+lines in ascending link index.
 
 ## 6. Large graphs
 
@@ -401,7 +517,10 @@ that silently dropped elements would misstate the definition it claims to draw �
 rule the report surfaces hold (REPORT-FORMAT-SPEC §4.4 "never a summary that drops
 records"). The honest costs are stated instead: a wide `path_map` draws one arrow per
 label (that is the router's actual structure), and layout of a large drawing is the
-renderer's job, not this artifact's. Interactive folding, subgraph collapsing and
+renderer's job, not this artifact's. **Nesting is drawn, not folded** (§3.5): every level of
+a 1.2 document is in the picture, each inside its carrier's cluster at any depth; this guide
+adds no folding rule for depth, and a deep or wide nesting is laid out by the renderer like
+any large drawing. Interactive folding, subgraph collapsing and
 level-of-detail are Phase-1+ possibilities for the extension lens (D-028), named here only
 as possibilities.
 
@@ -433,12 +552,16 @@ sentence describes a decision, not a capability).
 - **The licensed Mermaid subset** is exactly what this guide names: `%%` comments,
   `flowchart TD`, rectangle and stadium node definitions with double-quoted labels, solid
   and dotted arrows with optional quoted labels, the chrome `subgraph … end` blocks (§3.3's
-  dispatch notes and §4.3's findings legend, each holding node definitions and nothing else,
-  and never nested), `classDef`/`class`/`linkStyle` with the §5 declarations. `tools/mermaid_check.py` is the
+  dispatch notes, §3.6's barrier notes and §4.3's findings legend, each holding node
+  definitions and nothing else, never nested and never inside a level cluster), the §3.5
+  level clusters (`subgraph c_… … end`, each holding node definitions and the clusters of the
+  levels beneath it, nested to any depth), `classDef`/`class`/`linkStyle` with the §5
+  declarations. `tools/mermaid_check.py` is the
   conformance checker: a dependency-free validator of that subset which **refuses any
   construct outside it** — an undefined node reference (Mermaid itself would silently
   auto-vivify a vertex for a typo'd id), a keyword id, a malformed label entity, a
-  `linkStyle` index no emitted link has, a nested subgraph — so an emission it cannot check
+  `linkStyle` index no emitted link has, a subgraph nested anywhere but a level cluster inside
+  a level cluster, a subgraph id defined twice — so an emission it cannot check
   fails the suite instead of passing unchecked (the `tools/json_schema.py` discipline).
   CLI-07's corpus-level suite runs every emission through it.
 - **What "parse-checked" claims.** The checker parses the emitted text against the licensed
@@ -491,5 +614,31 @@ sentence describes a decision, not a capability).
   guide's own parse-check (above) is unchanged, and is still not that observation. §8 is
   untouched: PlantUML stays out.
 
+- **CLI-13 (IR 1.2 on the page: subgraph levels and barrier targets), landed 2026-12-16.**
+  An ir 1.2 document is drawn level by level: a carrier stays one vertex of its own level and
+  owns a cluster holding its child level — that level's own START and END, its nodes, its
+  carried references and its edges — nested for deeper levels, with no connector and no edge
+  between two levels (§3.5); a node's `barriers` groups ride a `[Bn]` marker and a rendered
+  barrier note while its in-edges stay the ordinary arrows (§3.6); and §4.4's anchors resolve
+  within the level their full-path ids — or a P-01 anchor's unresolved string — locate, so a
+  finding VAL-18's per-level validators report at a child's id resolves as a top-level finding
+  does (§4.5 names the known older corner, an unresolved `from` or `finish` member, listed not
+  drawn at every level).
+  Ruled in [PD-126] on the latitude the card's `decisions_to_implementer` reserves (cluster
+  form and titles, nested rather than flattened clusters, whether a PD is needed). The
+  amendment touches §1.4 (the block order and nested indentation), §2.1–§2.2 and the new §2.5
+  (the `s_…`, `e_…`, `r_…`, `c_…` and `b_…` + `gebra_barriers` id families), §3.1 (read per
+  level), the new §3.5 and §3.6, §4.4 (the level rule), §4.5 (the parenthetical), §5 (the
+  sentinel and info classes, class-line order), §6 (nesting drawn, not folded) and this
+  section's licensed-subset sentence; `tools/mermaid_check.py` admits level clusters nested
+  inside level clusters and nothing else nested. **Nothing else moved**: no palette value, no
+  escape rule, no §4.1 pairing rule, no legend wording; a document of one level without
+  `barriers` — every 1.0 and 1.1 document — draws the bytes it drew before (the CLI-06,
+  CLI-11 and REL-05 goldens and the corpus sweep unchanged), and the HTML wrapper carries the
+  new text exactly as it carries the old.
+
 [PD-060]: the delivery-side record, in the development-process repository at
 `docs/plan/decisions/PD-060-cli-11-the-headless-router-edge-on-the-page.md`.
+
+[PD-126]: the delivery-side record, in the development-process repository at
+`docs/plan/decisions/PD-126-cli-13-subgraph-levels-and-barrier-targets-on-the-page.md`.

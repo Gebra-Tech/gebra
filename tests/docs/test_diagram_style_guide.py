@@ -19,7 +19,7 @@ import pytest
 
 from gebra.display import MERMAID_VERSION, mermaid_label, mermaid_vertex_id, render_mermaid
 from gebra.display.html import MERMAID_MODULE_URL
-from gebra.display.mermaid import _CLASS_DEFS, _LINK_STYLE, _DispatchNote
+from gebra.display.mermaid import _CLASS_DEFS, _LINK_STYLE, _BarrierNote, _DispatchNote
 from gebra.ir import WorkflowIR
 from gebra.ir.serialization import load_json
 from gebra.verify.locations import Location
@@ -179,3 +179,76 @@ def test_the_s9_html_note_names_the_pinned_mermaid_release_the_wrapper_loads(
     assert f"`{MERMAID_VERSION}`" in note
     assert "no rule, palette value, escape or id mapping moved" in note
     assert "integrity" in note, "the SRI decision is unrecorded"
+
+
+#: A two-level document whose child carries a barrier target that also dispatches dynamically,
+#: and one reference spelling a node of the other level — the §2.5, §3.5 and §3.6 examples.
+_LEVELS_DOCUMENT: Final = {
+    "ir_version": "1.2",
+    "entry": "plan",
+    "finish": ["trip"],
+    "nodes": [
+        {"id": "plan"},
+        {
+            "id": "trip",
+            "subgraph": {
+                "entry": ["trip/cars", "trip/hotels"],
+                "finish": ["trip/join"],
+                "nodes": [
+                    {"id": "trip/cars"},
+                    {"id": "trip/hotels"},
+                    {"id": "trip/join", "barriers": [["trip/cars", "trip/hotels"]]},
+                ],
+                "edges": [
+                    {"from": "trip/cars", "to": "trip/join"},
+                    {"from": "trip/hotels", "to": "trip/join"},
+                    {"kind": "dynamic", "from": "trip/join"},
+                    {"from": "trip/cars", "to": "plan"},
+                ],
+            },
+        },
+    ],
+    "edges": [{"from": "plan", "to": "trip"}],
+}
+
+
+def test_the_s36_barrier_note_template_is_the_emitters_own_line(guide_text: str) -> None:
+    """The §3.6 fenced note form, held to the line the emitter builds (card CLI-13), as the
+    §3.3 template is held to the dispatch note."""
+    block = re.search(r"```\n\s*(B<i> all-of barrier[^`]+?)\s*```", guide_text)
+    assert block is not None, "the §3.6 note template is missing"
+    note = _BarrierNote(index=2, level=0, target="join", groups=(("cars", "hotels"), ("a", "b")))
+    position = 0
+    for fixed in re.split(r"<[a-z]+>", block.group(1).strip()):
+        assert fixed in note.text[position:], f"{fixed!r} is not in the emitted note"
+        position = note.text.index(fixed, position) + len(fixed)
+    assert note.text.startswith("B2 all-of barrier - join: 2 groups (cars, hotels) (a, b) - ")
+    assert "`2 groups (cars, hotels) (flights, hotels)`" in guide_text
+    one = _BarrierNote(index=1, level=0, target="t", groups=(("x", "y"),))
+    assert one.text.startswith("B1 all-of barrier - t: 1 group (x, y) - ")
+
+
+def test_the_s25_s35_s36_examples_render_as_the_guide_writes_them(guide_text: str) -> None:
+    """The level-qualified ids, the cluster form and the shared marker block, executed."""
+    assert "`join [D1 B1 F2]`" in guide_text
+    assert 'subgraph c_<esc>["<carrier> subgraph"]' in guide_text
+    assert '`subgraph gebra_barriers["gebra barrier groups"]`' in guide_text
+    text = render_mermaid(load_json(WorkflowIR, json.dumps(_LEVELS_DOCUMENT)))
+    assert '  n_trip["trip"]' in text
+    assert '  subgraph c_trip["trip subgraph"]' in text
+    assert '    s_trip(["START"])' in text and '    e_trip(["END"])' in text
+    assert '    n_trip_2fjoin["trip/join [D1 B1]"]' in text
+    assert '    r_trip__plan["plan"]' in text, "a reference to another level's node"
+    assert "  n_trip_2fcars --> r_trip__plan" in text
+    assert "  class START,END,s_trip,e_trip gebra_sentinel" in text
+    assert "  class d_1,b_1 gebra_info" in text
+    for family in ("`s_`", "`e_`", "`c_`", "`r_`", "`r___`", "`b_1`", "`gebra_barriers`"):
+        assert family in guide_text, family
+
+
+def test_the_s9_cli13_note_records_what_did_not_move(guide_text: str) -> None:
+    conformance = guide_text.split("## 9. Conformance")[1]
+    assert "**CLI-13" in conformance, "§9 carries no CLI-13 landing note"
+    note = " ".join(conformance.split("**CLI-13")[1].split())
+    assert "[PD-126]" in note and "**Nothing else moved**" in note
+    assert "[PD-126]: the delivery-side record" in guide_text

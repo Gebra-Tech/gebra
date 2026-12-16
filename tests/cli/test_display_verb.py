@@ -504,3 +504,94 @@ def test_golden_overlaid_document_html(run_cli: RunCli) -> None:
     result = run_cli("display", "--ir", "fail.ir.yaml", "--report", report, "--format", "html")
     assert result.exit_code == 0
     compare_golden("display/document-fail-overlaid.html", result.stdout)
+
+
+# ── IR 1.2: subgraph levels and barrier targets (CLI-13; DIAGRAM-STYLE-GUIDE §3.5–§3.6) ────
+
+#: A mounted child drawn as a level of its own — its own wiring, a barrier target and one
+#: unresolved reference inside it, so its own run report carries a finding at a child id.
+NESTED_DOCUMENT = {
+    "ir_version": "1.2",
+    "entry": "plan",
+    "finish": ["trip"],
+    "nodes": [
+        {"id": "plan"},
+        {
+            "id": "trip",
+            "subgraph": {
+                "entry": ["trip/flights", "trip/hotels"],
+                "finish": ["trip/book"],
+                "nodes": [
+                    {"id": "trip/book", "barriers": [["trip/flights", "trip/hotels"]]},
+                    {"id": "trip/flights"},
+                    {"id": "trip/hotels"},
+                ],
+                "edges": [
+                    {"from": "trip/flights", "to": "trip/book"},
+                    {"from": "trip/hotels", "to": "trip/book"},
+                    {"from": "trip/hotels", "to": "trip/hotel"},
+                ],
+            },
+        },
+    ],
+    "edges": [{"from": "plan", "to": "trip"}],
+}
+
+
+def _write_nested_document(name: str = "nested.ir.yaml") -> str:
+    """The 1.2 document on disk, through the documented ingestion path."""
+    import gebra.ir as gir
+
+    write_ir(gir.load_json(gir.WorkflowIR, json.dumps(NESTED_DOCUMENT)), name)
+    return name
+
+
+def test_a_nested_document_draws_each_level_in_its_carriers_cluster(run_cli: RunCli) -> None:
+    result = run_cli("display", _write_nested_document())
+    assert result.exit_code == 0
+    assert result.stderr == ""
+    assert "%% ir_version: 1.2" in result.stdout
+    assert '  n_trip["trip"]' in result.stdout, "the carrier stays one vertex of its level"
+    assert '  subgraph c_trip["trip subgraph"]' in result.stdout
+    assert '    s_trip(["START"])' in result.stdout
+    assert '    n_trip_2fbook["trip/book [B1]"]' in result.stdout
+    assert "B1 all-of barrier - trip/book: 1 group (trip/flights, trip/hotels)" in result.stdout
+    check_mermaid(result.stdout)
+
+
+def test_a_nested_documents_own_report_paints_inside_the_child(run_cli: RunCli) -> None:
+    """VAL-18's report names the child's ids; the paint lands on the child's own link, and the
+    legend calls nothing "not drawn"."""
+    document = _write_nested_document()
+    report = _report_file(run_cli, document, "nested-report.json")
+    result = run_cli("display", "--ir", document, "--report", report)
+    assert result.exit_code == 0
+    assert '  n_trip_2fhotels -->|"[F1]"| r_trip__trip_2fhotel' in result.stdout
+    assert "not drawn in this diagram" not in result.stdout
+    check_mermaid(result.stdout)
+
+
+def test_golden_plain_nested_document(run_cli: RunCli) -> None:
+    result = run_cli("display", _write_nested_document())
+    assert result.exit_code == 0
+    compare_golden("display/document-nested.mmd", result.stdout)
+
+
+def test_golden_overlaid_nested_document(run_cli: RunCli) -> None:
+    document = _write_nested_document()
+    report = _report_file(run_cli, document, "nested-report.json")
+    result = run_cli("display", "--ir", document, "--report", report)
+    assert result.exit_code == 0
+    compare_golden("display/document-nested-overlaid.mmd", result.stdout)
+
+
+def test_golden_overlaid_nested_document_html(run_cli: RunCli) -> None:
+    document = _write_nested_document()
+    report = _report_file(run_cli, document, "nested-report.json")
+    result = run_cli("display", "--ir", document, "--report", report, "--format", "html")
+    assert result.exit_code == 0
+    compare_golden("display/document-nested-overlaid.html", result.stdout)
+    assert (
+        embedded_mermaid(result.stdout)
+        == run_cli("display", "--ir", document, "--report", report).stdout
+    )

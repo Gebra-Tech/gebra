@@ -8,6 +8,12 @@ severity, claim class, condition ID and §4.5 anchor phrase. The walk is
 one the terminal renderer uses — so the diagram and the report beside it paint the same
 records (guide §4.2).
 
+Over an ir 1.2 document the drawing has one model per subgraph level (guide §3.5), so paints are
+keyed by level: a vertex by its level's position and its model vertex (:data:`VertexKey`), a
+link by its index in the one sequence every level's links share, and an anchor is resolved
+within the level its full-path node ids — or a P-01 anchor's unresolved string — locate
+(guide §4.4's level rule, :func:`_levels_of`).
+
 Nothing here reaches a verdict or recomputes a structural fact: the finding set, each
 record's grade and class, and the gate facts quoted into the header lines are the report's
 own (CLI-SPEC §0.1). The one comparison made is :func:`check_pairing`'s string-compare of
@@ -18,7 +24,7 @@ Nothing here imports langgraph, executes anything, or opens a socket (WA-07).
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
@@ -39,7 +45,19 @@ from gebra.verify.locations import (
 from gebra.verify.report import PropertyReport
 from gebra.verify.run import GateOutcome, RunReport, ToolError
 
-__all__ = ["LegendEntry", "Overlay", "OverlayPairingError", "build_overlay", "check_pairing"]
+__all__ = [
+    "LegendEntry",
+    "Overlay",
+    "OverlayPairingError",
+    "VertexKey",
+    "build_overlay",
+    "check_pairing",
+]
+
+#: A drawn vertex: the position of its level in evaluation order (``0`` for the top level —
+#: guide §3.5) and the level's model vertex. A level's START, END and carried references are
+#: its own, so a vertex string alone does not name a drawn element once a document has levels.
+VertexKey = tuple[int, str]
 
 #: fatal outranks error outranks warning where two findings paint one element (guide §4.4).
 _SEVERITY_RANK: Final[dict[Severity, int]] = {"fatal": 0, "error": 1, "warning": 2}
@@ -98,17 +116,20 @@ class Overlay:
 
     Attributes:
         header_lines: The ``%% overlay:`` header comments — the report's own facts, quoted.
-        vertex_severity: Vertex → the highest-ranked severity anchored at it.
-        vertex_markers: Vertex → the ``Fn`` markers its label carries, in finding order.
-        link_severity: Link index → the highest-ranked severity painted along it.
+        vertex_severity: Drawn vertex (:data:`VertexKey`) → the highest-ranked severity
+            anchored at it.
+        vertex_markers: Drawn vertex → the ``Fn`` markers its label carries, in finding
+            order.
+        link_severity: Link index → the highest-ranked severity painted along it. Indices
+            run over every level's links, levels in evaluation order (guide §3.5).
         link_markers: Link index → the ``Fn`` markers its label carries, in finding order.
         legend: Every finding, exactly once, in finding order — or the single statement
             entry when the report holds no findings.
     """
 
     header_lines: tuple[str, ...]
-    vertex_severity: Mapping[str, Severity]
-    vertex_markers: Mapping[str, tuple[str, ...]]
+    vertex_severity: Mapping[VertexKey, Severity]
+    vertex_markers: Mapping[VertexKey, tuple[str, ...]]
     link_severity: Mapping[int, Severity]
     link_markers: Mapping[int, tuple[str, ...]]
     legend: tuple[LegendEntry, ...]
@@ -157,12 +178,12 @@ class _Painter:
     """Accumulates paints, keeping the highest severity per element (guide §4.4)."""
 
     def __init__(self) -> None:
-        self.vertex_severity: dict[str, Severity] = {}
-        self.vertex_markers: dict[str, list[str]] = {}
+        self.vertex_severity: dict[VertexKey, Severity] = {}
+        self.vertex_markers: dict[VertexKey, list[str]] = {}
         self.link_severity: dict[int, Severity] = {}
         self.link_markers: dict[int, list[str]] = {}
 
-    def paint_vertex(self, vertex: str, severity: Severity, marker: str) -> None:
+    def paint_vertex(self, vertex: VertexKey, severity: Severity, marker: str) -> None:
         current = self.vertex_severity.get(vertex)
         if current is None or _SEVERITY_RANK[severity] < _SEVERITY_RANK[current]:
             self.vertex_severity[vertex] = severity
@@ -236,8 +257,20 @@ class _Resolver:
         )
 
 
-def _paint_finding(finding: Finding, marker: str, resolver: _Resolver, painter: _Painter) -> bool:
-    """Apply the guide §4.4 paint for one finding; report whether anything was drawn."""
+def _paint_finding(
+    finding: Finding,
+    marker: str,
+    resolver: _Resolver,
+    painter: _Painter,
+    *,
+    level: int = 0,
+    offset: int = 0,
+) -> bool:
+    """Apply the guide §4.4 paint for one finding at one level; report whether anything was drawn.
+
+    ``resolver`` is the level's own; ``level`` keys its vertices and ``offset`` is the index of
+    its first link in the drawing (guide §3.5) — ``0`` and ``0`` for the top level.
+    """
     location = finding.location
     severity = finding.severity
     if isinstance(location, EdgeLocation):
@@ -254,22 +287,22 @@ def _paint_finding(finding: Finding, marker: str, resolver: _Resolver, painter: 
             return False
         links = resolver.links_between(source, target, location.label)
         for index in links:
-            painter.paint_link(index, severity, marker)
+            painter.paint_link(offset + index, severity, marker)
         return bool(links)
     if isinstance(location, CycleLocation):
         links = resolver.links_along(location.nodes, close=True)
         for index in links:
-            painter.paint_link(index, severity, marker)
+            painter.paint_link(offset + index, severity, marker)
         return bool(links)
     if isinstance(location, SccLocation):
         links = resolver.links_within(location.nodes)
         for index in links:
-            painter.paint_link(index, severity, marker)
+            painter.paint_link(offset + index, severity, marker)
         return bool(links)
     if isinstance(location, PathLocation):
         links = resolver.links_along(location.nodes, close=False)
         for index in links:
-            painter.paint_link(index, severity, marker)
+            painter.paint_link(offset + index, severity, marker)
         return bool(links)
     if isinstance(location, StateKeyLocation):
         if location.node is None:
@@ -277,13 +310,13 @@ def _paint_finding(finding: Finding, marker: str, resolver: _Resolver, painter: 
         vertex = resolver.vertex(location.node)
         if vertex is None:
             return False
-        painter.paint_vertex(vertex, severity, marker)
+        painter.paint_vertex((level, vertex), severity, marker)
         return True
     if isinstance(location, NodeLocation):
         vertex = resolver.vertex(location.node)
         if vertex is None:
             return False
-        painter.paint_vertex(vertex, severity, marker)
+        painter.paint_vertex((level, vertex), severity, marker)
         return True
     raise AssertionError(f"no §4.4 paint rule for {type(location).__name__}")
 
@@ -311,13 +344,68 @@ def _statement_entry(gate: GateOutcome, error: ToolError | None) -> LegendEntry:
     return LegendEntry(index=0, text=text, severity=None)
 
 
-def build_overlay(model: GraphModel, report: RunReport, *, digest: str) -> Overlay:
-    """The paint plan for ``report`` over ``model`` — guide §4.2–§4.5.
+def _references(finding: Finding) -> tuple[tuple[str, ...], str | None]:
+    """The node references a finding's anchor names, and the unresolved reference it records.
 
-    ``report`` must already have passed :func:`check_pairing` against the model's own IR;
-    this function trusts the pairing and only resolves anchors.
+    The second member is a P-01 dangling anchor's ``undefined_target`` (condition (iv)): a
+    string the anchor names *as unresolved* at its own level, so it locates that level as a
+    carried reference does — never as the declared node another level may hold of the same
+    spelling (guide §4.4's level rule).
     """
-    resolver = _Resolver(model)
+    location = finding.location
+    if isinstance(location, EdgeLocation):
+        if location.target is not None:
+            return (location.source, location.target), None
+        if isinstance(location, P01EdgeLocation):
+            return (location.source,), location.undefined_target
+        return (location.source,), None
+    if isinstance(location, CycleLocation | SccLocation | PathLocation):
+        return tuple(location.nodes), None
+    if isinstance(location, StateKeyLocation):
+        return () if location.node is None else (location.node,), None
+    if isinstance(location, NodeLocation):
+        return (location.node,), None
+    raise AssertionError(f"no §4.4 anchor rule for {type(location).__name__}")
+
+
+def _levels_of(
+    references: tuple[str, ...], unresolved: str | None, models: Sequence[GraphModel]
+) -> tuple[int, ...]:
+    """The levels an anchor is resolved within — guide §4.4's level rule (§3.5).
+
+    A full-path node id locates its level (PROPERTY-CATALOG-SPEC §0.3; ids are unique over the
+    whole document), so an anchor naming a declared node is resolved within that node's level —
+    its display sentinels are that level's START and END, its other references that level's
+    vertices. A P-01 dangling anchor's unresolved string locates each level at which it is a
+    carried reference: a top-level ``entry`` naming a child's id is the top level's unresolved
+    reference even though the child declares that id, and the child's own drawing has no such
+    edge. An anchor located by neither is resolved within every level, and paints wherever it
+    resolves: the record names vertices, not a level, and painting a subset would be a
+    derivation it does not license — §4.4's parallel-edge reading, one step up.
+    """
+    located = tuple(
+        position
+        for position, model in enumerate(models)
+        if any(reference in model.node_ids for reference in references)
+        or (unresolved is not None and unresolved in model.carried)
+    )
+    return located or tuple(range(len(models)))
+
+
+def build_overlay(models: Sequence[GraphModel], report: RunReport, *, digest: str) -> Overlay:
+    """The paint plan for ``report`` over the drawing's levels — guide §4.2–§4.5.
+
+    ``models`` are the drawing's levels in evaluation order, each its own model (guide §3.5) —
+    one model for a document of one level. ``report`` must already have passed
+    :func:`check_pairing` against the models' own IR; this function trusts the pairing and
+    only resolves anchors.
+    """
+    resolvers = [_Resolver(model) for model in models]
+    offsets: list[int] = []
+    links = 0
+    for model in models:
+        offsets.append(links)
+        links += len(model.edges)
     painter = _Painter()
     legend: list[LegendEntry] = []
     index = 0
@@ -327,7 +415,17 @@ def build_overlay(model: GraphModel, report: RunReport, *, digest: str) -> Overl
         for finding in findings_of(outcome):
             index += 1
             marker = f"F{index}"
-            drawn = _paint_finding(finding, marker, resolver, painter)
+            drawn = False
+            for level in _levels_of(*_references(finding), models):
+                if _paint_finding(
+                    finding,
+                    marker,
+                    resolvers[level],
+                    painter,
+                    level=level,
+                    offset=offsets[level],
+                ):
+                    drawn = True
             text = (
                 f"{marker} {finding.severity} [{finding.claim_class}] "
                 f"{finding.property_condition} - {location_phrase(finding.location)}"

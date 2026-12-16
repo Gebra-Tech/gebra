@@ -1,0 +1,48 @@
+%% gebra display: workflow definition as Mermaid (DIAGRAM-STYLE-GUIDE)
+%% subject: nested.ir.yaml (ir-document)
+%% ir_version: 1.2
+%% overlay: run report for graph_version sha256:cc51dac2f57c315f... - gate: fail (exit 1)
+%% overlay counts: fatal 1, error 0, warning 0
+%% overlay best-effort: termination-witness, dataflow-completeness, effect-safety - these outcomes are best-effort diagnostics, not contract-bearing verdicts
+flowchart TD
+
+  START(["START"])
+  n_plan["plan"]
+  n_trip["trip"]
+  END(["END"])
+  subgraph c_trip["trip subgraph"]
+    s_trip(["START"])
+    n_trip_2fbook["trip/book [B1]"]
+    n_trip_2fflights["trip/flights"]
+    n_trip_2fhotels["trip/hotels"]
+    r_trip__trip_2fhotel["trip/hotel"]
+    e_trip(["END"])
+  end
+
+  START --> n_plan
+  n_trip --> END
+  n_plan --> n_trip
+  s_trip --> n_trip_2fflights
+  s_trip --> n_trip_2fhotels
+  n_trip_2fbook --> e_trip
+  n_trip_2fflights --> n_trip_2fbook
+  n_trip_2fhotels --> n_trip_2fbook
+  n_trip_2fhotels -->|"[F1]"| r_trip__trip_2fhotel
+
+  subgraph gebra_barriers["gebra barrier groups"]
+    b_1["B1 all-of barrier - trip/book: 1 group (trip/flights, trip/hotels) - each member's normal edge into the node is drawn as its own arrow, and the document does not state whether the node waits on a group alone"]
+  end
+
+  subgraph gebra_findings["gebra findings overlay"]
+    f_1["F1 fatal [defensible] edge-target-undefined - edge trip/hotels -#62; an unresolved target"]
+  end
+
+  classDef gebra_fatal fill:#dc2626,stroke:#7f1d1d,color:#ffffff
+  classDef gebra_sentinel fill:#f3f4f6,stroke:#374151,color:#111827
+  classDef gebra_unresolved fill:#f9fafb,stroke:#6b7280,stroke-dasharray: 4 3,color:#374151
+  classDef gebra_info fill:#f3f4f6,stroke:#6b7280,color:#111827
+  class f_1 gebra_fatal
+  class START,END,s_trip,e_trip gebra_sentinel
+  class r_trip__trip_2fhotel gebra_unresolved
+  class b_1 gebra_info
+  linkStyle 8 stroke:#7f1d1d,stroke-width:3px

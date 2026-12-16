@@ -13,8 +13,10 @@ Mermaid itself where Mermaid is forgiving in ways that would hide emitter defect
 * Mermaid accepts many arrow, shape and label forms; here exactly the guide's forms parse
   (§2–§5: rectangle and stadium definitions with double-quoted labels, ``-->`` and
   ``-.->`` arrows with optional ``|"label"|`` labels, the guide's chrome ``subgraph``
-  blocks — §3.3's dispatch notes and §4.3's findings legend, each holding node definitions
-  and nothing else, and never nested — ``classDef``/``class``/``linkStyle`` with the §5
+  blocks — §3.3's dispatch notes, §3.6's barrier notes and §4.3's findings legend, each
+  holding node definitions and nothing else, never nested and never inside another block —
+  the §3.5 level clusters (ids ``c_…``), each holding node definitions and the clusters of
+  the levels beneath it, nested to any depth, ``classDef``/``class``/``linkStyle`` with the §5
   declaration vocabulary).
 * A lowercase Mermaid keyword used as a node id breaks real renderers (``end`` is the
   documented footgun); here it is refused by name.
@@ -78,6 +80,9 @@ _STYLE_VALUES: Final[dict[str, re.Pattern[str]]] = {
 
 #: A Mermaid decimal entity — the only ``#`` use the guide's §2.4 escape rules produce.
 _ENTITY: Final = re.compile(r"#[0-9]+;")
+
+#: The id prefix of a §3.5 level cluster — the one subgraph kind that may nest.
+_LEVEL_CLUSTER_PREFIX: Final = "c_"
 
 
 class MermaidCheckError(ValueError):
@@ -156,8 +161,11 @@ def mermaid_problems(text: str) -> list[str]:
     node_ids, class_names, total_links = _collect(lines)
     problems: list[str] = []
     defined: set[str] = set()
+    subgraph_ids: set[str] = set()
     header_seen = False
-    in_subgraph = False
+    #: The open subgraph blocks, outermost first: ``True`` for a level cluster (§3.5), which
+    #: may hold nested level clusters; ``False`` for a chrome block, which holds nodes only.
+    open_blocks: list[bool] = []
 
     def problem(number: int, message: str) -> None:
         problems.append(f"line {number}: {message}")
@@ -186,7 +194,8 @@ def mermaid_problems(text: str) -> list[str]:
             problem(number, f"expected {HEADER!r} before any drawing line (guide §1.1)")
             header_seen = True  # report the header once, then keep reading
         indent = len(raw) - len(raw.lstrip(" "))
-        expected_indent = 4 if in_subgraph and stripped != "end" else 2
+        depth = len(open_blocks)
+        expected_indent = 2 + 2 * (depth - 1 if open_blocks and stripped == "end" else depth)
         node_match = _NODE_RECT.match(stripped) or _NODE_STADIUM.match(stripped)
         if node_match:
             node_id, label = node_match.group(1), node_match.group(2)
@@ -198,16 +207,25 @@ def mermaid_problems(text: str) -> list[str]:
             if indent != expected_indent:
                 problem(number, f"node definition indented {indent}, expected {expected_indent}")
             continue
-        if in_subgraph:
+        subgraph_match = _SUBGRAPH.match(stripped)
+        if open_blocks:
             if stripped == "end":
-                in_subgraph = False
-                if indent != 2:
-                    problem(number, f"'end' indented {indent}, expected 2")
+                open_blocks.pop()
+                if indent != expected_indent:
+                    problem(number, f"'end' indented {indent}, expected {expected_indent}")
                 continue
-            problem(number, "only node definitions may appear inside a subgraph block")
-            continue
-        if indent != 2:
-            problem(number, f"line indented {indent}, expected 2 (guide §1.4)")
+            nests = subgraph_match is not None and subgraph_match.group(1).startswith(
+                _LEVEL_CLUSTER_PREFIX
+            )
+            if not (open_blocks[-1] and nests):
+                problem(
+                    number,
+                    "only node definitions may appear inside a subgraph block, and only a "
+                    "level cluster inside a level cluster (guide §3.5, §9)",
+                )
+                continue
+        if indent != expected_indent:
+            problem(number, f"line indented {indent}, expected {expected_indent} (guide §1.4)")
         edge_match = _EDGE.match(stripped)
         if edge_match:
             source, _, label, target = edge_match.groups()
@@ -222,14 +240,16 @@ def mermaid_problems(text: str) -> list[str]:
             if label is not None:
                 check_label(number, label)
             continue
-        subgraph_match = _SUBGRAPH.match(stripped)
         if subgraph_match:
             subgraph_id, label = subgraph_match.groups()
             check_id(number, subgraph_id)
             check_label(number, label)
             if subgraph_id in node_ids:
                 problem(number, f"subgraph id {subgraph_id!r} collides with a node id")
-            in_subgraph = True
+            if subgraph_id in subgraph_ids:
+                problem(number, f"subgraph {subgraph_id!r} is defined twice")
+            subgraph_ids.add(subgraph_id)
+            open_blocks.append(subgraph_id.startswith(_LEVEL_CLUSTER_PREFIX))
             continue
         classdef_match = _CLASSDEF.match(stripped)
         if classdef_match:
@@ -265,7 +285,7 @@ def mermaid_problems(text: str) -> list[str]:
 
     if not header_seen:
         problems.append(f"the artifact contains no {HEADER!r} line")
-    if in_subgraph:
+    if open_blocks:
         problems.append("a subgraph is never closed ('end' missing)")
     return problems
 

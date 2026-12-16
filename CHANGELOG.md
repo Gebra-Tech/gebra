@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gebra display` draws an `ir_version` 1.2 document's subgraph levels and barrier targets**
+  (card CLI-13; DIAGRAM-STYLE-GUIDE §2.5, §3.5, §3.6 and §4.4, ruled in PD-126 under DEC-39 and
+  DEC-40). Every level of the document is drawn in the order the validators evaluate them: a
+  node that carries a `subgraph` stays one box of its own level, and the child level is drawn
+  inside a Mermaid cluster titled with that node's id — its own START and END, its nodes, its
+  unresolved references and its edges — with deeper levels nested inside, no connector between
+  a node and its cluster and no edge between two levels, because the document states none. A
+  reference from one level to a node of another is drawn as a dashed unresolved reference of its
+  own level. A node's `barriers` groups ride a `[B1]` marker and a rendered note naming each
+  group, which also says the document does not state whether the node waits on a group alone;
+  the edges into the node are the same `normal` arrows as before, and no hyperedge or extra
+  vertex is drawn. With `--report`, a finding the run report names inside a child level is
+  painted on that level's own box or arrow inside its cluster instead of being listed "not
+  drawn in this diagram"; a P-01 finding for an unresolved `from` or `finish` member is still
+  listed not drawn, at every level, as before CLI-13 — measured over IR-10's 20 canonical documents (18 vectors and
+  their two `.older` companions, all drawn; their own `verify()` reports hold two findings) and
+  nested fixtures whose own reports hold findings inside a child, among them a top-level
+  `entry` naming a child's id and a child's `entry` naming a top-level node, each painted as an
+  unresolved reference of its own level. `--format html` carries the same text. A document with one level
+  and no `barriers` — every 1.0 and 1.1 document — draws the bytes it drew before (the committed
+  display goldens and the corpus sweep are unchanged). `tools/mermaid_check.py` admits a level
+  cluster nested in a level cluster and still refuses any other nesting.
+
 - **The two declared `ir_version` 1.2 slots have their declaration surfaces: `projection` and
   `join_key`** (card EX-24; ratified DEC-39 §3.5, DEC-40 §3.2 and DEC-50 §3.10;
   ANNOTATION-API-SPEC §1–§6). The closed annotatable-slot set is eleven: `@gebra.contract` takes

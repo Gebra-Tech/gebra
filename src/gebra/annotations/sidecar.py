@@ -549,7 +549,7 @@ def _read_runtime(table: object, path: Path, issues: list[SidecarIssue]) -> Recu
                 SidecarRule.RUNTIME_TABLE_INVALID,
                 f'the sidecar {path} has a "runtime" key that is not a table, so no '
                 "runtime.recursion_limit declaration is read from it (ANNOTATION-API-SPEC §2)",
-                {"value": _runtime_reportable(table)},
+                {"value": _reportable(table)},
             )
         )
         return None
@@ -828,7 +828,7 @@ def _unknown_runtime_key(key: str, value: object, path: Path) -> SidecarIssue:
         path,
         SidecarRule.RUNTIME_KEY_UNKNOWN,
         f"the sidecar {path} has the [runtime] key {key!r}, which is ignored: {why}",
-        {"key": key, "value": _runtime_reportable(value)},
+        {"key": key, "value": _reportable(value)},
     )
 
 
@@ -836,28 +836,15 @@ def _declared(value: object) -> Any:
     """A rejected ``recursion_limit`` as a warning carries it: its members, or what it was.
 
     The two members a reader recognizes a declaration by are carried one by one, each through
-    :func:`_runtime_reportable`; a value that is not a table at all is named whole, the same way.
+    :func:`_reportable`; a value that is not a table at all is named whole, the same way.
     """
     if not isinstance(value, dict):
-        return _runtime_reportable(value)
+        return _reportable(value)
     return {
-        name: _runtime_reportable(member)
+        name: _reportable(member)
         for name, member in value.items()
         if name in ("value", "justification")
     }
-
-
-def _runtime_reportable(value: object) -> Any:
-    """A ``[runtime]`` value as its record carries it: :func:`_reportable`'s reading, except that
-    an integer outside ±(2⁵³−1) is named — as
-    :func:`~gebra.annotations.runtime.describe_declared` names it on the code surface — rather
-    than carried. ``tomllib`` bounds only a decimal literal by the interpreter's 4300-digit
-    limit, so a hexadecimal, octal or binary literal parses into an integer of any length, and
-    one past that limit is a number no report could render.
-    """
-    if isinstance(value, int) and not isinstance(value, bool):
-        return describe_declared(value)
-    return _reportable(value)
 
 
 def _unknown_slot_key(node_id: str, keyword: str, path: Path) -> SidecarIssue:
@@ -993,12 +980,23 @@ def _reportable(value: object) -> Any:
     every object involved came out of the TOML parser, and naming a type reads two attributes
     of that type (:func:`~gebra.naming.type_identity`).
 
+    An integer is read as :func:`~gebra.annotations.runtime.describe_declared` reads one on the
+    code surface — itself within ±(2⁵³−1), the I-JSON exact range IR-SPEC §6.3 fixes, and named
+    as "an integer outside the I-JSON exact range" beyond it — in every value a record of this
+    module carries, the ``[runtime]`` records' included. (A message is not such a value: a
+    rejected slot's record repeats the shared check's refusal, which writes the digits of a number
+    the interpreter can render.) ``tomllib`` bounds only a decimal literal by the interpreter's
+    4300-digit limit, so a hexadecimal, octal or binary literal parses into an integer of any
+    length, and one past that limit is a number no report could render.
+
     Containers are summarized by type rather than copied. What §2 asks a warning to carry is
     "value(s)" for a reader to recognize the declaration by, and a whole nested
     ``args_schema`` is not that.
     """
-    if value is None or isinstance(value, (str, bool, int)):
+    if value is None or isinstance(value, (str, bool)):
         return value
+    if isinstance(value, int):
+        return describe_declared(value)
     if isinstance(value, float):
         return value if math.isfinite(value) else f"a non-finite TOML float ({value})"
     return f"a {type_identity(value)}"

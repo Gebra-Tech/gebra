@@ -306,17 +306,21 @@ def test_the_schema_is_asked_for_its_json_schema_and_the_tool_is_never_called() 
         ("refusing_tool", "model_json_schema() raised"),
         ("hostile_tool", "reading args_schema raised"),
         ("foreign_schema_tool", "JSON cannot carry"),
+        ("outsized_schema_tool", "too long to render as digits, outside the I-JSON exact"),
+        ("armed_outsized_schema_tool", "too long to render as digits, outside the I-JSON exact"),
     ],
 )
 def test_a_schema_this_build_cannot_read_is_a_warning_not_a_failure(node: str, why: str) -> None:
     """What a caller's class does is the caller's business; extraction stays total (§2, §3).
 
-    Three ways the tier can fail, and the same posture for each: the tier declares nothing
+    Four ways the tier can fail, and the same posture for each: the tier declares nothing
     rather than declaring a guess, and the record names the tool and why — which is the
     difference between a diagnosable gap and a silent one. Two of them are *reads* on a
     caller-supplied class (the field, then the JSON schema), which is why the seam guards both
     rather than only the call; the third is a schema object that is not JSON data, which would
-    otherwise leave a node with no ``graph_version``.
+    otherwise leave a node with no ``graph_version``; and the fourth holds an integer past the
+    interpreter's digit limit, which the shared slot check refuses with its own error rather
+    than with the ``ValueError`` rendering it would raise (card EX-32).
     """
     envelope = extract(sr.build_probed_tool_graph())
 
@@ -771,6 +775,7 @@ socket.gethostbyname = _record("gethostbyname")
 socket.create_connection = _record("create_connection")
 
 import gebra
+from gebra.extraction.envelope import to_json
 from langgraph.graph.state import StateGraph
 from tests.sample_workflows import sentinel_resolution as sr
 
@@ -786,6 +791,7 @@ for name, builder in graphs.items():
     envelope = gebra.extract(builder)
     assert envelope.ir.nodes, name
     envelope.graph_version()          # canonicalize and digest, still under the guard
+    to_json(envelope).encode("utf-8")  # and render it (card EX-32), still under the guard
     resolved += 1
 
 assert resolved == %d, resolved
@@ -842,6 +848,7 @@ def test_contract_resolution_invokes_nothing_and_compiles_nothing() -> None:
         ("sr.declared_step({})\n", "was invoked"),
         ("sr.search_tool.func('q')\n", "was invoked"),
         ("sr.RefusingArgs.model_json_schema()\n", "declines to describe itself"),
+        ("str(sr.ArmedOutsizedInt(1))\n", "was invoked"),
     ],
     ids=[
         "compile",
@@ -852,15 +859,17 @@ def test_contract_resolution_invokes_nothing_and_compiles_nothing() -> None:
         "node",
         "tool-impl",
         "refusing-schema",
+        "armed-outsized-int",
     ],
 )
 def test_each_raiser_is_armed(probe: str, expected: str) -> None:
     """A tripwire nobody trips proves nothing — so every raiser gets its own control.
 
-    All eight, and the last three are what this card adds: the node bodies, the tool
-    implementation behind an ``args_schema``, and the schema hook whose *legitimate* refusal
-    the seam catches. The controls run after the child's own assertions, so each one proves
-    the raiser was live at the end of the very run that made the claim.
+    All nine: ``compile`` and the four network raisers; the node bodies, the tool
+    implementation behind an ``args_schema`` and the schema hook whose *legitimate* refusal
+    the seam catches (EX-11); and the outsized ``int``'s rendering hook (EX-32). The controls
+    run after the child's own assertions, so each one proves the raiser was live at the end
+    of the very run that made the claim.
     """
     result = _run_guarded(probe)
 

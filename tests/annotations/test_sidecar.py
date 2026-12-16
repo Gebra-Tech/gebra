@@ -1069,6 +1069,7 @@ for _name, _original in _evaluators.items():
 # ── Phase B: the whole extraction path over an armed graph, each fixture as its sidecar ──
 socket.socket = _PermissiveSocket
 import gebra
+from gebra.extraction.envelope import to_json
 from tests.sample_workflows import sentinel_graph as sg
 
 assert attempts == [], attempts
@@ -1082,6 +1083,7 @@ with tempfile.TemporaryDirectory() as home:
         path = ss.write_sidecar(root, fixture.text, name=name + ".toml")
         envelope = gebra.extract(sg.build_sentinel_graph(), sidecar=path)
         envelope.graph_version()
+        to_json(envelope).encode("utf-8")  # every record renders (card EX-32), under the guard
         extracted += 1
 
 assert (read, extracted) == (%d, %d), (read, extracted)
@@ -1118,9 +1120,10 @@ def test_the_sidecar_path_invokes_nothing_and_reaches_no_substrate() -> None:
     Importing the loader reaches neither langgraph nor ``gebra.extraction``, asserted in the
     child rather than reviewed, which is what keeps the annotation surface usable without the
     substrate. Then the full extraction runs with each fixture as its sidecar over a graph
-    whose every node and router raises if called, and each result is canonicalized and
-    digested under the same guard. The child asserts its own counts from the fixture table, so
-    a pass that stopped reaching the fixtures would fail here rather than prove nothing.
+    whose every node and router raises if called, and each result is canonicalized, digested
+    and rendered to JSON under the same guard. The child asserts its own counts from the
+    fixture table, so a pass that stopped reaching the fixtures would fail here rather than
+    prove nothing.
     """
     result = _run_guarded()
 

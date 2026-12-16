@@ -568,9 +568,11 @@ Four things about that file are load-bearing.
 
 **The `schema` line is not decoration.** A sidecar missing it, or carrying any other value, is
 not loaded at all: extraction proceeds sidecar-less and says so with an `annotation-invalid`
-warning naming the file and the value it found. That is the pattern for the whole file —
-every sidecar validation failure is warning-grade, because the sidecar is configuration and
-extraction stays total. A stale config degrades visibly; it does not brick anything.
+warning naming the file and the value it found (a value a sidecar record carries that is an
+integer outside ±(2**53−1) is named as one rather than written out). That is the pattern for
+the whole file — every sidecar validation failure is warning-grade, because the sidecar is
+configuration and extraction stays total. A stale config degrades visibly; it does not brick
+anything.
 
 **The key is a node id, byte for byte.** `book_flight` is a single-segment id, so it can be a
 bare TOML key. A multi-segment id must be quoted, because `/` is not a bare-key character:

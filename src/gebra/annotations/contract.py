@@ -40,13 +40,14 @@ not exist yet.
 
 **No decorator argument is rendered before it is checked.** Error messages name a rejected
 value's *type* (:func:`~gebra.naming.type_identity`) and show its value only once it is known
-to be a plain string, number or bool. A message built with ``{value!r}`` would run the
-value's own ``__repr__``, which would let a decorator argument replace gebra's error with an
-exception of its own — the same hazard EX-02's pre-review found on the extraction path, in
-the one other place this package reads user-supplied values. Foreign containers are read
-through unbound built-in accessors for the same reason (:mod:`gebra.ir.canonical` established
-the pattern), and a ``**kwargs`` key is copied into a plain ``str`` before anything looks at
-it, since CPython admits a ``str`` subclass there.
+to be a plain string, number or bool — an integer's digits only where the interpreter will
+render them, its size in bits past its integer-string limit. A message built with
+``{value!r}`` would run the value's own ``__repr__``, which would let a decorator argument
+replace gebra's error with an exception of its own — the same hazard EX-02's pre-review found
+on the extraction path, in the one other place this package reads user-supplied values.
+Foreign containers are read through unbound built-in accessors for the same reason
+(:mod:`gebra.ir.canonical` established the pattern), and a ``**kwargs`` key is copied into a
+plain ``str`` before anything looks at it, since CPython admits a ``str`` subclass there.
 
 The two ``ir_version`` 1.2 slots go further than the shapes before them, because their
 values are containers of strings an author may build from their own classes: their checks ask
@@ -995,7 +996,22 @@ def _deterministic_spec(seed: object, temperature: object) -> DeterministicSpec:
     # An integer *is* a JSON number and the ledger shape reads `temperature?: number`, while
     # the model types it `float`; widening here is what keeps `temperature=0` from being a
     # strict-mode error at the one place a reader would not expect one.
-    number = float(temperature)
+    try:
+        number = float(temperature)
+    except OverflowError:
+        if not _past_the_float_range(temperature):
+            raise
+        # An integer past the float range has no float to widen to. TOML integers of any
+        # length reach here from `gebra.toml` (`tomllib` bounds only a decimal literal, and that
+        # by the 4300-digit limit, far past the float range), so it is refused with the slot's
+        # own error — named, never rendered — and the sidecar warns where `extract()` would
+        # otherwise raise (§2: "extraction stays total").
+        raise GebraContractError(
+            "temperature is an integer too large in magnitude to be a float, the form the slot "
+            "carries its number in, so it could not be serialized into the IR or digested",
+            reason=ContractErrorReason.SLOT_VALUE_INVALID,
+            slot="deterministic",
+        ) from None
     if not math.isfinite(number):
         # Refused where it is written, for the reason `args_schema` is: the slot is
         # serialized into the IR and digested, and JSON has no form for an infinity or a NaN.
@@ -1300,17 +1316,57 @@ def _exact_integer(value: int, *, path: str) -> int:
 
     The bound is imported from the canonicalizer rather than restated: two copies of ±(2**53−1)
     is one copy too many, and this check exists precisely to agree with that one.
+
+    The refusal shows the number's digits wherever the interpreter will render them. Past its
+    integer-string limit (``sys.get_int_max_str_digits()``, 4300 digits by default) it will not —
+    the conversion itself raises — and such an integer reaches here from ``gebra.toml``, where
+    ``tomllib`` bounds only a decimal literal by that limit, as from a decorator argument or a
+    tool's schema; the refusal then names it by its size instead (:func:`_rendered_integer`), so
+    it is this error and never the conversion's ``ValueError``.
     """
     number = int.__index__(value)
     if not I_JSON_MIN_INT <= number <= I_JSON_MAX_INT:
         raise GebraContractError(
-            f"{path} is {number}, outside the I-JSON exact integer range ±(2**53−1) "
-            "(IR-SPEC §6.3; PD-004). The value is serialized into the IR and digested, so a "
-            "number JSON cannot round-trip exactly could not be carried",
+            f"{path} is {_rendered_integer(number)}, outside the I-JSON exact integer range "
+            "±(2**53−1) (IR-SPEC §6.3; PD-004). The value is serialized into the IR and digested, "
+            "so a number JSON cannot round-trip exactly could not be carried",
             reason=ContractErrorReason.SLOT_VALUE_INVALID,
             slot="deterministic" if path == "seed" else "args_schema",
         )
     return number
+
+
+def _past_the_float_range(value: object) -> bool:
+    """Whether ``value`` is an integer no float can hold — asked after its widening overflowed.
+
+    Decided on the value's real type and its exact value, never on the object's own answers: the
+    type is read with ``type()`` and tested with ``issubclass`` (``isinstance`` would read a
+    ``__class__`` the object answers itself), and the value is taken through ``int.__index__``,
+    ``int``'s own reading, which runs no method of a subclass, before that copy is widened. So an
+    ``int`` subclass whose own ``__float__`` raised ``OverflowError`` for a value a float holds, and
+    an object that only claims to be an ``int``, keep the ``OverflowError`` they raised.
+    """
+    if not issubclass(type(value), int):
+        return False
+    try:
+        float(int.__index__(cast("int", value)))
+    except OverflowError:
+        return True
+    return False
+
+
+def _rendered_integer(number: int) -> str:
+    """An exact ``int`` for a message: its digits, or its size where it has no digits to show.
+
+    ``str`` of an exact ``int`` runs the interpreter's own conversion, which raises
+    ``ValueError`` for a number longer than its integer-string limit; that number is named by
+    its sign and its size in bits (``int.bit_length``), so no message ever needs its digits.
+    """
+    try:
+        return str(number)
+    except ValueError:
+        sign = "a negative" if number < 0 else "an"
+        return f"{sign} integer of {number.bit_length()} bits, too long to render as digits"
 
 
 def _object_members(value: dict[Any, Any], *, slot: str, known: tuple[str, ...]) -> dict[str, Any]:

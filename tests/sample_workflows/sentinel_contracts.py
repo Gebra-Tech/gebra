@@ -26,7 +26,7 @@ Nothing here imports langgraph, opens a socket, or executes anything.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import gebra
 from gebra.annotations import NodeContract
@@ -183,6 +183,56 @@ class ClassLiar:
 
     def __str__(self) -> str:
         raise ContractSentinelError("__str__ was called on a rejected decorator argument")
+
+
+#: The hooks :data:`OutsizedInt` arms (card EX-32): every rendering, comparison and conversion the
+#: shared slot check could run on the ``int`` it was handed rather than on the exact copy
+#: ``int.__index__`` takes.
+OUTSIZED_INT_HOOKS: Final[tuple[str, ...]] = (
+    "__str__",
+    "__repr__",
+    "__format__",
+    "bit_length",
+    "__lt__",
+    "__le__",
+    "__gt__",
+    "__ge__",
+    "__eq__",
+    "__ne__",
+    "__hash__",
+    "__bool__",
+    "__abs__",
+    "__neg__",
+    "__int__",
+    "__index__",
+    "__float__",
+)
+
+
+def _raising_hook(name: str) -> Callable[..., Any]:
+    def hook(self: object, *args: object) -> Any:
+        raise ContractSentinelError(f"OutsizedInt.{name} was called on a decorator argument")
+
+    hook.__name__ = name
+    return hook
+
+
+#: An ``int`` subclass, meant to hold ``16**3700`` — past the interpreter's integer-string
+#: limit — whose every hook in :data:`OUTSIZED_INT_HOOKS` raises (card EX-32). The shared check
+#: refuses its value with ``GebraContractError``, working on the exact copy ``int.__index__``
+#: takes; a refusal that rendered, compared or converted the argument itself would raise this
+#: module's sentinel instead. ``__getattribute__`` and ``__class__`` are ``int``'s: the check's
+#: ``isinstance`` tests read ``__class__`` on every tree.
+OutsizedInt: Final = cast(
+    "type[int]",
+    type("OutsizedInt", (int,), {name: _raising_hook(name) for name in OUTSIZED_INT_HOOKS}),
+)
+
+#: The same at ``temperature``, where the widening's ``float()`` runs a subclass's own
+#: ``__float__`` on every tree: that one hook is ``int``'s own here, and every other still raises.
+OutsizedTemperature: Final = cast(
+    "type[int]", type("OutsizedTemperature", (OutsizedInt,), {"__float__": int.__float__})
+)
 
 
 class SlottedNode:
@@ -371,6 +421,15 @@ REFUSED_DECORATIONS: Final[dict[str, Callable[[], object]]] = {
         armed("cl8")
     ),
     "bare-effect-decorator": lambda: untyped.effect(armed("bare")),
+    # An integer past the interpreter's integer-string limit, or past the float range, as an
+    # `int` subclass whose hooks raise: refused on its exact copy, never rendered (card EX-32).
+    "outsized-int-seed": lambda: untyped.deterministic(seed=OutsizedInt(16**3700))(armed("oi1")),
+    "outsized-int-args-schema-member": lambda: untyped.contract(
+        args_schema={"maximum": OutsizedInt(16**3700)}
+    )(armed("oi2")),
+    "outsized-int-temperature": lambda: untyped.deterministic(
+        seed=1, temperature=OutsizedTemperature(10**309)
+    )(armed("oi3")),
     # The target itself.
     "slotted-target": lambda: gebra.pure(SlottedNode()),
     "foreign-carrier": lambda: gebra.pure(_pre_set_carrier()),

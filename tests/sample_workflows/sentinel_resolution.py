@@ -22,7 +22,8 @@ Nothing here opens a socket or contacts a service. ``compile()`` is guarded behi
 
 import functools
 import itertools
-from typing import Any, Final, TypedDict
+from collections.abc import Callable
+from typing import Any, Final, TypedDict, cast
 
 from langchain_core.runnables import RunnableLambda
 from langchain_core.tools import StructuredTool
@@ -234,6 +235,52 @@ class RefusingArgs(BaseModel):
         raise SchemaRefused("this schema declines to describe itself")
 
 
+#: An integer of 14,801 bits — past the interpreter's 4300-digit integer-string limit, so its
+#: digits cannot be rendered at all (card EX-32). Built as a power, never parsed from digits.
+OUTSIZED_INTEGER: Final = 16**3700
+
+#: The hooks :class:`ArmedOutsizedInt` arms: every rendering, comparison and conversion a check
+#: could run on the object it was handed rather than on the exact copy ``int.__index__`` takes.
+OUTSIZED_INT_HOOKS: Final[tuple[str, ...]] = (
+    "__str__",
+    "__repr__",
+    "__format__",
+    "bit_length",
+    "__lt__",
+    "__le__",
+    "__gt__",
+    "__ge__",
+    "__eq__",
+    "__ne__",
+    "__hash__",
+    "__bool__",
+    "__abs__",
+    "__neg__",
+    "__int__",
+    "__index__",
+    "__float__",
+)
+
+
+def _armed_hook(name: str) -> Callable[..., Any]:
+    def hook(self: object, *args: object) -> Any:
+        return _arm(f"ArmedOutsizedInt.{name}")
+
+    hook.__name__ = name
+    return hook
+
+
+#: An ``int`` subclass of :data:`OUTSIZED_INTEGER` whose every hook in
+#: :data:`OUTSIZED_INT_HOOKS` records into :data:`TRIPPED` and raises (card EX-32). The shared slot
+#: check refuses its value on the exact copy ``int.__index__`` takes, so none of them runs during
+#: an extraction. ``__getattribute__`` and ``__class__`` are left as ``int``'s: the check's own
+#: ``isinstance`` tests read ``__class__`` on every tree.
+ArmedOutsizedInt: Final = cast(
+    "type[int]",
+    type("ArmedOutsizedInt", (int,), {name: _armed_hook(name) for name in OUTSIZED_INT_HOOKS}),
+)
+
+
 def _tool_with(schema: Any, name: str) -> StructuredTool:
     """A tool carrying ``schema``, with an armed implementation."""
     return StructuredTool(
@@ -388,13 +435,17 @@ def build_tool_graph() -> "StateGraph[ParityState]":
 
 
 def build_probed_tool_graph() -> "StateGraph[ParityState]":
-    """The schema controls: the licensed read recorded, and the three ways it can fail.
+    """The schema controls: the licensed read recorded, and the four ways it can fail.
 
     ``schemaless_tool`` carries no ``args_schema`` at all (the tier simply says nothing),
     ``dict_schema_tool`` carries one written directly as a JSON Schema object rather than as a
     pydantic class (§2's own transliteration shape, arriving on the tool surface),
-    ``refusing_tool``'s class answers by raising, ``hostile_tool``'s *attribute* raises, and
-    ``foreign_schema_tool``'s object holds something JSON cannot carry.
+    ``refusing_tool``'s class answers by raising, ``hostile_tool``'s *attribute* raises,
+    ``foreign_schema_tool``'s object holds something JSON cannot carry, and
+    ``outsized_schema_tool``'s holds an integer too long for the interpreter to render as digits
+    (card EX-32: the shared slot check refuses it with its own error) — and
+    ``armed_outsized_schema_tool``'s the same integer as an :data:`ArmedOutsizedInt`, whose every
+    hook trips, so the refusal is shown to work on the exact copy and never on the object.
     """
     builder: StateGraph[ParityState] = StateGraph(ParityState)
     builder.add_node("probed_tool", _tool_with(ProbedArgs, "probed_tool"))  # type: ignore[type-var]
@@ -407,6 +458,17 @@ def build_probed_tool_graph() -> "StateGraph[ParityState]":
     builder.add_node(  # type: ignore[type-var]
         "foreign_schema_tool",
         _tool_with({"default": object()}, "foreign_schema_tool"),
+    )
+    builder.add_node(  # type: ignore[type-var]
+        "outsized_schema_tool",
+        _tool_with({"type": "integer", "maximum": OUTSIZED_INTEGER}, "outsized_schema_tool"),
+    )
+    builder.add_node(  # type: ignore[type-var]
+        "armed_outsized_schema_tool",
+        _tool_with(
+            {"type": "integer", "maximum": ArmedOutsizedInt(OUTSIZED_INTEGER)},
+            "armed_outsized_schema_tool",
+        ),
     )
     builder.add_node(  # type: ignore[type-var]
         "hostile_tool",
@@ -424,6 +486,8 @@ def build_probed_tool_graph() -> "StateGraph[ParityState]":
         "dict_schema_tool",
         "refusing_tool",
         "foreign_schema_tool",
+        "outsized_schema_tool",
+        "armed_outsized_schema_tool",
         "hostile_tool",
     )
 

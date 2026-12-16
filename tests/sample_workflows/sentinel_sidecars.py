@@ -10,9 +10,10 @@ Several fixtures are hostile in ways the loader must survive without executing a
 table key that reads like an expression, TOML's two value kinds JSON has no form for (the
 date/time family and non-finite floats), bytes that are not a UTF-8 document, nesting deep
 enough to exhaust the parser's stack, nesting deep enough to exceed the ``args_schema`` depth
-bound without exhausting it, and integers on both sides of the I-JSON exact range that
-IR-SPEC §6.3 fixes for the canonical form. None of them is a value the loader may call,
-render, or coerce, and none of them may make ``extract()`` raise.
+bound without exhausting it, integers on both sides of the I-JSON exact range that
+IR-SPEC §6.3 fixes for the canonical form, and integers too long for the interpreter to render
+or too large for a float (card EX-32). None of them is a value the loader may call, render, or
+coerce, and none of them may make ``extract()`` raise.
 
 The node ids the well-keyed entries use are the sentinel graph's (``plan_step``, ``act_step``,
 ``summarize_step``), so an extraction over :mod:`tests.sample_workflows.sentinel_graph` can
@@ -73,6 +74,15 @@ class SidecarFixture:
     entries: tuple[str, ...] = ()
     limit: tuple[int, str] | None = None
 
+
+#: A TOML hexadecimal literal of 3,700 digits (card EX-32). ``tomllib`` applies the
+#: interpreter's 4300-digit integer-string limit to decimal literals only, so this parses — into
+#: an integer of 14,800 bits whose digits no report could render.
+HEX_PAST_THE_DIGIT_LIMIT: Final = "0x" + "f" * 3700
+
+#: A 310-digit decimal literal: far inside the digit limit, so it parses, and past the range of a
+#: float, so it cannot be widened to one (card EX-32).
+DECIMAL_PAST_THE_FLOAT_RANGE: Final = "1" + "0" * 309
 
 #: A valid ``[runtime]`` table's text, and the declaration it carries (§2, DEC-36). ``38`` is
 #: deliberately not a substrate default.
@@ -517,6 +527,64 @@ deterministic = {{ seed = 7, temperature = 0.0 }}
         loaded=True,
         rules=("slot-key-unknown",),
         entries=("plan_step",),
+    ),
+    # ── Integers no report could render, and one no float can hold (card EX-32) ─────────────
+    # Each record names such an integer rather than carrying it, and the shared slot check
+    # refuses one with its own error rather than raising the interpreter's: the file loads (or,
+    # for the schema, is warned and not loaded) and extraction completes.
+    "schema_past_the_digit_limit": SidecarFixture(
+        f"schema = {HEX_PAST_THE_DIGIT_LIMIT}\n[nodes.plan_step]\npure = true\n",
+        loaded=False,
+        rules=("schema-unknown",),
+    ),
+    "nodes_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\nnodes = {HEX_PAST_THE_DIGIT_LIMIT}\n",
+        loaded=True,
+        rules=("nodes-table-invalid",),
+    ),
+    "entry_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes]\nplan_step = {HEX_PAST_THE_DIGIT_LIMIT}\n",
+        loaded=True,
+        rules=("entry-not-a-table",),
+    ),
+    "pure_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes.plan_step]\npure = {HEX_PAST_THE_DIGIT_LIMIT}\n",
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("plan_step",),
+    ),
+    "reads_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes.plan_step]\nreads = {HEX_PAST_THE_DIGIT_LIMIT}\n",
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("plan_step",),
+    ),
+    "join_key_member_past_the_digit_limit": SidecarFixture(
+        f'{SCHEMA_LINE}\n[nodes.plan_step]\njoin_key = ["plan", {HEX_PAST_THE_DIGIT_LIMIT}]\n',
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("plan_step",),
+    ),
+    "seed_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes.act_step]\n"
+        f"deterministic = {{ seed = {HEX_PAST_THE_DIGIT_LIMIT} }}\n",
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("act_step",),
+    ),
+    "temperature_past_the_float_range": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes.act_step]\n"
+        f"deterministic = {{ seed = 1, temperature = {DECIMAL_PAST_THE_FLOAT_RANGE} }}\n",
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("act_step",),
+    ),
+    "args_schema_integer_past_the_digit_limit": SidecarFixture(
+        f"{SCHEMA_LINE}\n[nodes.act_step]\n"
+        f"args_schema = {{ maximum = {HEX_PAST_THE_DIGIT_LIMIT} }}\n",
+        loaded=True,
+        rules=("slot-value-invalid",),
+        entries=("act_step",),
     ),
     # Issues come out in file order whichever table the author wrote first.
     "runtime_after_nodes": SidecarFixture(

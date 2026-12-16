@@ -1088,6 +1088,7 @@ def test_decoration_invokes_nothing_and_imports_no_substrate() -> None:
         ("len(sc.HostileTuple((1,)))\n", "tuple.__len__ was resolved through the subclass"),
         ("sc.HostileTuple((1,))[0]\n", "tuple.__getitem__ was resolved through the subclass"),
         ("isinstance(sc.ClassLiar(dict), dict)\n", "__class__ was read"),
+        ("str(sc.OutsizedInt(1))\n", "OutsizedInt.__str__ was called"),
     ],
     ids=[
         "substrate",
@@ -1111,12 +1112,13 @@ def test_decoration_invokes_nothing_and_imports_no_substrate() -> None:
         "hostile-tuple-len",
         "hostile-tuple-getitem",
         "class-liar-isinstance",
+        "outsized-int",
     ],
 )
 def test_each_raiser_is_armed(probe: str, expected: str) -> None:
     """A tripwire nobody trips proves nothing, so every raiser gets its own control.
 
-    All ten, not just the network ones: this child is an independent copy of the guard
+    Every one, not just the network ones: this child is an independent copy of the guard
     prologue and the fixtures are an independent module, so a slip that left one raiser
     unarmed would leave the claim it carries silently vacuous with everything still green.
     The controls run after the child's own assertions, so each proves its raiser was live at

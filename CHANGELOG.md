@@ -1078,6 +1078,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   function's or a generic type's name that is a `str` subclass still has its `__format__` and
   `__str__` run, once each, by the rendering of that name.
 
+- **An integer in `gebra.toml` too long to render, or too large for a float, no longer breaks
+  the extraction that reads it** (card EX-32; PD-076; ANNOTATION-API-SPEC §2). The TOML parser
+  bounds only a decimal integer literal by Python's integer-string conversion limit (4300 digits
+  by default), so a hexadecimal, octal or binary literal parses into an integer of any length.
+  Two routes let such an integer break an extraction that reads the file, and both are closed:
+  - **Every sidecar record names such an integer.** The `annotation-invalid` records the loader
+    writes for a `schema` value it does not load (`schema-unknown`, its `schema` member), a
+    `nodes` value that is not a table (`nodes-table-invalid`), a node entry that is not a table
+    (`entry-not-a-table`) and a slot value the shared check rejects (`slot-value-invalid` — its
+    `value`, the members of a `join_key` or `projection` value included) carried the integer
+    itself, so past the limit `gebra.extract()` returned and `to_json` of its envelope raised
+    `ValueError`. These records now read an integer as the `[runtime]` records have since card
+    EX-19, and as the records of `gebra.recursion_limit` do: itself within ±(2**53−1), the I-JSON
+    exact range IR-SPEC §6.3 fixes, and as `"an integer outside the I-JSON exact range
+    ±(2**53−1)"` beyond it. **So these four records also move for an integer between ±(2**53−1)
+    and the digit limit** — `schema = 9007199254740992`, or a `pure` of `2**60` — which they
+    carried as its digits and now name the same way. The `[runtime]` records do not move, and
+    no other value moves in any record: a string, a boolean, an integer within the range, a float,
+    and every value a record named by its type before are carried or named as they were, and no
+    record that was written before changes its rule, scope, node, slots or message.
+  - **The shared slot check refuses such a value with its own error.** The check the decorator,
+    the sidecar and a tool's `args_schema` share wrote an integer outside ±(2**53−1) into its
+    refusal, and widened an integer `temperature` with `float()`: a `seed` or an `args_schema`
+    integer past the digit limit raised `ValueError`, and an integer `temperature` past the float
+    range — a 310-digit decimal is enough — raised `OverflowError`. Neither is the
+    `GebraContractError` the sidecar and the tool-carried tier catch, so `gebra.extract()` raised.
+    Both are now a `GebraContractError` (`slot-value-invalid`, slot `deterministic` or
+    `args_schema`): from the sidecar, the slot's `annotation-invalid` record (`slot-value-invalid`),
+    the sidecar declaring nothing for the slot; from a tool's schema, `tool-schema-unreadable`, the
+    tier declaring nothing; on the decorator surface, the error `@gebra.deterministic(seed=2**53)`
+    already raised. The refusal names such a number by its size — "seed is an integer of 14800
+    bits, too long to render as digits, outside the I-JSON exact integer range ±(2**53−1) …" — or,
+    for a `temperature`, as "an integer too large in magnitude to be a float". A refusal that
+    wrote its number before keeps its message byte for byte, and an integer `temperature` a float
+    can hold is widened as before. Whether an integer is past the float range is decided on its
+    exact value, so a `temperature` whose own conversion raises `OverflowError` for any other
+    reason — an `int` subclass's own `__float__`, an object that only claims to be an `int` —
+    still raises it.
+
+  An extraction that raised now returns a document: the rejected value is absent from it and its
+  slot is left to the other tiers, as for any rejected declaration. No document that extracted
+  before moves, since what moved is warning `detail` and messages, outside hash scope, and no
+  golden file moves.
+
 ## [0.2.0] - 2026-11-16
 
 A MINOR after the `0.1.1` patch, because rulings taken since then move public contracts. A loop

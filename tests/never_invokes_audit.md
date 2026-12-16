@@ -3598,6 +3598,61 @@ each recorder with its armed control in the same test:
 `projection` and `join_key` (ANNOTATION-API-SPEC §4); `slot_data` dumps a slot's value by alias,
 which moves only a `projection`'s payload (`in`, not `in_`), the one aliased member a slot holds.
 
+### EX-32 — sidecar integers outside ±(2⁵³−1): named in every record, and refused by the shared slot check with its own error
+
+No extraction path is added. Three places change what they do with a value they already hold:
+
+- *The sidecar loader's records.* `gebra.annotations.sidecar._reportable`, now the one reading for
+  every value a record carries (EX-19's `_runtime_reportable` is folded into it), reads an `int`
+  that is not a `bool` through `gebra.annotations.runtime.describe_declared`, which tests the
+  value's type with `type()` and compares the integer with the I-JSON bounds. Every value it meets
+  came out of the TOML parser — `str`, `int`, `float`, `bool`, `list`, `dict` and the date-time
+  family — so nothing it reads has a method of an author's.
+- *The shared slot check* (`gebra.annotations.contract._exact_integer`) still takes the integer it
+  is handed through `int.__index__`, `int`'s own reading, which runs no method of a subclass; what
+  is new works on that exact copy only: `str()` — the interpreter's own conversion — a
+  comparison with 0 and, where `str()` refuses a number past the integer-string limit,
+  `int.bit_length()`. The check meets an
+  author's objects on the decorator surface (the author's own call) and, during `gebra.extract()`,
+  in a tool's `args_schema` (`gebra.extraction.contracts._tool_contribution` normalizes it through
+  this check); what it reads of such an object is what it read before EX-32 — `_json_data`'s and
+  `_deterministic_spec`'s `isinstance` tests, which read `__class__` through the object's own
+  access where its type is no subclass of the one tested, and `int.__index__`.
+- *The `temperature` widening* keeps its `float(temperature)` call, which runs the object's own
+  `__float__` — an `int` or `float` subclass's, or that of an object whose `__class__` claims
+  one — as before (the decorator surface only: the sidecar's values are the
+  parser's, and no tool-carried value reaches `temperature`). Only when that call raises
+  `OverflowError` does the check ask, in `_past_the_float_range`, whether the value is an integer
+  no float can hold — by `issubclass(type(value), int)`, which reads only the real type, and by
+  widening the exact copy `int.__index__` takes. So that question runs none of the author's code,
+  and an object whose own conversion raised for any other reason keeps its `OverflowError`.
+
+Held by:
+
+- the nine EX-32 rows of `tests.sample_workflows.sentinel_sidecars.SIDECAR_FIXTURES`, which
+  `tests/annotations/test_sidecar.py`'s guarded child reads in Phase A under the armed evaluators
+  and network raisers and extracts in Phase B, where each envelope is now also rendered with
+  `to_json` under the guard;
+- `armed_outsized_schema_tool` in `build_probed_tool_graph`, whose dict `args_schema` holds
+  `16**3700` as an `ArmedOutsizedInt` — an `int` subclass whose rendering, comparison, hashing,
+  truth, sign and conversion hooks each record into `TRIPPED` and raise a `BaseException`
+  sentinel — extracted, digested and rendered by `tests/extraction/test_contracts.py`'s guarded
+  child (`sr.TRIPPED == []`; its raiser controls fire one of those hooks after the child) and
+  in-process by `tests/extraction/test_sidecar_large_integers.py`, whose control fires every one
+  of those hooks and both outsized tools' armed implementations;
+- `OutsizedInt` at `seed` and at an `args_schema` member, and `OutsizedTemperature` — the same with
+  `int`'s own `__float__` — at `temperature`, three rows of `REFUSED_DECORATIONS`, which
+  `tests/annotations/test_decorators.py` runs in-process and under its guard, each refused with
+  `GebraContractError` and never with the sentinel's own error; the control that fires every
+  armed hook of both classes is in `tests/extraction/test_sidecar_large_integers.py`, and
+  `test_decorators.py`'s raiser controls fire one after its child.
+
+The red half is the card's own: on the library as found these inputs raise the check's
+`ValueError` or the widening's `OverflowError`, or leave an envelope whose `to_json` raises, so the
+new rows and the three guarded children that take them (`test_sidecar.py`'s, `test_contracts.py`'s
+and `test_decorators.py`'s) fail there for that reason — never on a recorder (the card's
+evidence, `docs/plan/artifacts/EX-32/` in the maintainers' development-process repository).
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

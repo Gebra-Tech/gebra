@@ -26,6 +26,7 @@ import pytest
 
 from gebra.annotations import discover_sidecar, read_sidecar
 from gebra.extraction import ExtractionEnvelope, ExtractionWarningCode, extract
+from gebra.extraction.envelope import to_json
 from gebra.ir.models import Runtime
 from tests.sample_workflows import sentinel_graph as sg
 from tests.sample_workflows import sentinel_sidecars as ss
@@ -200,6 +201,28 @@ def test_every_sidecar_finding_arrives_as_a_taxonomy_warning(checkout: Path, nam
     ]
 
     assert [warning.detail["rule"] for warning in invalid] == list(fixture.rules)
+
+
+@pytest.mark.parametrize("name", sorted(ss.SIDECAR_FIXTURES))
+def test_every_sidecar_envelope_renders_and_reloads_to_the_same_text(
+    checkout: Path, name: str
+) -> None:
+    """A warning is *reported* (INTROSPECTION §8), so every record a sidecar gives must render.
+
+    Constructing a record checks that its ``detail`` is JSON data, but an integer is JSON data at
+    any length, and one past the interpreter's 4300-digit limit has no text: until card EX-32 a
+    ``gebra.toml`` holding such an integer gave an envelope whose ``to_json`` raised. Every
+    fixture's envelope renders, encodes as UTF-8, and reads back as an envelope that renders to
+    the same text. (Bytes, not models: a declared ``args_schema`` holds its arrays as tuples,
+    which read back as lists — ``nine_slots``' ``required`` — on the tree as found too.)
+    """
+    sidecar = ss.write_sidecar(checkout, ss.SIDECAR_FIXTURES[name].text)
+
+    envelope = extract(sg.build_sentinel_graph(), sidecar=sidecar)
+
+    rendered = to_json(envelope)
+    rendered.encode("utf-8")
+    assert to_json(ExtractionEnvelope.model_validate_json(rendered)) == rendered
 
 
 def test_the_sidecar_findings_come_before_the_graphs_own(checkout: Path) -> None:

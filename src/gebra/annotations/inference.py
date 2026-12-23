@@ -34,7 +34,13 @@ which would ``eval`` a string annotation in its module's namespace. A ``str`` an
 what ``from __future__ import annotations`` leaves behind — is simply not a licensed pattern
 match, recorded as :attr:`Blocker.STRING_ANNOTATION`. The annotation *objects* the patterns
 do read come off the function's own ``__annotations__``, where the interpreter put them at
-``def`` time; reading them evaluates nothing.
+``def`` time; reading them evaluates nothing. **Where the interpreter defers annotations**
+(CPython 3.14, PEP 649/749) that read is not made — its first occurrence would run the
+annotation expressions, and so would every :mod:`annotationlib` format, ``STRING`` included —
+so the state parameter's and the return's annotations are taken from the node's own AST
+instead, each name read as the binding its scope holds, never evaluated
+(:func:`_deferred_annotations`), and a ``TypedDict``'s keys from the key sets the class
+stores rather than from an ``__annotations__`` it no longer has (:func:`_stored_typed_dict_keys`).
 
 **The source is read, not fetched.** :func:`read_node_source` locates the definition itself —
 ``__code__.co_filename`` and ``co_firstlineno``, the file's bytes, :func:`ast.parse` — rather
@@ -93,9 +99,11 @@ source says and the question travels with the resolution card.
 """
 
 from __future__ import annotations
+import __future__
 
 import ast
 import types
+import typing
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
@@ -103,6 +111,10 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final, TypeAlias
 
+# Installed with pydantic, which the package requires: its `TypedDict` is the one LangGraph's
+# own examples import, and on an interpreter that defers annotations its classes keep their key
+# order where `typing`'s do (see `_typed_dict_annotate_codes`).
+import typing_extensions
 from pydantic import BaseModel
 
 from gebra.annotations.contract import NodeContract
@@ -315,7 +327,21 @@ class Blocker(str, Enum):
 
     STRING_ANNOTATION = "string-annotation"
     """The annotation is a string — ``from __future__ import annotations``, or an explicit
-    forward reference. Resolving it means evaluating it, which §4 forbids."""
+    forward reference. A string is source text: resolving it in general means compiling and
+    evaluating it (what :func:`typing.get_type_hints` does), which §4 forbids, and no string is
+    resolved here on any interpreter, as 3.10–3.13 never did. Where the interpreter defers
+    annotations (CPython 3.14, PEP 649/749), an annotation under the future import is still a
+    string and is named so, though its text is not read: the interpreter keeps it only as what
+    the function's ``__annotate__`` returns, and calling that is running code."""
+
+    DEFERRED_ANNOTATION = "deferred-annotation"
+    """The interpreter defers the annotation (CPython 3.14, PEP 649/749) and the deferred read
+    leaves it unread: it is an expression that only evaluation turns into an object — anything
+    other than a name, a module attribute or a literal — or a name whose binding the read does
+    not take (no scope of the annotate function holds it, or the namespace that would is no
+    exact ``dict``), or the function holds an ``__annotate__`` that is not its own definition's.
+    §4 forbids the evaluation. Never produced on an interpreter that evaluates annotations at
+    ``def``, where the object is read as recorded."""
 
     STATE_SCHEMA_UNKNOWN = "state-schema-unknown"
     """No graph state schema was supplied, so the §4 full-state exclusion cannot be
@@ -422,7 +448,13 @@ class NodeSource:
         annotations: The callable's own ``__annotations__``, as the interpreter recorded them
             at ``def`` time. Values are whatever was written — a class, a typing form, or a
             ``str`` under ``from __future__ import annotations``, which §4's no-evaluation
-            rule leaves unresolved.
+            rule leaves unresolved. Where the interpreter defers annotations instead (CPython
+            3.14, PEP 649/749) and the function holds an ``__annotate__``, only the two
+            annotations §4's patterns read are recorded — the state parameter's and the
+            return's — each read
+            from the definition's own AST without evaluating it (see
+            :func:`_deferred_annotations`): a name's binding, a module attribute or a literal
+            as the object, and anything else as a marker that it was left unread.
         bound: Whether the callable is a bound method, whose first AST parameter is the
             ``self``/``cls`` §4 says to look past.
         detail: Where the reader got to — the file, the line, the code object's name — as
@@ -589,7 +621,7 @@ def read_node_source(node: object, *, cache: SourceCache | None = None) -> NodeS
     return NodeSource(
         rule=SourceRule.READ,
         definition=definition,
-        annotations=_declared_annotations(function),
+        annotations=_declared_annotations(function, definition, bound=bound),
         bound=bound,
         detail=where,
     )
@@ -621,19 +653,305 @@ def _python_function(node: object) -> tuple[types.FunctionType | None, bool]:
     return None, False
 
 
-def _declared_annotations(function: types.FunctionType) -> Mapping[str, object]:
+def _declared_annotations(
+    function: types.FunctionType, definition: _Definition, *, bound: bool
+) -> Mapping[str, object]:
     """The function's own ``__annotations__``, copied, with nothing resolved.
 
-    The interpreter evaluated these at ``def`` time; reading them evaluates nothing. Under
-    ``from __future__ import annotations`` they are strings, and they stay strings —
-    :func:`typing.get_type_hints` would ``eval`` them, which §4 forbids.
+    On an interpreter that evaluates annotations at ``def`` time — CPython 3.10 to 3.13 —
+    reading them evaluates nothing. Under ``from __future__ import annotations`` they are
+    strings, and they stay strings — :func:`typing.get_type_hints` would ``eval`` them, which
+    §4 forbids.
 
     Copied through the unbound ``dict`` accessor rather than with ``dict(mapping)``: the
     ``__annotations__`` descriptor accepts any ``dict`` **subclass**, and ``dict(mapping)`` on
     one takes the generic path through its own ``keys``/``__getitem__`` — a subclass's code
     running inside a read. The pattern is :mod:`gebra.annotations.contract`'s, for its reason.
+
+    Where the interpreter defers annotations (CPython 3.14, PEP 649/749), a function holds an
+    ``__annotate__`` function in their place, and the first read of ``__annotations__`` runs
+    it — the annotation expressions are evaluated then, in their own scope. That read is not
+    made: :data:`_FUNCTION_ANNOTATE` is the function type's own descriptor, absent on 3.10–3.13,
+    and a function that holds an ``__annotate__`` is read by :func:`_deferred_annotations`
+    instead. One that holds none — no annotation was written, or ``__annotations__`` was
+    assigned whole — has nothing to evaluate, and its ``__annotations__`` is read as above.
     """
+    if _FUNCTION_ANNOTATE is not None:
+        annotate = _FUNCTION_ANNOTATE.__get__(function)
+        if annotate is not None:
+            return _deferred_annotations(function, annotate, definition, bound=bound)
     return MappingProxyType(dict(dict.items(function.__annotations__)))
+
+
+# ── Annotations the interpreter defers (CPython 3.14, PEP 649/749) ───────────────────────
+
+#: The function type's own ``__annotate__`` descriptor, or ``None`` on an interpreter that has
+#: no such member (3.10–3.13, where annotations are evaluated at ``def``). Read once, from the
+#: type, so that the test of whether a function defers its annotations never reads the
+#: function's own ``__dict__`` and never reads ``__annotations__``.
+_FUNCTION_ANNOTATE: Final[Any] = vars(types.FunctionType).get("__annotate__")
+
+#: Whether this interpreter defers annotations — the one switch every 3.14 branch below turns
+#: on, so that on 3.10–3.13 each of them is the read as it was.
+_DEFERS_ANNOTATIONS: Final[bool] = _FUNCTION_ANNOTATE is not None
+
+#: The code flag ``from __future__ import annotations`` sets (PEP 563): under it, every
+#: annotation in the module is a string on every interpreter.
+_FUTURE_ANNOTATIONS: Final[int] = __future__.annotations.compiler_flag
+
+
+@dataclass(frozen=True)
+class _Deferred:
+    """An annotation the deferred read did not take, recorded as such rather than as a value.
+
+    Attributes:
+        string: ``True`` when the annotation is a string all the same — the defining module has
+            ``from __future__ import annotations`` — and :attr:`Blocker.STRING_ANNOTATION` is
+            what it is; ``False`` when it is an expression this read would have to evaluate,
+            :attr:`Blocker.DEFERRED_ANNOTATION`.
+    """
+
+    string: bool
+
+
+#: An annotation under ``from __future__ import annotations`` where the interpreter defers it.
+_DEFERRED_STRING: Final = _Deferred(string=True)
+
+#: An annotation expression the deferred read does not take without evaluating it.
+_DEFERRED_EXPRESSION: Final = _Deferred(string=False)
+
+#: What a namespace read returns when the name is not there — distinct from a binding to ``None``.
+_MISSING: Final = object()
+
+
+def _deferred_annotations(
+    function: types.FunctionType, annotate: object, definition: _Definition, *, bound: bool
+) -> Mapping[str, object]:
+    """The state parameter's and the return's annotations, read without evaluating either.
+
+    ANNOTATION-API-SPEC §4: "no code is evaluated"; INTROSPECTION-SPEC §1 rule 3 as DEC-51
+    §3.7 amends it, and §4 keeps the inference read from making the evaluation a read of
+    ``__annotations__`` runs on CPython 3.14. So neither ``__annotations__``, nor
+    :mod:`annotationlib` in any of its formats — ``STRING`` too, which on CPython 3.14.7 first
+    calls the annotate function with the real globals — nor the annotate function itself is
+    reached. Each annotation §4's two patterns read is taken from the definition's own AST, the
+    one input §4 names, and only in a form whose object needs no evaluation:
+
+    * a string literal is that string (an explicit forward reference, as before), and any other
+      literal is its value;
+    * a name is the binding the annotation's own scope holds for it — the order the compiled
+      annotate function looks it up in: the class body's namespace for a definition in a class
+      body, then the closure cell of a name the enclosing function binds, then the module's
+      globals, then the builtins — each an exact ``dict`` read without running anything (see
+      :class:`_AnnotationScope`); where the globals or the builtins are a mapping of another
+      type, which the interpreter would ask through its own methods, no name is taken at all;
+    * a module attribute, ``module.Name``, is the module's own namespace entry, walked link by
+      link without recursion;
+    * under ``from __future__ import annotations`` every annotation is a string, recorded as
+      :data:`_DEFERRED_STRING`;
+    * anything else — a subscript, a call, an operator, a name the scope does not hold — is
+      :data:`_DEFERRED_EXPRESSION`, and reported :attr:`Blocker.DEFERRED_ANNOTATION`.
+
+    The annotate function is used only to say *where* names live, and only when it is the one
+    this definition's annotations compiled to: an exact function whose code names the same
+    file (both exact ``str``), the ``def`` line and the same enclosing scope. ``functools.wraps``
+    copies the wrapped function's ``__annotate__`` onto a wrapper whose own ``def`` declares
+    other annotations or none, and an author may assign one; what such a function holds cannot
+    be tied to the definition that was parsed, so both annotations §4 reads — the state
+    parameter's, where there is one, and the return's — are recorded unread.
+
+    Taking a name's binding is no evaluation in §4's sense — no annotation expression runs, and
+    an undefined name meets no ``NameError`` — and it uses the annotation's own scope only for
+    parity with the object 3.10–3.13 recorded at ``def`` (PD-134). What it cannot give 3.13's
+    answer for is an expression only evaluation reads: a node annotated that way infers on 3.14
+    without the annotation, so its inferred slots, and its document's ``graph_version``, can
+    differ from 3.13's.
+    """
+    parameter = _state_parameter(definition, bound=bound)
+    scope = (
+        None
+        if isinstance(definition, ast.Lambda)  # a lambda declares no annotation of its own
+        else _AnnotationScope.of(function, annotate, definition)
+    )
+    if scope is None or isinstance(definition, ast.Lambda):
+        held: dict[str, object] = {"return": _DEFERRED_EXPRESSION}
+        if parameter is not None:
+            held[parameter] = _DEFERRED_EXPRESSION
+        return MappingProxyType(held)
+    read: dict[str, object] = {}
+    if parameter is not None:
+        expression = _parameter_annotation(definition, parameter)
+        if expression is not None:
+            read[parameter] = scope.value(expression)
+    if definition.returns is not None:
+        read["return"] = scope.value(definition.returns)
+    return MappingProxyType(read)
+
+
+def _parameter_annotation(
+    definition: ast.FunctionDef | ast.AsyncFunctionDef, name: str
+) -> ast.expr | None:
+    """The annotation expression the positional parameter ``name`` carries, if any."""
+    arguments = definition.args
+    for argument in (*arguments.posonlyargs, *arguments.args):
+        if argument.arg == name:
+            return argument.annotation
+    return None
+
+
+@dataclass(frozen=True)
+class _AnnotationScope:
+    """Where the names of one definition's deferred annotations are bound — read, never run.
+
+    Built from the function's ``__annotate__`` without calling it: an exact function, so its
+    ``__code__``, ``__closure__``, ``__globals__`` and ``__builtins__`` are the function type's
+    own members and no author's descriptor answers them; its code object's ``co_freevars`` name
+    the closure cells and ``co_names`` the names it loads from the class body, the globals or
+    the builtins — so a name the annotate function never loads is not looked up anywhere. Every
+    namespace must be an exact ``dict`` — where the class body's, the globals or the builtins are
+    a mapping of another type, which the interpreter would ask through its own methods, no scope
+    is taken — and is iterated through ``dict.items``: a key that is not an exact ``str`` is
+    skipped (the drawing gate's key, INTROSPECTION-SPEC §1, fails its test on one; here it names
+    no binding) and the rest are matched by ``str``'s own equality. So no planted key's
+    ``__hash__`` or ``__eq__``, no mapping's ``__getitem__`` or ``__missing__``, and no module's
+    ``__getattr__`` runs.
+
+    Attributes:
+        future: Whether the defining module has ``from __future__ import annotations``.
+        names: The annotate code's ``co_names``.
+        cells: Each free variable of the annotate code with its closure cell.
+        classdict: The class body's namespace, for a definition in a class body (the
+            ``__classdict__`` cell), else ``None``.
+        globals: The function's globals.
+        builtins: The function's builtins.
+    """
+
+    future: bool
+    names: tuple[str, ...]
+    cells: Mapping[str, types.CellType]
+    classdict: dict[Any, Any] | None
+    globals: object
+    builtins: object
+
+    @classmethod
+    def of(
+        cls, function: types.FunctionType, annotate: object, definition: _Definition
+    ) -> _AnnotationScope | None:
+        """The scope, or ``None`` when ``annotate`` is not this definition's own or a namespace
+        it would use is a mapping of another type than ``dict``."""
+        if type(annotate) is not types.FunctionType:
+            return None
+        code = function.__code__
+        annotate_code = annotate.__code__
+        filename, own_filename = annotate_code.co_filename, code.co_filename
+        if type(filename) is not str or type(own_filename) is not str:
+            return None  # a `str` subclass would answer the comparison below with its own code
+        if (
+            filename != own_filename
+            or annotate_code.co_firstlineno != definition.lineno
+            or _enclosing(annotate_code) != _enclosing(code)
+        ):
+            return None
+        # One code object builds both: the interpreter gives a function one closure cell per
+        # free variable of its code, in `co_freevars` order.
+        cells = dict(zip(annotate_code.co_freevars, annotate.__closure__ or (), strict=False))
+        classdict: dict[Any, Any] | None = None
+        holder = cells.get("__classdict__")
+        if holder is not None:
+            content = _cell_value(holder)
+            if type(content) is not dict:
+                # Once the class exists the interpreter has put its own namespace, an exact
+                # `dict`, in the cell; any other mapping there was put by someone else, and its
+                # own methods would answer every lookup.
+                return None
+            classdict = content
+        globals_ = annotate.__globals__
+        builtins = getattr(annotate, "__builtins__", None)
+        if type(globals_) is not dict or type(builtins) is not dict:
+            return None  # a globals or builtins mapping of another type answers by its methods
+        return cls(
+            future=bool(code.co_flags & _FUTURE_ANNOTATIONS),
+            names=annotate_code.co_names,
+            cells=cells,
+            classdict=classdict,
+            globals=globals_,
+            builtins=builtins,
+        )
+
+    def value(self, expression: ast.expr) -> object:
+        """``expression``'s object, where taking it evaluates nothing; else a :class:`_Deferred`."""
+        if self.future:
+            return _DEFERRED_STRING
+        if isinstance(expression, ast.Constant):
+            return expression.value
+        found = self._resolve(expression)
+        return _DEFERRED_EXPRESSION if found is _MISSING else found
+
+    def _resolve(self, expression: ast.expr) -> object:
+        """A name, or a chain of module attributes rooted at one, walked without recursion."""
+        attributes: list[str] = []
+        while isinstance(expression, ast.Attribute):
+            attributes.append(expression.attr)
+            expression = expression.value
+        if not isinstance(expression, ast.Name):
+            return _MISSING
+        found = self._name(expression.id)
+        for attribute in reversed(attributes):
+            if attribute not in self.names or type(found) is not types.ModuleType:
+                return _MISSING  # only a module's own namespace is read, never an object's
+            found = _member(_MODULE_DICT.__get__(found), attribute)
+        return found
+
+    def _name(self, name: str) -> object:
+        free = name in self.cells and name != "__classdict__"
+        if not free and name not in self.names:
+            return _MISSING  # the annotate function never loads it: the source is not its own
+        if self.classdict is not None:
+            found = _member(self.classdict, name)
+            if found is not _MISSING:
+                return found
+        if free:
+            return _cell_value(self.cells[name])
+        found = _member(self.globals, name)
+        return found if found is not _MISSING else _member(self.builtins, name)
+
+
+def _enclosing(code: types.CodeType) -> str:
+    """The qualified name of the scope ``code`` was defined in (``""`` at module level).
+
+    An annotate function's ``co_qualname`` is its enclosing scope's plus ``__annotate__``, and
+    a function's is that scope's plus its own name. Read with :func:`getattr` because the member
+    exists from CPython 3.11, and this is only reached where annotations are deferred (3.14).
+    """
+    qualname = getattr(code, "co_qualname", "")
+    return qualname.rpartition(".")[0] if type(qualname) is str else ""
+
+
+def _cell_value(cell: types.CellType) -> object:
+    """A closure cell's contents, or :data:`_MISSING` for an empty cell."""
+    try:
+        return cell.cell_contents
+    except ValueError:
+        return _MISSING
+
+
+def _member(namespace: object, name: str) -> object:
+    """``namespace[name]`` for an exact ``dict``, found by iterating rather than by hashing."""
+    if type(namespace) is not dict:
+        return _MISSING
+    for key, value in dict.items(namespace):
+        if type(key) is str and key == name:
+            return value
+    return _MISSING
+
+
+#: A module's own namespace, read through the module type's member rather than the module's
+#: attribute access, which would reach a PEP 562 ``__getattr__``.
+_MODULE_DICT: Final[Any] = vars(types.ModuleType)["__dict__"]
+
+#: A class's own namespace, read through ``type``'s member rather than the class's attribute
+#: access, which a metaclass could answer.
+_TYPE_DICT: Final[Any] = vars(type)["__dict__"]
 
 
 def _module_ast(filename: str, cache: SourceCache | None) -> tuple[ast.Module | None, SourceRule]:
@@ -1019,6 +1337,13 @@ def _annotation_keys(
     if annotation is _UNANNOTATED:
         blockers.append(Blocker.NO_ANNOTATION)
         return ()
+    if type(annotation) is _Deferred:
+        # Only where the interpreter defers annotations (CPython 3.14): an annotation recorded
+        # unread, because reading it would evaluate it (§4) — see `_deferred_annotations`.
+        blockers.append(
+            Blocker.STRING_ANNOTATION if annotation.string else Blocker.DEFERRED_ANNOTATION
+        )
+        return ()
     if isinstance(annotation, str):
         # `from __future__ import annotations`, or an explicit forward reference. Resolving it
         # is evaluation, which §4 rules out; `typing.get_type_hints` is never called here.
@@ -1074,8 +1399,10 @@ def _projection_keys(
     if not isinstance(namespace, MappingProxyType):  # pragma: no cover - every class has one
         return None, Blocker.NOT_A_PROJECTION
     declared = MappingProxyType.get(namespace, "__annotations__")
-    if not isinstance(declared, dict):  # pragma: no cover - a TypedDict always carries one
-        return (), Blocker.NOT_A_PROJECTION
+    if not isinstance(declared, dict):
+        if _DEFERS_ANNOTATIONS:
+            return _stored_typed_dict_keys(annotation), Blocker.NOT_A_PROJECTION
+        return (), Blocker.NOT_A_PROJECTION  # pragma: no cover - a TypedDict always carries one
     return tuple(key for key in dict.keys(declared) if isinstance(key, str)), (
         Blocker.NOT_A_PROJECTION
     )
@@ -1088,17 +1415,183 @@ def _is_typed_dict(annotation: type) -> bool:
     ``typing_extensions`` — which is what a library supporting older Pythons writes, and what
     LangGraph's own examples import — is not an instance of the stdlib's private metaclass on
     every version. The three marks below are what every ``TypedDict`` class carries and no
-    ordinary ``dict`` subclass does.
+    ordinary ``dict`` subclass does. Where the interpreter defers annotations (CPython 3.14,
+    PEP 649/749), a ``TypedDict`` class's namespace holds ``__annotate_func__`` and no
+    ``__annotations__``, so there — and only there — that mark stands in for the first, and
+    the three marks are looked up by iterating the class's own namespace (:func:`_class_member`)
+    rather than by the hashing probes the first test makes as found.
     """
     if not issubclass(annotation, dict):
         return False
     namespace = getattr(annotation, "__dict__", None)
     if not isinstance(namespace, MappingProxyType):  # pragma: no cover - every class has one
         return False
-    return all(
+    if all(
         MappingProxyType.get(namespace, mark) is not None
         for mark in ("__annotations__", "__required_keys__", "__optional_keys__")
+    ):
+        return True
+    if not _DEFERS_ANNOTATIONS or not issubclass(type(annotation), type):
+        return False
+    for mark in ("__annotate_func__", "__required_keys__", "__optional_keys__"):
+        value = _class_member(annotation, mark)
+        if value is None or value is _MISSING:
+            return False
+    return True
+
+
+def _class_member(cls: type, name: str) -> object:
+    """``name``'s entry in ``cls``'s own namespace, or :data:`_MISSING` — found by iterating.
+
+    The namespace is taken through ``type``'s own ``__dict__`` member, so it is the class's own
+    exact ``dict`` behind its proxy whatever a metaclass answers for ``__dict__``, and it is read
+    through ``mappingproxy.items`` — as INTROSPECTION-SPEC §1's key reads a class namespace —
+    rather than probed by hashing: a key that is not an exact ``str`` is skipped and the rest are
+    matched by ``str``'s own equality, so no planted key's ``__hash__`` or ``__eq__`` runs.
+    """
+    for key, value in MappingProxyType.items(_TYPE_DICT.__get__(cls)):
+        if type(key) is str and key == name:
+            return value
+    return _MISSING
+
+
+def _stored_typed_dict_keys(cls: type) -> tuple[str, ...]:
+    """A ``TypedDict``'s declared keys where the interpreter defers annotations, unevaluated.
+
+    CPython 3.14 keeps no ``__annotations__`` in a ``TypedDict`` class's namespace: the first
+    read of the attribute runs the ``__annotate__`` function ``typing`` stores there, which
+    evaluates every class body's annotations again. Two things the class stores at creation
+    say the same without running anything. **Which keys**: ``__required_keys__`` and
+    ``__optional_keys__``, the two ``frozenset``\\ s every ``TypedDict`` class carries, whose
+    union is the declared key set — the set the class's ``__annotations__`` held on
+    3.10–3.13. **In what order**: neither set has one, while §4's citations and the
+    ``input``/``output`` tuples carry the order 3.10–3.13 read off ``__annotations__`` — each
+    base's keys, then the class's own, as ``typing`` merged them. That order is kept only in the
+    closure of the ``__annotate__`` function ``typing`` (or ``typing_extensions``) stores on
+    the class, as the ``bases`` it merges and the class body's own keys
+    (``own_checked_annotations``); :func:`_merged_key_order` reads it there, cell by cell,
+    from a function whose code object it recognises. Where that read finds anything else, or
+    a key set other than the stored one, the keys are sorted by code point instead: the same
+    keys, which canonicalization sorts again in UTF-16 code-unit order (IR-SPEC §6.2), so no
+    canonical byte depends on which order this gives.
+
+    The class's own namespace is read through ``type``'s own member and iterated
+    (:func:`_class_member`), never probed by hashing. Keys are admitted as the 3.10–3.13 read
+    admits them, ``str`` instances, tested by type (``issubclass(type(key), str)``) so that no
+    key's ``__class__`` is read, and compared and sorted through exact copies (``str.__str__``)
+    so that no key's own ``__eq__``, ``__hash__`` or ``__lt__`` runs.
+    """
+    stored: list[str] = []
+    for mark in ("__required_keys__", "__optional_keys__"):
+        keys = _class_member(cls, mark)
+        if type(keys) is not frozenset:
+            return ()
+        stored.extend(key for key in frozenset.__iter__(keys) if issubclass(type(key), str))
+    by_copy = {str.__str__(key): key for key in stored}
+    order = _merged_key_order(cls, depth=0, memo={})
+    if order is not None:
+        copies = [str.__str__(key) for key in order]
+        if len(copies) == len(by_copy) and all(copy in by_copy for copy in copies):
+            return tuple(order)
+    return tuple(by_copy[copy] for copy in sorted(by_copy))
+
+
+#: How many ``TypedDict`` bases deep :func:`_merged_key_order` follows a class's own bases.
+#: Far past any class a person writes; a deeper chain is sorted rather than walked.
+_MAX_TYPED_DICT_DEPTH: Final = 64
+
+
+def _merged_key_order(
+    cls: type, *, depth: int, memo: dict[int, list[str] | None]
+) -> list[str] | None:
+    """The class's keys in ``typing``'s merge order, from its ``__annotate__``'s closure.
+
+    ``None`` when the class's ``__annotate__`` does not run one of
+    :data:`_TYPED_DICT_ANNOTATE_CODES` — compared by code-object identity, which says the
+    function runs ``typing``'s (or ``typing_extensions``') code, not that its cells are the ones
+    that module made: a function built over that code object can hold an author's cells — or its
+    closure is not the cells that code names (``bases``, ``own_checked_annotations``) holding an
+    exact ``tuple`` and an exact ``dict``. Those type tests, and the comparison with the stored
+    key set that :func:`_stored_typed_dict_keys` makes of the result, are what keep the read
+    sound; reading a cell, a ``tuple`` and a ``dict``'s keys runs no code. Each base that is
+    itself a ``TypedDict`` class is read the same way and a base that is not one (``Generic``,
+    the ``TypedDict`` base class itself) contributes nothing, as in ``typing``'s merge. A class
+    is walked once per call (``memo``, keyed by ``id()``), so cells that name one class twice at
+    every level cost one visit each rather than a number of paths that doubles per level.
+    """
+    if id(cls) in memo:
+        return memo[id(cls)]
+    memo[id(cls)] = None  # a class met again on its own path gives no order
+    order = _merged_key_order_once(cls, depth=depth, memo=memo)
+    memo[id(cls)] = order
+    return order
+
+
+def _merged_key_order_once(
+    cls: type, *, depth: int, memo: dict[int, list[str] | None]
+) -> list[str] | None:
+    """:func:`_merged_key_order` for one class not yet in ``memo``."""
+    if depth > _MAX_TYPED_DICT_DEPTH:
+        return None
+    annotate = _class_member(cls, "__annotate_func__")
+    if type(annotate) is not types.FunctionType:
+        return None
+    code = annotate.__code__
+    if not any(code is known for known in _TYPED_DICT_ANNOTATE_CODES):
+        return None
+    closure = annotate.__closure__ or ()
+    cells = dict(zip(code.co_freevars, closure, strict=False))
+    bases = _cell_value(cells["bases"]) if "bases" in cells else _MISSING
+    own = (
+        _cell_value(cells["own_checked_annotations"])
+        if "own_checked_annotations" in cells
+        else _MISSING
     )
+    if type(bases) is not tuple or type(own) is not dict:
+        return None
+    merged: dict[str, str] = {}
+    for base in tuple.__iter__(bases):
+        if not issubclass(type(base), type):
+            return None
+        required = _class_member(base, "__required_keys__")
+        if required is None or required is _MISSING:
+            continue  # `Generic`, or the `TypedDict` base itself: no keys of its own
+        inherited = _merged_key_order(base, depth=depth + 1, memo=memo)
+        if inherited is None:
+            return None
+        for key in inherited:
+            merged.setdefault(str.__str__(key), key)
+    for key in dict.keys(own):
+        if issubclass(type(key), str):
+            merged.setdefault(str.__str__(key), key)
+    return list(merged.values())
+
+
+def _typed_dict_annotate_codes() -> tuple[types.CodeType, ...]:
+    """The code objects of the ``__annotate__`` functions ``typing`` and ``typing_extensions``
+    store on a ``TypedDict`` class — empty where annotations are not deferred.
+
+    Taken from one class each module makes here, at import, through its public functional
+    form with no keys (``TypedDict("…", {})``): no author's class is involved. Every class the
+    module makes stores a closure over this one code object; that a function runs it says whose
+    code it is, not whose cells it holds, which :func:`_merged_key_order` checks by type.
+    """
+    if not _DEFERS_ANNOTATIONS:
+        return ()
+    codes: list[types.CodeType] = []
+    makers: tuple[Any, ...] = (typing.TypedDict, typing_extensions.TypedDict)
+    for make in makers:
+        probe = make("_GebraKeyOrderProbe", {})
+        annotate = _class_member(probe, "__annotate_func__")
+        if type(annotate) is types.FunctionType and all(
+            annotate.__code__ is not known for known in codes
+        ):
+            codes.append(annotate.__code__)
+    return tuple(codes)
+
+
+#: See :func:`_typed_dict_annotate_codes`.
+_TYPED_DICT_ANNOTATE_CODES: Final[tuple[types.CodeType, ...]] = _typed_dict_annotate_codes()
 
 
 # ── The body walk ────────────────────────────────────────────────────────────────────────

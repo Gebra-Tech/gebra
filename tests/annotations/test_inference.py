@@ -930,6 +930,7 @@ socket.create_connection = _record("create_connection")
 # ── Phase A: the imports, with no substrate excused ──
 from gebra.annotations.inference import StateSchema, infer_node, read_node_source
 from tests.sample_workflows import sentinel_inference as si
+from tests.sample_workflows import sentinel_inference_deferred as sid
 from tests.sample_workflows import sentinel_inference_futures as sif
 
 assert "langgraph" not in sys.modules, sorted(sys.modules)
@@ -978,6 +979,21 @@ inspect.findsource = _record("inspect.findsource")
 linecache.getlines = _record("linecache.getlines")
 linecache.updatecache = _record("linecache.updatecache")
 typing.get_type_hints = _record("typing.get_type_hints")
+# CPython 3.14 (PEP 649/749): `annotationlib`'s three entry points — `get_annotations`,
+# `call_annotate_function` and `call_evaluate_function`, through which a read asks for VALUE,
+# FORWARDREF or STRING — and the two `inspect` names that read annotations, `get_annotations`
+# (the same function object, but `inspect` holds its own reference, so it is rebound there too)
+# and `signature`, raise for the whole of Phase B. A direct `__annotations__` read is the
+# function type's own getter, which nothing here can rebind: the recording fixtures below are
+# what catch that. `inspect` imported `annotationlib` above; on 3.10-3.13 `annotationlib` does not
+# exist, so nothing is armed here.
+annotationlib = sys.modules.get("annotationlib")
+if annotationlib is not None:
+    annotationlib.get_annotations = _record("annotationlib.get_annotations")
+    annotationlib.call_annotate_function = _record("annotationlib.call_annotate_function")
+    annotationlib.call_evaluate_function = _record("annotationlib.call_evaluate_function")
+    inspect.get_annotations = _record("inspect.get_annotations")
+    inspect.signature = _record("inspect.signature")
 
 schema = StateSchema.of(*si.FULL_STATE_SCHEMAS)
 inferred = 0
@@ -989,6 +1005,13 @@ for name, fixture in si.INFERENCE_FIXTURES.items():
 
 future = infer_node(sif.annotated_under_future_import, state_schema=StateSchema.of(*sif.FULL_STATE_SCHEMAS))
 assert future.contract.output == ("plan",)
+
+# Annotation expressions that record when they run (EX-33): on CPython 3.14 a function's are still
+# unevaluated here, and inference must leave them so; on every interpreter it adds no evaluation.
+evaluated_before = list(sid.evaluated.labels)
+for node in (sid.annotated_by_calls, sid.annotated_by_a_recorded_class, sid.annotated_by_a_recorded_model):
+    infer_node(node, state_schema=StateSchema.of(*sid.FULL_STATE_SCHEMAS))
+assert sid.evaluated.labels == evaluated_before, sid.evaluated.labels
 
 assert inferred == %d, inferred
 assert parses, "nothing was parsed, so the wrapper proved nothing"
@@ -1039,6 +1062,36 @@ _PROBES: Final[tuple[tuple[str, str, str], ...]] = (
         "__import__",
         "builtins.__import__ = _no_new_modules; __import__('this')\n",
         "__import__ loaded this",
+    ),
+)
+
+#: The five annotation-read raisers armed only where ``annotationlib`` exists (CPython 3.14): each
+#: probe calls the child's own raiser after the child's assertions, as the network probes do.
+_ANNOTATIONLIB_PROBES: Final[tuple[tuple[str, str, str], ...]] = (
+    (
+        "annotationlib.get_annotations",
+        "annotationlib.get_annotations(si.reads_a_typed_dict_projection)\n",
+        "annotationlib.get_annotations was reached",
+    ),
+    (
+        "annotationlib.call_annotate_function",
+        "annotationlib.call_annotate_function(si.reads_a_typed_dict_projection.__annotate__, 1)\n",
+        "annotationlib.call_annotate_function was reached",
+    ),
+    (
+        "annotationlib.call_evaluate_function",
+        "annotationlib.call_evaluate_function(lambda format: None, 1)\n",
+        "annotationlib.call_evaluate_function was reached",
+    ),
+    (
+        "inspect.get_annotations",
+        "inspect.get_annotations(si.reads_a_typed_dict_projection)\n",
+        "inspect.get_annotations was reached",
+    ),
+    (
+        "inspect.signature",
+        "inspect.signature(si.reads_a_typed_dict_projection)\n",
+        "inspect.signature was reached",
     ),
 )
 
@@ -1111,6 +1164,23 @@ def test_each_evaluation_raiser_is_armed(name: str, probe: str, expected: str) -
     therefore re-arms the one it is testing and calls it, which shows both that the raiser is a
     real one and that the child's prologue installs the same object.
     """
+    result = _run_guarded(probe)
+
+    assert result.returncode != 0
+    assert expected in result.stderr
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 14), reason="annotationlib exists from CPython 3.14 (PEP 649/749)"
+)
+@pytest.mark.parametrize(
+    ("name", "probe", "expected"),
+    _ANNOTATIONLIB_PROBES,
+    ids=[p[0] for p in _ANNOTATIONLIB_PROBES],
+)
+def test_each_annotationlib_raiser_is_armed(name: str, probe: str, expected: str) -> None:
+    """The control for the five annotation-read raisers the child arms on CPython 3.14: each is
+    still armed after the child's own assertions, and calling it fails the run."""
     result = _run_guarded(probe)
 
     assert result.returncode != 0

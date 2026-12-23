@@ -120,7 +120,14 @@ resolved out of `gebra.annotations` like the decorators.
 - **Shallow inference** (§4; DEC-08 pattern table) — `infer`, `infer_node`, `Inference`,
   `InferenceFinding`, `InferredKey`, `Pattern`, `DEFAULT_EFFECT`, `EFFECT_TAGS`,
   `NEVER_INFERRED`, `INFERENCE_SLOTS`, `read_node_source`, `SourceCache`, `SourceRule`,
-  `StateSchema`.
+  `StateSchema`. Additive (card EX-33, 2026-12-23): `Blocker` gains `deferred-annotation`, a
+  reason reported only where the interpreter defers annotations (CPython 3.14, PEP 649/749) — an
+  annotation the inference read leaves unread: an expression only evaluation turns into an
+  object, a name whose binding the read does not take (no scope of the annotate function holds
+  it, or the namespace that would is no exact `dict`), or a function that holds an
+  `__annotate__` that is not its own definition's; and there
+  `NodeSource.annotations` holds only the state parameter's and the return's annotations, an
+  unread one as a private marker object where 3.10–3.13 hold the interpreter's value.
 - **Per-slot precedence & the resolved contract** (§3) — `resolve`, `Resolution`,
   `ResolutionIssue`, `ResolutionRule`, `PRECEDENCE`, `IssueKind`, `Contribution`,
   `DefaultRule`, `ANNOTATION_SLOTS`, `AnnotationSlot`, `IDENTIFIER_SLOTS`, `TIER_SLOTS`,

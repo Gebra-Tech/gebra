@@ -3653,6 +3653,125 @@ new rows and the three guarded children that take them (`test_sidecar.py`'s, `te
 and `test_decorators.py`'s) fail there for that reason — never on a recorder (the card's
 evidence, `docs/plan/artifacts/EX-32/` in the maintainers' development-process repository).
 
+### EX-33 — annotations CPython 3.14 defers: which extraction path reads one, and which reads one first
+
+No extraction path is added. On CPython 3.14 (PEP 649/749) a function's annotation expressions
+run when its `__annotations__` is first read, and the interpreter keeps what that read evaluated;
+a `TypedDict` class keeps no `__annotations__` in its namespace. The paths below are every place
+`src/gebra` reads an annotation during an extraction, found by searching it for
+`__annotations__`, `__annotate__`, `get_type_hints`, `get_annotations`, `inspect.signature`,
+`model_fields` and `model_json_schema` — the matches outside extraction (the pytest plugin,
+`gebra.verify`, `gebra.report`, `gebra.testing`, `gebra.ir`) are no extraction path, and the
+digest path's `type(model).model_fields` (`gebra.extraction.digests`) reads the field names
+pydantic computed when the class was made, not an annotation (read from source, not measured) —
+plus LangGraph's drawing, which extraction takes when a cross-check is asked for and on the
+compiled-only path. For each, whether it can be the first reader of a deferred annotation — the
+first to make its expressions run — is measured with annotations that are calls recording the
+reader on the stack (`tests.sample_workflows.deferred_annotation_shapes`) or recording their label
+(`tests.sample_workflows.sentinel_inference_deferred`), on CPython 3.14.7 with each tested pair's
+pins (langgraph 1.0.10, 1.1.10, 1.2.22 and 1.3.0) and on the fifteen tested cells, where every
+annotation runs at `def` and no path can be a first reader:
+
+- *Inference's read of a node function's annotations*
+  (`gebra.annotations.inference._declared_annotations`, reached through
+  `gebra.extraction.contracts.resolve_level_node` for a node's innermost callable unless the node
+  is opaque, and through `gebra.extraction.lcel._read_body`, which reads a chain function's source
+  with `read_node_source`). **Not a reader of a deferred annotation:** where the function holds an
+  `__annotate__`, the state parameter's and the return's annotations are taken from the
+  definition's own AST — a name read as the binding its scope holds, through `dict.items` over
+  exact `dict`s, a closure cell's `cell_contents` and the module type's own `__dict__` member —
+  and `__annotations__` is not read, nor any `annotationlib` format or the annotate function
+  itself called. Held by `sentinel_inference_deferred`'s recording annotations:
+  `tests/annotations/test_deferred_annotations.py` infers each fixture and finds the ledger
+  unchanged on every interpreter, each recorder's control firing it in a fresh interpreter on
+  3.14 (the function's `__annotations__`, the `TypedDict`'s `__annotations__`, the pydantic
+  model's stored `__annotate__`); `tests/annotations/test_inference.py`'s guarded child infers
+  them under the armed evaluators — on 3.14 with `annotationlib.get_annotations`,
+  `call_annotate_function` and `call_evaluate_function`, and `inspect`'s own `get_annotations`
+  and `signature`, raising too, each with its own control — and asserts the ledger unchanged (a
+  direct `__annotations__` read, the function type's own getter, is caught by the ledger alone);
+  on 3.14 only, a module written at test time whose raising expression records before it raises
+  is inferred whole, the ledger staying empty and nothing raised, its control recording and
+  raising from a plain read.
+  The read's own guards each have a recording fixture and an armed control on 3.14 — an
+  `__annotate__` that is no function, a class-namespace cell holding a mapping of another type, a
+  module whose PEP 562 `__getattr__` records, a `str`-subclass key planted in a module's globals
+  and in a class body, a globals mapping that is a `dict` subclass, a code object whose
+  `co_filename` is a `str` subclass — and its rules run over a scope built by hand on every tested
+  interpreter. An attribute chain of 1,200 links is walked without recursion and left unread, the
+  outcome its test asserts — it has no recording fixture (an earlier draft of this change walked
+  the chain recursively and raised `RecursionError` on it, measured outside the suite). On the LCEL
+  path the `chain` shape records no evaluation on 3.14, where the library as found evaluated its
+  function's annotations from this read; a chain over a function naming names that do not exist
+  (DEC-51 §5 row 20's shape) extracts to a document on 3.14 instead of ending with `NameError`.
+- *Inference's read of a `TypedDict` projection's keys*
+  (`gebra.annotations.inference._projection_keys`). **Not a reader of a deferred annotation:** a
+  class body's annotations run when `typing` creates the class, on 3.14 as before, and the read
+  takes the keys from `__required_keys__` and `__optional_keys__` and their order from the
+  closure of the `__annotate__` `typing` or `typing_extensions` stores (its code object
+  recognised, its cells checked by type, the result checked against the stored key set) — never
+  from `__annotations__`, which on 3.14 runs the class body again (measured for a `TypedDict`
+  with no `TypedDict` base of its own; that each base's body runs again is read from `typing`'s
+  source). On 3.14 each class namespace is taken through `type`'s own `__dict__` member and
+  iterated, never probed by hashing: a class and its base whose namespaces hold keys hashing as
+  the names read, whose `__eq__` and `__hash__` record, are inferred with nothing recorded, the
+  control's hash probe recording. Held also by `RecordedReads`, whose class body records:
+  inferring a node annotated with it adds no record on any interpreter. The hashing probes the
+  read makes as found — `MappingProxyType.get` of `__annotations__` and, on 3.10–3.13, of the two
+  key sets, on the namespace the class's own attribute access gives — are left as found; a
+  planted key whose `__eq__` raises there leaves `gebra.extract()` as raised, DEC-51 §3.1's
+  outcome, and no record names another (read from source, not measured: no catch sits between
+  those probes and `gebra.extract()`).
+- *Inference's read of a pydantic projection's fields* (`model_fields`, read as before). **Not a
+  first reader in the shape measured:** the model's annotations ran when pydantic created the
+  class (the `pydantic-field` record at import, on every interpreter), and inferring a node
+  annotated with `RecordedPydantic` adds no record.
+- *The routing reader* (`gebra.extraction.routing.declared_return_hint`: the plain
+  `__annotations__` read of the routing callable's innermost function, then
+  `typing.get_type_hints()` only where a string or forward reference remains — INTROSPECTION-SPEC
+  §6). **The first reader in one case measured, and not in the others.** A router with a
+  `path_map`, one declared by its `Literal` hint, a `RunnableLambda` router, a callable-object
+  router, and a function node declaring `destinations=` or a `Command[Literal[...]]` hint each
+  have their annotations run by LangGraph while the graph is built (`add_node`; for a router, the
+  `RunnableCallable` it becomes or, for a `RunnableLambda` router, the branch's input-schema
+  read), so the routing reader reads them already evaluated. A node bound to a `RunnableLambda`
+  that declares `destinations=` is the exception: LangGraph reads no hint of the wrapped function,
+  and the routing reader's `__annotations__` read is the first to run its annotation expressions —
+  on the builder path and on the compiled path alone, on all four lines, the same on the library
+  as found — in the annotations' own scope (a name only the enclosing function binds resolves,
+  and the hint is read, not degraded); an expression that fails is degraded to
+  `router-hint-unevaluable` and the extraction completes. DEC-51 §3.7 names that pair of
+  sentences (§6's read, rule 3's first half) on CPython 3.14 and leaves it unruled; this card files
+  it as a WA-03 note (PD-133) and does not settle it. Held by
+  `tests/extraction/test_deferred_annotation_readers.py` over `deferred_annotation_shapes`: one
+  test per shape crediting each evaluation to its reader and phase, the compiled path alone, the
+  scope the first read evaluates in and, on 3.14 only, a first read that fails, which degrades;
+  every body there raises `SentinelExecutedError`, and each test asserts `TRIPPED` empty. The
+  string hint the routing reader evaluates with `typing.get_type_hints()` (row B5 of
+  `tests/extraction/test_cross_check_on_request.py`) is evaluated in `annotationlib.evaluate` on
+  3.14 and `typing._evaluate` before it; the test pins the frame per interpreter.
+- *The state reading* (`gebra.extraction.state`) reads `builder.channels`, `builder.schemas`,
+  `managed` and the defaults' `model_fields` and dataclass fields — what LangGraph computed when
+  `StateGraph(S)` read the schema's hints. **Not a first reader in the shape measured:** the
+  `recorded-state` shape's schema records when its class is made, and on 3.14 again while
+  `StateGraph(S)` reads its hints (LangGraph's `_get_channels`), and never during extraction.
+- *A tool's `args_schema`*, read through `model_json_schema()` (`gebra.extraction.contracts`).
+  **Not a first reader in the shape measured:** the `tool-args` shape's model records when
+  pydantic makes the class, on every interpreter, and never while the graph is built or
+  extracted. Whether pydantic evaluates anything there for a model it left incomplete (a forward
+  reference it could not resolve when the class was made) is read from its source, not measured.
+- *LangGraph's drawing* — the cross-check asked for (`cross_check=True`) and the compiled-only
+  path, where the drawing is the only surface. **Not a first reader in the shapes measured, and
+  for this reason:** the gate admits only nodes LangGraph built, and LangGraph evaluated those
+  nodes' annotations when it built them (measured for function nodes, routers and the
+  `RunnableCallable` a hand-built `Pregel`'s node becomes); a node kind whose function LangGraph
+  left unevaluated — a `RunnableLambda`, measured — has its drawing declined, as the gate declines
+  every bound object of a class LangGraph does not define (route 9, DEC-44 §3.2; read from
+  source). So each graph shape above, extracted again with the cross-check asked for, records no
+  evaluation while the drawing is taken (the function-node shape's) or declined, and a builderless
+  `Pregel` records none during extraction; what the drawing would do with an annotation still
+  unevaluated was never met.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

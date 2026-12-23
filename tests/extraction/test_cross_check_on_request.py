@@ -32,6 +32,7 @@ child's ``BODIES`` and raises; the report carries it, asserted empty.
 from __future__ import annotations
 
 import json
+import sys
 from typing import Any
 
 import pytest
@@ -44,6 +45,13 @@ from tests.sample_workflows import cross_check_shapes as xs
 
 #: The pinned langgraph line this environment installs (1.0, 1.1, 1.2 or 1.3).
 LINE = substrate.LANGGRAPH_VERSION[:2]
+
+#: Row B5's one pair: the frame in which the routing reader's `typing.get_type_hints()`
+#: evaluates the router's string return hint — `typing._evaluate` through CPython 3.13, and on
+#: 3.14, where `typing` hands forward references to PEP 649's `annotationlib`,
+#: `annotationlib.evaluate` (`ForwardRef.evaluate`). Measured on the four pinned lines with
+#: CPython 3.14.7 (EX-33); the read and its evaluation are the same on both.
+HINT_FRAME = "annotationlib:evaluate" if sys.version_info >= (3, 14) else "typing:_evaluate"
 
 _PRELUDE = "import tests.sample_workflows.cross_check_shapes as xs\nxs_built = xs.build()\n"
 _PROBE = "import json as _json\nprint('XC-REPORT ' + _json.dumps(xs.run(xs_built)))\n"
@@ -578,7 +586,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
             }
         ),
-        "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        "B5": frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         "T": frozenset(),
     },
     (1, 1): {
@@ -597,7 +605,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
             }
         ),
-        "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        "B5": frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         "T": frozenset(),
     },
     (1, 2): {
@@ -616,7 +624,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
             }
         ),
-        "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        "B5": frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         "T": frozenset(),
     },
     (1, 3): {
@@ -635,7 +643,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
                 ("ClassLiar.__class__", "gebra.extraction.contracts:_followable"),
             }
         ),
-        "B5": frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+        "B5": frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         "T": frozenset(),
     },
 }
@@ -1240,7 +1248,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B5": (
             "performed",
-            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+            frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
@@ -1294,7 +1302,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B5": (
             "performed",
-            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+            frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
@@ -1351,7 +1359,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B5": (
             "performed",
-            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+            frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         ),
         "T": ("declined: the subgraph at 'sub' is a tests:TruthChild,", frozenset()),
         "S-step": ("declined: the subgraph at 'held' is a tests:HeldChild,", frozenset()),
@@ -1408,7 +1416,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         ),
         "B5": (
             "performed",
-            frozenset({("an annotation expression evaluated", "typing:_evaluate")}),
+            frozenset({("an annotation expression evaluated", HINT_FRAME)}),
         ),
         "S-assign": ("declined: the compiled graph binds, at the node", frozenset()),
         "S-author": ("declined: the compiled graph binds, at the node", frozenset()),

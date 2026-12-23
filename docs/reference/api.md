@@ -5733,6 +5733,7 @@ class Blocker(str, Enum):
     NO_STATE_PARAMETER = "no-state-parameter"
     NO_ANNOTATION = "no-annotation"
     STRING_ANNOTATION = "string-annotation"
+    DEFERRED_ANNOTATION = "deferred-annotation"
     STATE_SCHEMA_UNKNOWN = "state-schema-unknown"
     FULL_STATE_ANNOTATION = "full-state-annotation"
     NOT_A_PROJECTION = "not-a-projection"
@@ -5857,7 +5858,7 @@ Total: `read_node_source()` has no failure mode, because every way of not having
 
 - `rule` — Whether the definition was read, and if not, why.
 - `definition` — The located `def`/`async def`/`lambda` node, or `None`.
-- `annotations` — The callable's own `__annotations__`, as the interpreter recorded them at `def` time. Values are whatever was written — a class, a typing form, or a `str` under `from __future__ import annotations`, which §4's no-evaluation rule leaves unresolved.
+- `annotations` — The callable's own `__annotations__`, as the interpreter recorded them at `def` time. Values are whatever was written — a class, a typing form, or a `str` under `from __future__ import annotations`, which §4's no-evaluation rule leaves unresolved. Where the interpreter defers annotations instead (CPython 3.14, PEP 649/749) and the function holds an `__annotate__`, only the two annotations §4's patterns read are recorded — the state parameter's and the return's — each read from the definition's own AST without evaluating it (see `_deferred_annotations()`): a name's binding, a module attribute or a literal as the object, and anything else as a marker that it was left unread.
 - `bound` — Whether the callable is a bound method, whose first AST parameter is the `self`/`cls` §4 says to look past.
 - `detail` — Where the reader got to — the file, the line, the code object's name — as JSON data, so it can ride a warning's `detail`.
 

@@ -886,6 +886,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Shallow inference reads the annotations CPython 3.14 defers, and evaluates none of them**
+  (card EX-33; PD-078; ANNOTATION-API-SPEC §4; INTROSPECTION-SPEC §1 rule 3 as DEC-51 §3.7
+  states it). On CPython 3.14 (PEP 649/749) a `TypedDict` class keeps no `__annotations__` in its
+  namespace, and a function's annotation expressions run when its `__annotations__` is first
+  read. So the two §4 patterns that read annotations — input (a), a projection's declared keys,
+  and output (b), a `TypedDict` return annotation's keys — found no keys for a `TypedDict` on
+  3.14, the inferred contracts differed from 3.10–3.13 (the `annotations-resolved` conformance
+  digest moved), and inference's read of a node function's annotations ran their expressions
+  inside `gebra.extract()` — the LCEL stitcher's read of a chain function's source too, so a chain
+  over a function naming a name that does not exist ended with `NameError`. Inference now reads a
+  function that holds an `__annotate__` without running it: the state parameter's and the return's
+  annotations are taken from the definition's own source, a name as the binding the annotation's
+  scope holds (the class body, a closure cell, the module's globals, the builtins), a module
+  attribute from that module's own namespace and a literal as its value; any other expression — a
+  call, a subscript, an operator, a name nothing binds — is left unread and named by a new reason,
+  `deferred-annotation`, in the `contract-defaulted` record's `why`. On 3.14 a `TypedDict`'s keys
+  are read from its `__required_keys__` and `__optional_keys__`, in the order `typing` merged them,
+  or sorted where that order cannot be read. Measured on CPython 3.14.7 with each tested pair's
+  pins: every fixture of the §4 table infers the keys it infers on 3.13, and the fixtures whose
+  annotations record or raise when evaluated show none of them run by inference. What 3.14 cannot
+  match is an annotation only evaluation reads: a node whose annotation 3.10–3.13 evaluated at
+  `def` from such an expression — a call returning a `TypedDict`, say — infers on 3.14 without it,
+  so its inferred `input`/`output`, its D-011 default (`effect: [write]` on 3.10–3.13 and
+  `pure: true` on 3.14 for a node whose only write evidence was such a return annotation) and its
+  document's `graph_version` can differ from 3.13's; and on 3.14 the `contract-defaulted` record's
+  `why` names `deferred-annotation` where an annotation inference consults — the return's, and the
+  state parameter's while `input` is open — is an expression the read leaves unread: an ordinary
+  `-> dict[str, Any]` among them, for which 3.13 names `not-a-projection`. Tests hold the keys, the
+  default and that `why` on each interpreter. On CPython 3.10–3.13 nothing changes — every digest,
+  conformance, round-trip and drift golden is byte-identical, and the tests holding them pass on
+  the fifteen tested cells — and Python 3.14 stays outside the tested matrix until its extension
+  (VERSION-COMPAT §4). Not changed here, and recorded in the never-invokes audit: on 3.14 the
+  routing reader is still the first to evaluate the annotations of a function wrapped by a
+  `RunnableLambda` bound to a node that declares `destinations=`, a case LangGraph does not
+  evaluate while building the graph.
+
 - **A graph compiled with `checkpointer=True` is no longer taken for one holding a user-defined
   checkpointer** (card EX-34; PD-081; INTROSPECTION-SPEC §1 rule 3 as DEC-44 §3.3 states it).
   The compiled path's drawing gate let a `checkpointer` that is `None` or `False` through and

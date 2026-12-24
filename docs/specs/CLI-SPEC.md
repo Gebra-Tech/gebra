@@ -1343,6 +1343,100 @@ lineage and the freshness audit record it as a format migration"; DEC-39 §4 has
 descend into each mounted graph's level, so two 1.2 documents that differ only inside one are
 classified, never refused as a coverage defect (PD-104 §3.2 measured that refusal).
 
+**CLI-26 (an exception the workflow's own code raises during extraction) — landed 2026-12-24**, a
+post-final landing note under §6 item 3 of the promotion record (a card plus a note here; no
+contract of this document moves — at the two calls below, an exception that is neither an interrupt
+nor a typed refusal is now handed to the shell's crash report, §3.4's exit `2`). **What moved.**
+typer's own `main`, as the shell runs it, returns the code of any `typer.Exit` it meets, so a
+`typer.Exit` raised inside a read extraction makes of the workflow's own object — a chain step's
+tool `func`, a `__subclasshook__` asked about the root's type during the dispatch's check — made
+`gebra verify` (with `--strict` and `--format json` too), `gebra snapshot` and
+`gebra diff --exit-code` on either side exit with that exit's own code: `0` with nothing on either
+stream and nothing stored for `Exit(0)`, against §3.4's "must never be reported as a clean run"
+(DEC-51 §3.10 measured it for `verify`, `--strict` and `gebra snapshot`, and this card's census
+probe of the tree as found for every verb named here; DEC-51 §4 left it to a CLI card, this one).
+`gebra.cli.resolve` now re-raises every exception out of its two calls that hand the object to
+extraction — the dispatch's `classify` (made without `--call`) and `extract()` — that is neither an
+`ExtractionError` nor one of the classes below, as an `ExtractionCrash` raised `from` it, which no
+typer, click or verb handler takes: it reaches the shell's crash branch — exit `2`, the traceback
+(naming the exception's class) and the invitation, nothing on stdout, nothing stored. An ordinary
+exception there was that crash before and still is, but for the shapes named below whose own code
+makes the report fail, one of which this card moved; its report now also carries the resolver's line
+naming the class. **What stayed.** The shell's `main`, so typer's own `Exit(0)` for `--help` keeps
+its meaning; a usage error; a typed refusal; an interrupt (`130`, a `KeyboardInterrupt` raised
+inside either call included); the import, the attribute read and `--call`, which refused
+`typer.Exit` typed as an `Exception` already ("no verdict was reached", stage `input`); and
+`gebra.extract()` itself, which gives what it gave (DEC-51 §3.1). **For this document's owner** —
+what this document does not say, measured and left as found (`tests/cli/test_author_exit.py`): a
+`KeyboardInterrupt` raised by the workflow's own code is exit `130`, as a SIGINT is; an exception of
+typer's usage-error family raised by it is reported as a usage error, and the CLI's own `Refusal`,
+`UsageFailure` and `OutputError` as each is, exit `2`; an `ExtractionError` raised by it is
+extraction's typed refusal — at the CLI's own `classify`, with the `unsupported-object` reason, the
+input stage's "not a workflow object", naming the stock object handed in. The crash report renders
+the exception as it rendered every exception it reported, an author's `typer.Exit` now among them,
+and the rendering runs any code of the exception's own (DEC-51 §3.12). The shell calls
+`traceback.print_exc()`; which package renders behind that call, and with which reads, is the
+environment's, not gebra's. Measured with a `typer.Exit` that records what is read of it, on CPython
+3.10.20, 3.11.15, 3.12.13, 3.13.3 and 3.13.18: on the four later ones the standard library's
+`traceback` renders it; on 3.10.20 the `exceptiongroup` backport (1.3.1) does, which puts its own
+functions in the place of `traceback.TracebackException`'s when it is imported there over the
+interpreter's own `sys.excepthook` — `gebra.extraction` imports langgraph, and through it anyio,
+which imports the backport — and replaces none on the other four (measured with a copy of it
+imported). Under a workflow module that sets a hook of its own before that import, the standard
+library's `traceback` renders on 3.10.20 too (measured). On all five the rendering runs the
+exception's own `__str__` once and no `__repr__`, reads its `__traceback__`, `__notes__` (through
+its `__getattr__` where it carries none), `__suppress_context__`, `__cause__`, `__context__` and
+`__class__` through its own attribute access, and its class's `__qualname__` and `__module__`
+through the class's metaclass; on all but 3.13.18 it also runs the exception's `__bool__`, three
+times. On the tree as found typer's `main` read its `exit_code` alone. §0.5 item 1 has the CLI call
+nothing on its own initiative beyond the import — "The one case where the CLI calls a user object at
+all is the explicit `--call` opt-in of §2.4" — and these are calls of the author's exception's own
+methods that the crash branch makes without `--call`, as it made them for every exception it
+rendered before this card. For some classes the rendering also runs code of another object, before
+this card as after it (measured on both trees, each as the cause of an exception that reached the
+crash branch): for an `AttributeError` carrying a `name`, a `dir()` of the object it carries as
+`obj`, on all five but 3.11.15; and, on 3.12.13, 3.13.3 and 3.13.18, for a `NameError` carrying a
+`name`, a read of that name on the failing frame's `self`, and for an `ImportError` carrying
+`name_from`, an import of the module it names and a `dir()` of it, which runs that module's own
+`__dir__`. Where code of the exception's own raises under the rendering and the renderer does not
+absorb it, the crash report fails with it: measured on all five with an exception whose own
+`__getattribute__` raises a `RuntimeError` when its `__cause__` is read, `traceback.print_exc()`
+raises inside the shell's crash branch and the process ends on the interpreter's uncaught-exception
+status `1` — the code §3.1 gives a failing gate — with no invitation; so for an ordinary exception
+before this card and after it, and now for an author's `typer.Exit(0)`, which exited `0` before. A
+`SystemExit` raised in that read ends the process on its own code instead, `0` included, with
+nothing printed — measured on all five for `SystemExit(0)`: an ordinary exception's on both trees,
+and an author's `typer.Exit`'s after this card, where before it typer returned that `Exit`'s own
+code and no such read was made — so an author's `Exit(3)` of that shape, exit `3` before this card,
+ends on `0` after it. What breaks the report differs by renderer (each measured): a `__bool__` that
+raises gives the same `1`, or `0` for `SystemExit(0)`, on all but 3.13.18, which does not run it and
+prints the report; a `RuntimeError` out of a read of `__notes__` breaks it on 3.10.20 alone, and a
+`SystemExit(0)` out of it on all five; out of `__str__`, neither breaks it, on any; and a
+`SystemExit(0)` out of a read of the class's `__qualname__` or `__module__` ends the process on `0`
+on all five, but with other lines already on stderr on 3.10.20, 3.11.15 and 3.12.13, whose renderers
+make that read in `format_exception_only`. A failure that is no `SystemExit` is left uncaught, with
+the author's exception in its chain, and the interpreter's report of it — through `sys.excepthook`,
+on 3.10.20 the backport's, which fails on it as well ("Error in sys.excepthook") — runs code of the
+exception's own again: measured for a `RuntimeError` out of that `__cause__` read, the rendering's
+reads and calls over again up to the raising one on 3.10.20, 3.13.3 and 3.13.18, and a read of
+`__notes__` on 3.11.15 and 3.12.13; then, on all five, a read of its `print_file_and_line`, one of
+its class's `__module__` and a call of its own `__str__` as the exception's line is written. Where
+the workflow's module has put a `sys.excepthook` of its own in place at its import, the interpreter
+runs that hook instead, the workflow's own code: measured on all five with a hook that records
+itself, under which none of the exception's code ran. Of the ordinary exceptions measured, one
+changed its exit with this card: where its own `__getattribute__` raises when its `__traceback__` is
+read, the run gave the crash report, exit `2`, on 3.10.20 and 3.11.15, whose `print_exc()` makes no
+such read of the exception it prints, and failed so on the other three; it now fails so on all five
+— `1`, or `0` for `SystemExit(0)` — since the report prints that exception as the
+`ExtractionCrash`'s cause, and each renderer reads a cause's `__traceback__`. Two more for the
+owner: the report's invitation to file the crash is printed for an exception the workflow's own code
+raised as for any other; and §3.4 has an unhandled exception "reported as a tool error", while the
+shell's crash branch, which these cases now reach, writes no stage and no report on any format
+(§5.5) — as it did for every crash before. The pytest plugin, whose flags §0.4 leaves to TE-07 and
+whose outcomes this document does not state, is unchanged; its outcomes under pytest's own outcome
+exceptions raised inside a read are measured and pinned as found by
+`tests/plugin/test_outcome_exceptions.py`.
+
 ---
 
 ## Appendix A — the consolidated flag table

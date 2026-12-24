@@ -925,6 +925,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An author's `typer.Exit` raised while gebra reads the workflow is handed to the crash report,
+  where typer used to return its code** (card CLI-26; CLI-SPEC §3.4; DEC-51 §3.10, §4). typer's own
+  `main`, as the CLI runs it, returns the code of any `typer.Exit` it meets, so a `typer.Exit`
+  raised inside a read extraction makes — the `func` read of a tool held as a chain step (measured
+  with the tool's own `__getattribute__`), a `__subclasshook__` asked about the root's type during
+  the dispatch's check — made `gebra verify` (with `--strict` and `--format json` too), `gebra
+  snapshot` and `gebra diff --exit-code` on either side exit with that exit's own code: `0` with
+  nothing on either stream and nothing stored for `Exit(0)`, `3` for `Exit(3)` (measured on the
+  library before this change at both reads, every verb above; DEC-51 §3.10 records the same exits
+  for `gebra verify` at the `func` read on the released wheels `0.0.1` to `0.2.0`). Now the CLI's
+  resolver re-raises every exception out of its two calls that hand the object to extraction — the
+  dispatch's `classify` (made without `--call`) and `gebra.extract()` — that is neither an
+  `ExtractionError` nor one of the classes kept below, as a `gebra.cli.resolve.ExtractionCrash`
+  raised from it, which reaches CLI-SPEC §3.4's crash report: exit `2`, the traceback naming the
+  exception's class, the invitation to report it, nothing on stdout and nothing stored. An ordinary
+  exception there — and one of gebra's own classes with no typed report at those calls, `StoreError`
+  measured — was such a crash before and still is, but for the shapes named below whose own code
+  makes printing fail, one of which this change moved; its report gains the resolver's line naming
+  the class. The report prints the exception with `traceback.print_exc()`, which never happened to
+  an author's `typer.Exit` before (typer's `main` read its `exit_code` and returned it), and
+  printing it runs code of that exception's own, as of any other. Which package renders behind that
+  call, and with which reads, is the environment's, not gebra's. Measured: the standard library's
+  `traceback` on CPython 3.11.15, 3.12.13, 3.13.3 and 3.13.18, and on 3.10.20 the `exceptiongroup`
+  backport, which puts its own functions in the place of `traceback.TracebackException`'s when it is
+  imported there over the interpreter's own `sys.excepthook` — importing langgraph imports it,
+  through anyio; under a workflow module that sets a hook of its own before that import, the
+  standard library's renders on 3.10.20 too. On all five the exception's `__str__` runs once and its
+  `__repr__` does not, and its `__notes__`, `__cause__`, `__context__`, `__class__` and more are
+  read through its own attribute access; its `__bool__` runs on all but 3.13.18 — CLI-SPEC §7's
+  CLI-26 note lists them all. Where such code raises and the renderer does not absorb it (a raising
+  `__str__` it absorbs), printing fails with it: measured on all five with an exception whose own
+  `__getattribute__` raises when its `__cause__` is read, the process ends on the interpreter's
+  uncaught-exception status `1` for a `RuntimeError`, and on `0` with nothing printed for
+  `SystemExit(0)` — so for an ordinary exception before and after this change, and now for an
+  author's `typer.Exit`, which before exited with its own code: measured, an `Exit(0)` exited `0`
+  and now ends on `1`, or on `0` for `SystemExit(0)`, and an `Exit(3)` whose `__cause__` read raises
+  `SystemExit(0)` exited `3` and now ends on `0`. Of the ordinary exceptions measured, one changed
+  its exit with this change: where its own `__getattribute__` raises when its `__traceback__` is
+  read, the run gave the crash report, exit `2`, on CPython 3.10.20 and 3.11.15, whose `print_exc()`
+  makes no such read of the exception it prints; there too it now ends on `1`, or on `0` for
+  `SystemExit(0)`, as it did and does on the other three, because the report prints that exception
+  as the cause of the resolver's own. Unchanged, each pinned by `tests/cli/test_author_exit.py`:
+  `gebra --help` (typer's own `Exit(0)`), a usage error and a typed refusal; a `KeyboardInterrupt`
+  raised inside either call (exit `130`, nothing printed); a `typer.Exit` raised while the module is
+  imported, while the attribute is read or by the `--call` call — the typed refusal "no verdict was
+  reached (stage: input)" it already was; and, measured and kept as found because CLI-SPEC does not
+  say what they should give, an exception of typer's usage-error family raised by the workflow's
+  code (a usage error), an `ExtractionError` (extraction's refusal — at the CLI's own `classify`
+  with the `unsupported-object` reason, the input stage's "not a workflow object", naming the stock
+  chain handed in), and the CLI's own `Refusal`, `UsageFailure` and `OutputError` (each one's
+  report, exit `2`). `gebra.extract()` gives what it gave, and the pytest plugin is unchanged:
+  measured and pinned as found by `tests/plugin/test_outcome_exceptions.py`, pytest's own outcome
+  exceptions raised inside a read skip (`pytest.skip`) or xfail (`pytest.xfail`) every property item
+  of the target, the session exiting `0`, and `pytest.exit` ends the whole session with the code it
+  carries.
+
 - **The state reading no longer runs methods of a `str`-subclass state key's or a `dict`-subclass
   `builder.channels` mapping's own class** (card EX-40; PD-089 §2; DEC-46 §3.10; DEC-50 §3.3 and
   §3.9; PD-135). Reading the state schema, `gebra.extract()` hashed each state key, compared it,

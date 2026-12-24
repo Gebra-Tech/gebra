@@ -1534,7 +1534,6 @@ UNREADABLE: dict[str, tuple[Callable[[], Any], type[Exception]]] = {
     "two-node-names-of-one-form": (_names_of_one_form, ValueError),
     "an-edge-end-of-no-string": (_edge_end_of_no_string, TypeError),
     "a-branch-name-of-no-string": (_branch_name_of_no_string, TypeError),
-    "a-channel-of-no-string": (_channel_of_no_string, TypeError),
     "a-retry-policy-of-half-an-attempt": (_policy_of_half_an_attempt, ValueError),
 }
 
@@ -1554,6 +1553,32 @@ def test_what_reading_a_child_raises_is_raised_for_its_parent(name: str, path: s
         _extract(_around(child), path)
     assert type(mounted.value) is type(alone.value)
     assert not isinstance(mounted.value, ExtractionError)
+
+
+@BOTH_PATHS
+def test_a_childs_channel_of_no_string_is_recorded_at_its_level(path: str) -> None:
+    """A mounted graph whose builder holds a channel key that is no ``str`` — which raised
+    ``TypeError`` out of ``gebra.extract()``, alone and mounted, until EX-40 — extracts: DEC-50
+    §3.9's channel half, at the child's level as at the top level. The key has no entry in the
+    child's Σ, and one ``state-key-not-a-string`` names its type, placed at the level ``sub``;
+    extracted alone the builder gives the same record with no level."""
+    child = _channel_of_no_string()
+
+    alone = extract(child.builder)
+    mounted = _extract(_around(child), path)
+
+    (top,) = [w for w in alone.warnings if w.detail.get("construct") == "state-key-not-a-string"]
+    assert top.detail["location"] == {"mapping": "builder.channels", "key_type": "builtins:int"}
+    assert "level" not in top.detail
+    (record,) = [
+        w for w in mounted.warnings if w.detail.get("construct") == "state-key-not-a-string"
+    ]
+    assert record.detail["location"] == top.detail["location"]
+    assert record.detail["level"] == "sub"
+    assert record.message == f"{top.message} (in the graph that node `sub` mounts)"
+    (carrier,) = [node for node in mounted.ir.nodes if node.id == "sub"]
+    assert carrier.subgraph is not None
+    assert alone.ir.state is not None and carrier.subgraph.state == alone.ir.state
 
 
 @BOTH_PATHS

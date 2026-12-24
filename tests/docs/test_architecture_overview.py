@@ -488,6 +488,19 @@ def test_the_page_states_the_never_invokes_boundary_and_its_concessions(page: st
     )
     assert "and iterates the mapping it returns" in section
     assert "gebra's own reads reach an author's objects too" in section
+    # EX-40: the state reading's reads of the builder's mappings and keys, and what stays open.
+    assert (
+        "The state reading reads each state key that is a `str` as an exact copy of its"
+        " characters, and a `builder.channels` mapping that is a `dict` through `dict.items`"
+        " itself" in section
+    )
+    assert (
+        "a `builder.channels` mapping that is no `dict` at all is still read through its own"
+        " `items()`, after an `isinstance` test that reads its `__class__`, and so is a"
+        " `builder.schemas` mapping of any type, a `dict` subclass included, with a schema's"
+        " members held as one read through their own iteration" in section
+    )
+    assert "a builder mapping that is a `dict` through `dict.items` itself" not in section
     assert "tests/never_invokes_audit.md" in section
     assert "measured so far — a list, not a census" in section
     assert "its §1 and §4 entries record the reads of gebra's own" in section

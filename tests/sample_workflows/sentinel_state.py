@@ -39,6 +39,7 @@ from pydantic._internal._model_construction import ModelMetaclass
 # `NotRequired` is stdlib only from 3.11 and this package's floor is 3.10 (`requires-python`),
 # so the fixture imports it from the back-port — which pydantic pins, so it is always present.
 from typing_extensions import NotRequired
+from typing_extensions import TypedDict as TypedDictExt
 
 from gebra.extraction.state import UNREPRESENTABLE_REDUCER, UNREPRESENTABLE_TYPE
 from gebra.ir.models import StateField
@@ -501,6 +502,226 @@ CollidingKeys = TypedDict(
 )
 
 
+# ── EX-40: the Σ reading's reads of the builder's mappings and keys (DEC-46 §3.10; PD-089) ──
+
+
+class _Switch:
+    """Whether the keys and mappings below trip — an object, so a census that empties a module's
+    upper-case lists cannot reset it."""
+
+    on = False
+
+
+#: Arms :class:`TrippingKey`, :class:`TrippingForeign` and :class:`TrippingDict`. Off while a
+#: builder is built — the substrate hashes and compares the keys it files, as it must — and turned
+#: on by the guarded child once every builder exists, so what trips after that is extraction's.
+KEYS_ARMED = _Switch()
+
+
+def _key_trip(owner: str, hook: str) -> None:
+    """Trip when armed: record, then raise (:func:`_trip`); otherwise let the hook delegate."""
+    if KEYS_ARMED.on:
+        _trip(f"{owner}.{hook} ran")
+
+
+class TrippingKey(str):
+    """A ``str``-subclass state key every one of whose own methods trips once armed (EX-40).
+
+    The hooks a hashing probe, a comparison, a rendering, an encoding or an iteration of the key
+    would run, and its attribute access. Unarmed, each delegates to ``str``'s own.
+    """
+
+    def __hash__(self) -> int:
+        _key_trip("TrippingKey", "__hash__")
+        return str.__hash__(self)
+
+    def __eq__(self, other: object) -> bool:
+        _key_trip("TrippingKey", "__eq__")
+        return str.__eq__(self, other)
+
+    def __ne__(self, other: object) -> bool:
+        _key_trip("TrippingKey", "__ne__")
+        return str.__ne__(self, other)
+
+    def __lt__(self, other: str) -> bool:
+        _key_trip("TrippingKey", "__lt__")
+        return str.__lt__(self, other)
+
+    def __repr__(self) -> str:
+        _key_trip("TrippingKey", "__repr__")
+        return str.__repr__(self)
+
+    def __str__(self) -> str:
+        _key_trip("TrippingKey", "__str__")
+        return str.__str__(self)
+
+    def __format__(self, spec: str) -> str:
+        _key_trip("TrippingKey", "__format__")
+        return str.__format__(self, spec)
+
+    def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+        _key_trip("TrippingKey", "encode")
+        return str.encode(self, encoding, errors)
+
+    def __len__(self) -> int:
+        _key_trip("TrippingKey", "__len__")
+        return str.__len__(self)
+
+    def __iter__(self) -> typing.Iterator[str]:
+        _key_trip("TrippingKey", "__iter__")
+        return str.__iter__(self)
+
+    def __getattribute__(self, name: str) -> Any:
+        _key_trip("TrippingKey", f"attribute {name}")
+        return object.__getattribute__(self, name)
+
+
+class RefusingKey(TrippingKey):
+    """…whose own ``encode``, unarmed, refuses a spelling UTF-8 encodes (DEC-50 §3.12's first move)."""
+
+    def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+        _key_trip("RefusingKey", "encode")
+        raise UnicodeEncodeError(
+            encoding, str.__str__(self), 0, 1, "refused by the key's own encode"
+        )
+
+
+class AcceptingKey(TrippingKey):
+    """…whose own ``encode``, unarmed, accepts a spelling that holds a lone surrogate (DEC-50 §3.12's
+    second move)."""
+
+    def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+        _key_trip("AcceptingKey", "encode")
+        return b"accepted"
+
+
+class TrippingForeign:
+    """A state key that is no ``str``: unarmed it hashes and compares as an ordinary object would,
+    and once armed every hook a rendering, a comparison, a hash or an ``isinstance`` miss would run
+    trips."""
+
+    def __hash__(self) -> int:
+        _key_trip("TrippingForeign", "__hash__")
+        return 7
+
+    def __eq__(self, other: object) -> bool:
+        _key_trip("TrippingForeign", "__eq__")
+        return self is other
+
+    def __repr__(self) -> str:
+        _key_trip("TrippingForeign", "__repr__")
+        return "TrippingForeign()"
+
+    def __str__(self) -> str:
+        _key_trip("TrippingForeign", "__str__")
+        return "TrippingForeign"
+
+    def __format__(self, spec: str) -> str:
+        _key_trip("TrippingForeign", "__format__")
+        return "TrippingForeign"
+
+    @property  # type: ignore[misc]
+    def __class__(self) -> type[Any]:
+        _key_trip("TrippingForeign", "__class__")
+        return type(self)
+
+
+class TrippingDict(dict[Any, Any]):
+    """A ``dict`` subclass every one of whose own reads trips once armed — planted as
+    ``builder.channels`` and ``builder.managed`` (EX-40); DEC-46 §4's list of reads."""
+
+    def __len__(self) -> int:
+        _key_trip("TrippingDict", "__len__")
+        return dict.__len__(self)
+
+    def __bool__(self) -> bool:
+        _key_trip("TrippingDict", "__bool__")
+        return dict.__len__(self) > 0
+
+    def __iter__(self) -> typing.Iterator[Any]:
+        _key_trip("TrippingDict", "__iter__")
+        return dict.__iter__(self)
+
+    def __contains__(self, key: object) -> bool:
+        _key_trip("TrippingDict", "__contains__")
+        return dict.__contains__(self, key)
+
+    def __getitem__(self, key: Any) -> Any:
+        _key_trip("TrippingDict", "__getitem__")
+        return dict.__getitem__(self, key)
+
+    def get(self, *args: Any) -> Any:
+        _key_trip("TrippingDict", "get")
+        return dict.get(self, *args)
+
+    def items(self) -> Any:
+        _key_trip("TrippingDict", "items")
+        return dict.items(self)
+
+    def keys(self) -> Any:
+        _key_trip("TrippingDict", "keys")
+        return dict.keys(self)
+
+    def values(self) -> Any:
+        _key_trip("TrippingDict", "values")
+        return dict.values(self)
+
+    def __getattribute__(self, name: str) -> Any:
+        _key_trip("TrippingDict", f"attribute {name}")
+        return object.__getattribute__(self, name)
+
+
+def _functional(name: str, members: dict[Any, Any]) -> Any:
+    """A functional ``TypedDict`` over ``members`` — how a key of the author's own class reaches a
+    builder with no edit of it (PD-089 §2; DEC-50 §5 row 9)."""
+    return TypedDictExt(name, members)  # type: ignore[operator]  # the functional form, at runtime
+
+
+def _model_with_tripping_field() -> StateGraph[Any]:
+    """A pydantic state schema whose defaulted field's name is a :class:`TrippingKey` —
+    ``_defaulted``'s read of ``model_fields`` (EX-40)."""
+    import pydantic
+
+    model = pydantic.create_model(  # type: ignore[call-overload]
+        "TrippingFieldModel", **{TrippingKey("task"): (str, "t"), "count": (int, ...)}
+    )
+    return build(model)
+
+
+def _dataclass_with_tripping_field() -> StateGraph[Any]:
+    """A dataclass state schema whose defaulted field's name is a :class:`TrippingKey` —
+    ``_defaulted``'s read of the dataclass's fields (EX-40)."""
+    schema = dataclasses.make_dataclass(
+        "TrippingFieldDataclass",
+        [("count", int), (TrippingKey("task"), str, dataclasses.field(default="t"))],
+    )
+    return build(schema)
+
+
+def _tripping_mappings() -> StateGraph[Any]:
+    """:class:`Plain`'s builder with ``channels`` and ``managed`` each replaced by a
+    :class:`TrippingDict` copy after the build — a hand edit, since no public declaration plants
+    one. ``builder.schemas`` and a schema's members are read as found (open, PD-136; EX-40), by
+    their own methods, so a tripping copy there would trip by design: they are pinned as found in
+    ``tests/extraction/test_state_reads.py`` instead."""
+    builder = build(Plain)
+    for attribute in ("channels", "managed"):
+        object.__setattr__(builder, attribute, TrippingDict(getattr(builder, attribute)))
+    return builder
+
+
+def _managed_beside_plain() -> StateGraph[Any]:
+    """DEC-40 §4 tripwire (v)'s builder (DEC-46 §3.9; PD-089 §2): a functional ``TypedDict`` whose
+    :class:`TrippingKey` key is declared managed, beside a node's ``input_schema`` declaring the
+    same name plain — a builder ``compile()`` refuses, which ``gebra.extract()`` reads."""
+    state = _functional("ManagedSubclassKey", {TrippingKey("steps"): RemainingSteps, "task": str})
+    builder: StateGraph[Any] = StateGraph(state)
+    builder.add_node("a", raiser("a"), input_schema=_functional("PlainSteps", {"steps": int}))
+    builder.add_edge(START, "a")
+    builder.add_edge("a", END)
+    return builder
+
+
 def build(schema: Any, **kwargs: Any) -> StateGraph[Any]:
     """A one-node graph over ``schema`` — the topology is deliberately the smallest possible.
 
@@ -744,7 +965,129 @@ STATE_CASES: dict[str, StateCase] = {
         state={"task": "str", "deep": UNREPRESENTABLE_TYPE},
         constructs=("state-type-unrepresentable",),
     ),
+    # EX-40 — the keys and mappings below trip once armed (the guarded child arms them).
+    "str-subclass-key": StateCase(
+        why="a str-subclass channel key is read through its exact copy: none of its methods run",
+        make=lambda: build(_functional("SubclassKey", {TrippingKey("task"): str, "count": int})),
+        state={
+            "task": StateField(type="str", optional=True),
+            "count": StateField(type="int", optional=True),
+        },
+    ),
+    "str-subclass-managed-beside-plain": StateCase(
+        why=(
+            "DEC-40 §4 (v)'s builder: a managed str-subclass key beside a node schema declaring it "
+            "plain — the plain entry, warned, nothing of the key run (DEC-46 §3.9)"
+        ),
+        make=_managed_beside_plain,
+        state={
+            "steps": StateField(type="int", optional=True),
+            "task": StateField(type="str", optional=True),
+        },
+        managed=("steps",),
+        constructs=("state-key-managed-and-channel",),
+    ),
+    "non-str-channel-key": StateCase(
+        why="a channel key that is no str has no entry and one record naming its type (DEC-50 §3.9)",
+        make=lambda: build(_functional("ForeignKey", {TrippingForeign(): str, "task": str})),
+        state={"task": StateField(type="str", optional=True)},
+        constructs=("state-key-not-a-string",),
+    ),
+    "str-subclass-model-field": StateCase(
+        why="a pydantic model's field name that is a str subclass: the defaults read runs none of it",
+        make=_model_with_tripping_field,
+        state={
+            "task": StateField(type="str", optional=True),
+            "count": StateField(type="int", optional=True),
+        },
+    ),
+    "str-subclass-dataclass-field": StateCase(
+        why="a dataclass's field name that is a str subclass: the defaults read runs none of it",
+        make=_dataclass_with_tripping_field,
+        state={
+            "count": StateField(type="int", optional=True),
+            "task": StateField(type="str", optional=True),
+        },
+    ),
+    "dict-subclass-mappings": StateCase(
+        why="dict-subclass channels and managed mappings are read through dict.items alone",
+        make=_tripping_mappings,
+        state={
+            "task": StateField(type="str", optional=True),
+            "count": StateField(type="int", optional=True),
+        },
+    ),
+    "key-whose-encode-refuses": StateCase(
+        why="a key whose own encode refuses an encodable spelling is written (DEC-50 §3.3, §3.12)",
+        make=lambda: build(_functional("RefusedKey", {RefusingKey("task"): str, "count": int})),
+        state={
+            "task": StateField(type="str", optional=True),
+            "count": StateField(type="int", optional=True),
+        },
+    ),
+    "key-whose-encode-accepts-a-surrogate": StateCase(
+        why=(
+            "a key whose own encode accepts a spelling holding a lone surrogate is dropped and "
+            "warned, decided on its copy's code points (DEC-50 §3.3, §3.12)"
+        ),
+        make=lambda: build(
+            _functional("AcceptedKey", {AcceptingKey("bad" + chr(0xD800)): str, "task": str})
+        ),
+        state={"task": StateField(type="str", optional=True)},
+        constructs=("state-key-unserializable",),
+    ),
 }
+
+
+def _armed_probe(call: Callable[[], object]) -> Callable[[], object]:
+    """A probe that arms :data:`KEYS_ARMED` around one call and disarms it whatever the call raised."""
+
+    def probe() -> object:
+        KEYS_ARMED.on = True
+        try:
+            return call()
+        finally:
+            KEYS_ARMED.on = False
+
+    return probe
+
+
+_PROBE_KEY = TrippingKey("k")
+_PROBE_FOREIGN = TrippingForeign()
+_PROBE_DICT = TrippingDict({"k": 1})
+
+#: One call per hook of the EX-40 recorders — each, armed, trips.
+_KEY_HOOK_CALLS: tuple[Callable[[], object], ...] = (
+    lambda: hash(_PROBE_KEY),
+    lambda: _PROBE_KEY == "x",
+    lambda: _PROBE_KEY != "x",
+    lambda: _PROBE_KEY < "x",
+    lambda: repr(_PROBE_KEY),
+    lambda: str(_PROBE_KEY),
+    lambda: format(_PROBE_KEY, ""),
+    lambda: TrippingKey.encode(_PROBE_KEY, "utf-8"),
+    lambda: len(_PROBE_KEY),
+    lambda: iter(_PROBE_KEY),
+    lambda: _PROBE_KEY.upper,
+    lambda: RefusingKey.encode(RefusingKey("k")),
+    lambda: AcceptingKey.encode(AcceptingKey("k")),
+    lambda: hash(_PROBE_FOREIGN),
+    lambda: _PROBE_FOREIGN == 1,
+    lambda: repr(_PROBE_FOREIGN),
+    lambda: str(_PROBE_FOREIGN),
+    lambda: format(_PROBE_FOREIGN, ""),
+    lambda: isinstance(_PROBE_FOREIGN, str),
+    lambda: len(_PROBE_DICT),
+    lambda: bool(_PROBE_DICT),
+    lambda: iter(_PROBE_DICT),
+    lambda: "k" in _PROBE_DICT,
+    lambda: _PROBE_DICT["k"],
+    lambda: TrippingDict.get(_PROBE_DICT, "k"),
+    lambda: TrippingDict.items(_PROBE_DICT),
+    lambda: TrippingDict.keys(_PROBE_DICT),
+    lambda: TrippingDict.values(_PROBE_DICT),
+    lambda: _PROBE_DICT.copy,
+)
 
 
 #: Every armed surface in this module, as the probe that reaches it.
@@ -770,4 +1113,5 @@ ARMED_PROBES: tuple[Callable[[], object], ...] = (
     lambda: ForgedFieldsMapping().get("task"),
     lambda: ForgedFieldsMapping()["task"],
     lambda: "task" in ForgedFieldsMapping(),
+    *(_armed_probe(call) for call in _KEY_HOOK_CALLS),
 )

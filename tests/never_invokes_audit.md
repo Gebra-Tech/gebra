@@ -3105,7 +3105,8 @@ renderer's type gate is reached, its exception leaving `gebra.extract()` on this
 before it — EX-36's. Also unchanged and not this
 card's: the Σ reading's own landed reads of the same mappings and keys (`_channels`' bound
 `items`, a channel key's `encode`, hashing and `!r`, `_optional_keys`' hashing of schema keys) —
-EX-40's (DEC-46 §3.10); the compiled path's folded-defaults read, which sorts the raw node names
+EX-40's (DEC-46 §3.10), whose entry below records them as it makes them; the compiled path's
+folded-defaults read, which sorts the raw node names
 (PD-099); and `typing`'s own `Literal` construction on the evaluated hint path, which hashes an enum
 member (DEC-40 §3.1). The sort key `node_id_order` encodes through the UTF-16 codec, on ids already
 validated, never on a string that holds a lone surrogate — no test for one asks a codec.
@@ -3771,6 +3772,221 @@ annotation runs at `def` and no path can be a first reader:
   evaluation while the drawing is taken (the function-node shape's) or declined, and a builderless
   `Pregel` records none during extraction; what the drawing would do with an annotation still
   unevaluated was never met.
+
+### EX-40 — the Σ reading's reads of the builder's mappings and keys: `builder.channels` through `dict.items`, a key through its exact copy
+
+No extraction path is added. The Σ reading (`extraction/state.py`) now makes its own reads of
+`builder.channels` and of every key the way DEC-46 §3.3's comparison makes its reads of
+`builder.channels` and `builder.managed` (EX-23's entry), so that no method a `dict` subclass held
+as `builder.channels`, or a `str` subclass held as a key, defines runs in them (DEC-46 §3.10; PD-089
+§2). The reads DEC-46 §3.10 names, as the tree had them and as they are made now:
+
+- **`builder.channels`** (`_channel_members`) — a `dict`, a subclass included
+  (`issubclass(type(m), dict)`), is iterated through the unbound `dict.items` alone. Before: the
+  `Mapping` test, an `isinstance` against an abstract class, which reads the object's `__class__`
+  through its own attribute access on every call (CPython's `_abc_instancecheck`; measured for a
+  `dict` subclass), and the mapping's own bound `items()`.
+- **`builder.schemas`** (`_schemas`) and **each schema's members** (`_member_keys`) — read as the
+  reading read them before this card, whatever their type, a `dict` subclass included: the
+  `Mapping` test and the mapping's own bound `items()`, and the members by their own iteration with
+  no test (open; below). A key met there is tested and copied as every key is.
+- **each key** — tested `issubclass(type(key), str)` before anything else and read as its
+  `str.__str__` copy: the NFC form is the copy's, the lone-surrogate test reads the copy's code
+  points (`base.holds_lone_surrogate`; no codec — DEC-50 §3.3 and PD-113 §13), and the sets and
+  mappings that hold or look up a key (`read_state`'s `seen`, the Σ mapping, the optional keys) and
+  the `!r` renderings in `state-key-unserializable` and `state-key-collision` all hold the copy.
+  Before: the raw key was hashed and compared there (its `__hash__`, and its `__eq__` where a hash
+  matched), its own `encode` called (`_is_serializable`, removed) and its `__repr__` run —
+  measured for a `str` subclass on the fifteen tested cells and the project environment; on the four
+  CPython 3.14.7 environments `_optional_keys`' and `_defaulted`'s hashing of the raw key and the
+  two warnings' `__repr__` ran, and `read_state`'s hashing and `encode` did not,
+  `unicodedata.normalize` there already handing `read_state` an exact copy. A schema member's key
+  is tested the same way, never by `isinstance`, which read the `__class__` of a key that is no `str`
+  through its own attribute access (measured). A channel key that is no `str` gets no Σ entry and
+  one `state-key-not-a-string` naming its type through `naming.type_identity`, which reads the type
+  through `type`'s own descriptors (DEC-50 §3.9's channel half); before, `unicodedata.normalize`
+  raised `TypeError` out of `gebra.extract()`.
+- **`_defaulted`** (the default half of `optional`) — a model's `model_fields`, an exact `dict` as
+  before, iterated through `dict.items` into a mapping keyed by each name's exact copy, and a
+  dataclass's fields keyed by their names' copies (`_by_copy`): no lookup with, or among, the raw
+  keys, so neither the looked-up key's `__hash__` (measured, before) nor a stored field name's
+  `__eq__` (measured) runs — so a member the raw lookup did not find is found by its name's copy and
+  read by the unchanged reads — `isinstance` and `is_required` for a model's member, its `default`
+  and `default_factory` for a dataclass's field. The two catches DEC-51 §3.12 lists here
+  stand as found — around `model_fields`, and around `dataclasses.is_dataclass`/`fields()` with the
+  fields' keying inside it; what no longer runs inside the second is a field name's `__hash__`.
+
+Nothing this card adds runs a method of a `dict`-subclass `builder.channels` or of a `str`-subclass
+key: `issubclass(type(x), …)`, `dict.items`, `str.__str__`, the NFC normalization and the
+code-point test of an exact `str` run no method a caller supplied, and `type_identity` reads a key's
+type through `type`'s own descriptors and asks Python's UTF-8 codec whether a name it read encodes
+(so a replaced `strict` error handler runs there, for a type's name holding a lone surrogate — card
+EX-46). So a method of such a mapping or key armed to raise is not reached by these reads (the tests
+below arm every recorded method to raise).
+
+**Left as found — open.** A `builder.channels` that is no `dict` cannot be read without its own
+methods: it is read by the `Mapping` test, which reads its `__class__` through its own attribute
+access, and by its own bound `items()` (and the `Mapping` mixin's iteration and subscription behind
+it). `builder.schemas` is read the same way whatever its type — a `dict` subclass included, its
+`__class__` read by the `Mapping` test and its own `items` looked up and called — and a schema's
+members by their own iteration with no test, a `dict` subclass's own `__iter__` included, as the
+reading read them before this card. DEC-46 §3.3 rules only that a level whose mappings are not
+`dict` instances writes no managed entry, and no frozen sentence gives `builder.schemas` a read
+form, so what the Σ reading writes without these reads is no frozen sentence's (WA-03 note PD-136,
+routed; these reads stay as found, and the project owner's selections of 2026-12-23 send them to a
+ruling after 0.3.0). Where such a read raises, the exception leaves `gebra.extract()` as raised (DEC-51 §3.1; no
+catch DEC-51 §3.12 lists takes it). `builder.managed` held as one is not read at all (EX-23). Also
+unchanged and not this card's: the reads around the keys — `schema is builder.input_schema` (an
+attribute read of the builder, once per schema), `isinstance(schema, type)` and pydantic's
+`issubclass(schema, BaseModel)` and `model_fields` (§1 rule 3's model introspection),
+`dataclasses.is_dataclass`/`fields()`, the stock channel test's set lookup (it hashes a channel's
+class), the `ValueType` read behind that test, the renderer's two comparisons EX-23's entry names
+and its residues DEC-50 §3.10 names (EX-36's entry), and `type_identity`'s codec read above.
+
+**What moved**, each for a planted object — every extraction in the suite that plants none is
+unchanged in document and warnings, and every golden is byte-identical — measured on both trees
+(and on the `0.2.0` wheel's code, run as a source tree on the same environments, where it says so,
+for the graph handed to `gebra.extract()`: `0.2.0` read no mounted graph's state):
+
+- a channel key that is no `str` (an `int`, an object, an object whose `__class__` claims `str` or
+  raises): the untyped `TypeError`, or the `__class__`'s own exception, out of `gebra.extract()`
+  becomes a document with no entry for the key and one `state-key-not-a-string`; a managed key
+  whose `__class__` claims `str` or raises, which `_optional_keys` asked `isinstance` of, the same
+  (DEC-50 §3.9, §3.12; the `0.2.0` wheel as the tree before);
+- a `str`-subclass channel key whose own `encode` refuses an encodable spelling: dropped and warned
+  before, written now; one whose `encode` accepts a spelling that holds a lone surrogate: pydantic's
+  `ValidationError` out of `gebra.extract()` before, dropped and warned `state-key-unserializable`
+  now (DEC-50 §3.3, §3.12) — both on CPython 3.10–3.13; on 3.14.7 the tree as found already gave
+  the new outcome; and an exact-`str` key holding a lone surrogate, in a process whose `strict`
+  error handler was replaced by one returning a replacement: written with the replacement before
+  (and on the wheel), dropped and warned now (DEC-50 §3.1, §3.3; PD-113 §13);
+- a `str`-subclass key or a `dict`-subclass `builder.channels` whose own method raises when the
+  reading made it ran: the exception out of `gebra.extract()` becomes the document its plain twin
+  gets, the method no longer run (DEC-46 §3.9 for tripwire (v)'s builder; DEC-46 §3.3's read form,
+  §3.10's ruling, DEC-50 §3.3 and §3.9's copy and test and DEC-51 §3.10 for the rest) — except where
+  the raise was inside the dataclass catch: a defaulted field of a node's dataclass input schema, or
+  on CPython 3.14.7 of the state schema beside a distinct input schema, named by a key whose
+  `__hash__` raises, was read as declaring no default, and its key is `optional` now, the
+  `graph_version` moving (INTROSPECTION-SPEC §3, §7.1's schema-default source);
+- a `dict`-subclass `builder.channels` or a key whose own method *answers* otherwise than `dict`'s
+  or `str`'s: read by its storage or its characters, not by its answer — a `dict` subclass whose
+  `items()` hid a member dropped a key from Σ; a key whose `__repr__` answered `'LIE'` put that in a
+  warning's message; a stock `OrderedDict` reordered by `move_to_end` decided which of two NFC
+  spellings was kept (also on the wheel) — each now gives its plain twin's document;
+- **what the change newly reaches**: a member that a planted object's own method kept the reading
+  from reading is read now, through the storage read of `builder.channels`, a key's copy or a field
+  name's copy. The routes, among them: left out of a `dict` subclass's own `items()`, of an
+  `OrderedDict`'s own (a member in its storage alone), or by an `items` set on the instance;
+  answered there with another value; ordered behind another spelling of one key; behind a mapping's
+  own `items()`, or a read of its `__class__`, that raised; behind a `str`-subclass key whose own
+  `encode` refused, or whose own `__hash__` and `__eq__` made the duplicate test answer a collision
+  (both on CPython 3.10–3.13 alone — on 3.14.7 the tree before already read that key's channel — and
+  with no edit of the builder: a functional `TypedDict` delivers both the key and the member); and a
+  `model_fields` member or a dataclass field that a lookup by the raw field name did not find. The
+  reads this card leaves as they were run the member's own code where it carries any; those pinned,
+  each by the function that makes it: the stock-channel test's hash of a channel's class
+  (`_declared_type`; a metaclass's `__hash__`), `typing.get_origin`'s read of a declared type's
+  `__class__`, the type renderer's two comparisons (a generic origin's metaclass `__eq__` in
+  `_parameterized_name`, a `Literal` member's class's metaclass `__eq__` in `_literal_name`), a
+  `str`-subclass `__qualname__`'s `__format__` and `__str__` there and its `__eq__`, `__format__` and
+  `__str__` in the reducer naming (`_callable_name`), an alias's arguments object's truth test and
+  iteration (`_parameterized_name`), the reducer naming's hash of a reducer's class and its read of
+  a function reducer's `__module__` object's `__class__`, and a `model_fields` member's `__class__`
+  (`_defaulted`'s `isinstance`) or attribute access (pydantic's `is_required`). Where that code
+  raises, the author's own exception leaves `gebra.extract()` as raised where a document was
+  returned before, and on the wheel — behind a mapping's own method that raised, that method's
+  exception (DEC-51 §3.1; §3.9 is the rule for these sources, and the
+  project owner gave the word for them on 2026-12-23);
+- **from a document to an exception**: where such a member is one the reading cannot read, the
+  extraction raises what the same member raises held in plain sight under its key's or field name's
+  exact `str`, from the same function of `extraction/state.py` — among them a half-built
+  `LastValue` (an `AttributeError` from its `ValueType`, in `_declared_type`), a typing alias with
+  its `__origin__` removed, a half-built `dataclasses.Field` or pydantic `FieldInfo`, and a
+  `BinaryOperatorAggregate` with no `operator`; and, named apart, a channel whose declared type is a
+  typing alias whose `__args__` is set to `5`, which ends in `TypeError` from
+  `_parameterized_name`'s own iteration of them — an error no record rules yet (PD-138). Before,
+  and on the wheel, each returned a document — behind a mapping's own method that raised, that
+  method's exception — and the project owner accepted these moves on 2026-12-23. Reached through
+  `gebra verify`, `gebra verify --strict` or `gebra snapshot`, such a source that returned a
+  document now ends on the crash path with exit `2` where those commands reported on the document
+  (exit `0` for the source measured, a half-built `LastValue` left out of a `dict` subclass's
+  `items()`).
+
+**The vectors** are `tests/extraction/test_state_reads.py`'s, in process, each recorder armed after
+the source is built, compiled and mounted (the build itself hashes a channel's class and reads an
+annotation's `__class__`), on the builder path, the compiled path and a child level, with one armed
+control for every recorder kind and hook: a `str`-subclass key recording `__hash__`, `__eq__`,
+`__ne__`, `__lt__`, `__repr__`, `__str__`, `__format__`, `encode`, `__len__`, `__iter__`,
+`__getitem__` and `__getattribute__`, declared plain, managed, managed beside a plain declaration,
+as one of two spellings of an NFC identifier, holding a lone surrogate, and as a pydantic model's
+and a dataclass's field name — nothing recorded, the document and warnings its exact-`str` twin's,
+and the same with every method armed to raise the test's own exception; DEC-40 §4 (v)'s builder
+with the key's `__hash__` and `__eq__` armed to raise (nothing raised, no hashing probe run, said of
+the extraction); a recording `dict` subclass (`__len__`, `__bool__`, `__iter__`, `__contains__`,
+`__getitem__`, `get`, `items`, `keys`, `values`, `__getattribute__`) as `builder.channels` and
+`builder.managed` (holding a member and empty), and a `dict` subclass under a recording metaclass
+(`__getattribute__`, `__hash__`, `__eq__`, `__repr__`, `__instancecheck__`, `__subclasscheck__`) as
+`builder.channels` — nothing recorded, the plain twin's document, and the same armed to raise; a
+`dict` subclass whose `items()` hides a member as `builder.channels`, a key whose `__repr__` answers
+`'LIE'` and a reordered `OrderedDict` — the plain twin's document and message; the open branch
+pinned as found — the recording `dict` subclass as `builder.schemas` (the `Mapping` test's
+`__class__` read from `abc`'s `__instancecheck__`, then `items` looked up and called by
+`_schemas`) and as the state schema's members (`__iter__` from `_member_keys`), and a recording
+mapping that is no `dict` (its `__class__` property among the hooks) as `builder.channels`,
+`builder.schemas` and the members — its recorded hooks in order, the document the plain twin's,
+and, armed to raise an instance of the test's own exception class, that instance leaving
+`gebra.extract()` by identity, the reads before it recorded once each and the node bodies' ledger
+read empty after the raise; a `(class, None)` pair and a recording holder that a `dict`-subclass
+`builder.schemas`'s own `items()` leaves out — not read, that `items()` recorded once by `_schemas`
+and nothing of the holder, the plain twin's document; each `builder.channels` route and key route
+above with a half-built `LastValue`, the `model_fields` route with a half-built `FieldInfo`, and the
+`dict`-subclass route and both key routes with a channel whose declared type is an alias of the
+test's own with `__args__` set to `5` (spoiled after the build where a functional `TypedDict`
+delivers it) — both sources built before a raise is expected, the exception's exact type and text
+and the last frame inside `extraction/state.py` (named by its qualified name from CPython 3.11)
+the same as its twin's in plain sight, the withholding method recorded and not run, the node
+bodies' ledger read after each raise, and the same source with the member whole returning a
+document that carries the key — and, through the `dict`-subclass route, a typing alias with its
+`__origin__` removed and a `BinaryOperatorAggregate` with no `operator`, and through a dataclass's
+defaults read a half-built `dataclasses.Field` behind a field name whose own `__eq__` hides it, in
+the same form; and each newly reached read pinned here — a channel of a class under a recording
+metaclass through every mapping route and both key routes, an author's `LastValue` subclass under
+a recording metaclass placed by `Annotated` behind a refusing key, a recording annotation object
+behind both key routes and as a withheld channel's declared type, a reducer whose operator's class
+is under the recording metaclass, a forged `model_fields` member that is no `FieldInfo`, or a
+recording `FieldInfo` subclass, behind a field name whose own `__eq__` hides it, and through the
+`dict`-subclass route a generic origin and a `Literal` member's class under the recording
+metaclass, a generic origin and a reducer class whose `__qualname__` is a recording `str`
+subclass, a reducer function whose `__module__` is an object recording its `__class__`, and an
+alias whose `__args__` is an object recording its truth test, length and iteration — exactly the
+hooks pinned recorded, by the function named, no withholding method, the key carried; and the
+first of them armed to raise, the test's own instance leaving `gebra.extract()` by identity,
+recorded once, the node bodies' ledger read empty after the raise. Further: DEC-50's two outcomes (a key whose
+`encode` refuses, one whose `encode` accepts a lone surrogate) and §3.9's channel half (an `int`, a
+recording object, a `__class__` claimant, an object whose `__class__` raises when armed, an object
+of a class under the recording metaclass — nothing of the key or its class recorded, its type named
+by `type_identity`, at a child level carrying the level), and the managed half reached without
+`_optional_keys`' `isinstance` (the claimant, the raising `__class__`, the metaclassed key); a
+defaulted dataclass field named by a key whose `__hash__` and `__eq__` raise, in a node's input
+schema and in the state schema — read for its default, nothing of the name run; and the
+lone-surrogate test with Python's `strict` handler replaced by a recording one — never called by
+the extraction, its control in the same test. The guarded child of
+`tests/extraction/test_state.py` extracts eight more rows of `sentinel_state.STATE_CASES` — a
+`str`-subclass key plain, as tripwire (v)'s builder, and as a pydantic model's and a dataclass's
+defaulted field name, a key that is no `str`, `dict`-subclass `builder.channels` and
+`builder.managed`, the two `encode` keys — whose keys and mappings trip once armed after the
+builders exist, with `StateGraph.compile`, `typing.get_type_hints`, `eval`, `exec`, new imports and
+the network armed, and five controls in the same child showing the keys' and mappings' hooks trip.
+Before this card, `tests/extraction/test_cross_check_on_request.py` pinned row B1's three pairs from
+the Σ reading, and `tests/extraction/test_child_tripwires.py` `builder.channels`' and
+`builder.schemas`' `items` at a child level; row B1 now records none (its recorder keeps its control
+in the drawn arm), the child pin records no `builder.channels` read and still records
+`builder.schemas`' `items`, now from `_schemas`, and `tests/extraction/test_child_expansion.py`'s
+pin of a child's channel key that is no `str` raising for its parent is replaced by DEC-50 §3.9's
+record at the child's level. The card's evidence — the probe of every read on both trees and twenty
+environments, the census of what moved, the round-1 measurements on the `0.2.0` wheel, the red
+half, the mutation table, and the narrowing's re-measurement — is under `docs/plan/artifacts/EX-40/`
+in the maintainers' development-process repository.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

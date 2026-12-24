@@ -369,11 +369,17 @@ name — LangGraph's own on a `ToolNode`, and an author's on an object whose cla
 `langgraph` module — and iterates the mapping it returns.
 
 gebra's own reads reach an author's objects too: an `isinstance` test on a node's bound object
-can read its `__class__` through the object's own attribute access. None of these reads or calls
-is a node being invoked. `tests/never_invokes_audit.md` states the licensed reads and the boundary
-of the provenance gate, and lists the reads of an admitted drawing measured so far — a list, not
-a census; its §1 and §4 entries record the reads of gebra's own that reach an author's objects,
-as found so far.
+can read its `__class__` through the object's own attribute access. The state reading reads each
+state key that is a `str` as an exact copy of its characters, and a `builder.channels` mapping
+that is a `dict` through `dict.items` itself, so no method of such a key's or mapping's own class
+runs in it; a `builder.channels` mapping that is no `dict` at all is still read through its own
+`items()`, after an `isinstance` test that reads its `__class__`, and so is a `builder.schemas`
+mapping of any type, a `dict` subclass included, with a schema's members held as one read through
+their own iteration. None of these reads or calls is a node being invoked.
+`tests/never_invokes_audit.md`
+states the licensed reads and the boundary of the provenance gate, and lists the reads of an
+admitted drawing measured so far — a list, not a census; its §1 and §4 entries record the reads of
+gebra's own that reach an author's objects, as found so far.
 
 Inside this repository the boundary is a tested invariant, not a policy: every node body and
 router in the sample workflows records into a module-level ledger before raising, the

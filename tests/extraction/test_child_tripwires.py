@@ -1102,15 +1102,18 @@ class RecordingSet(set[Any]):
 #: The containers a builder holds, and the method of its own that reading each runs — §1's
 #: residual, at a child as at the top level — or ``None`` where no method of the holder runs:
 #: ``builder.managed`` is read only through the unbound ``dict.items`` (EX-23; DEC-46 §3.3,
-#: DEC-50 §3.9), where the reading before it iterated the holder by its own ``__iter__``.
+#: DEC-50 §3.9), where the reading before it iterated the holder by its own ``__iter__``; and so,
+#: from EX-40, is ``builder.channels`` (DEC-46 §3.10), where the Σ reading before it called the
+#: holder's own bound ``items``. ``builder.schemas`` is still read by its own bound ``items``, as
+#: found (open, PD-136; EX-40), by the helper that now makes that read.
 HELD: dict[str, tuple[str, str] | None] = {
     "nodes": ("dict.items", "gebra.extraction.builder:_read_nodes"),
     "edges": ("set.__iter__", "gebra.extraction.builder:_read_edges"),
     "waiting_edges": ("set.__iter__", "gebra.extraction.builder:_read_waiting_edges"),
     "branches": ("dict.items", "gebra.extraction.builder:_read_branches"),
-    "channels": ("dict.items", "gebra.extraction.state:read_state"),
+    "channels": None,
     "managed": None,
-    "schemas": ("dict.items", "gebra.extraction.state:_optional_keys"),
+    "schemas": ("dict.items", "gebra.extraction.state:_schemas"),
 }
 
 #: What the folded-defaults read runs of the nodes beside that: its sort of their names, on the

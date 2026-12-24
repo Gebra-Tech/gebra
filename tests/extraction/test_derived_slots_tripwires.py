@@ -11,8 +11,12 @@ instrument shown to record or fail when the thing it guards *is* called:
 * **DEC-46 §3.3's reads** — the comparison, the shape warning's rendering of its spellings and the
   non-``dict`` level's member test — run against recording mappings and keys and asserted across
   them alone: a window opens on each read (:func:`_windows`), noting where the recorders stand as
-  it is entered and reading what they gained as it returns, because the Σ reading's own landed
-  reads of the same objects, which run some of their methods, are EX-40's (DEC-46 §3.10); and two
+  it is entered and reading what they gained as it returns, because the Σ reading's own reads of
+  the same objects are EX-40's to assert (DEC-46 §3.10; ``tests/extraction/test_state_reads.py``,
+  where none of the methods of a ``str``-subclass key or of a ``dict``-subclass
+  ``builder.channels`` runs, and a ``builder.channels`` that is no ``dict``, ``builder.schemas``
+  of any type and a schema's members are pinned as found — the ``Mapping`` test's read of the
+  mapping's ``__class__``, and its own ``items()`` or iteration, run); and two
   instruments that can fail — the module's ``unicodedata.normalize`` reference and the library's
   own value-parameter reader.
 * **DEC-50's prescribed reads** — a ``str``-subclass managed key, node name, branch name and
@@ -519,8 +523,9 @@ def test_tripwire_v_the_comparison_runs_no_method_of_a_str_subclass_key(
     """(v), as DEC-46 §3.9 re-reads it: a ``str``-subclass key is compared through its
     ``str.__str__`` copy and is a key of the shape — the plain entry, one
     ``state-key-managed-and-channel``, its spelling in ``managed_state_keys`` — and no method of
-    the key runs in the comparison or the provenance list; the Σ reading's landed reads of it,
-    which hash it, are EX-40's to assert (DEC-46 §3.10), so the windows exclude them. Directly,
+    the key runs in the comparison or the provenance list; the Σ reading's own reads of it are
+    EX-40's to assert (DEC-46 §3.10; ``tests/extraction/test_state_reads.py``), so the windows
+    exclude them. Directly,
     with a key whose ``__hash__`` raises, the comparison raises nothing."""
     key = Key("k")
     builder = _held_both_ways_with_a_key(key)
@@ -633,7 +638,8 @@ def test_the_comparison_passes_over_a_key_that_is_no_str_and_names_a_managed_one
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """DEC-46 §3.3 and DEC-50 §3.9: a channel key that is no ``str`` is passed over by the
-    comparison, run directly (the Σ reading raises on one today — EX-40's half, read); a managed
+    comparison, run directly (the Σ reading writes no entry for one and records it — DEC-50
+    §3.9's channel half, EX-40's, ``tests/extraction/test_state_reads.py``); a managed
     key that is no ``str``, planted in ``builder.managed`` and read through ``gebra.extract()``,
     gets no entry and one ``state-key-not-a-string`` naming its type through ``type``'s own
     descriptors — no method of it runs in the test, the list or the warning."""

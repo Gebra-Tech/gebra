@@ -42,17 +42,28 @@ stated rather than implied: a channel constructed with a **string** type carries
 verbatim, so an author who writes the marker gets the marker back. Their own bytes, and the
 one way the two can meet.
 
-**Two residuals, in the voice the sibling modules use for theirs**, because "executes
+**Three residuals, in the voice the sibling modules use for theirs**, because "executes
 nothing" would be too strong for a surface that reads objects the caller built:
 
-* the warning strings name an offender through :func:`~gebra.naming.type_identity`, whose own
-  documented residual applies — a sufficiently exotic metaclass can observe the attribute
-  read, and a metaclass that refuses ``__qualname__`` sends that helper to ``repr``. Nothing
-  it produces reaches Σ; it reaches a message, outside hash scope.
+* the warning strings name an offender through :func:`~gebra.naming.type_identity`, which reads
+  a type through ``type``'s own descriptors and asks Python's UTF-8 codec whether a name it read
+  holds a lone surrogate — so in a process that has replaced the ``strict`` error handler, that
+  handler runs for a name that holds one (card EX-46). Nothing it produces reaches Σ; it
+  reaches a message, outside hash scope.
 * ``issubclass(schema, BaseModel)`` runs pydantic's own ``__subclasscheck__``, and asking a
   model for ``model_fields`` runs a metaclass property body. Both are the "pydantic
   model/JSON-schema introspection" §1 rule 3 permits by name; what comes *back* from either
   is type-checked before anything is read out of it.
+* a ``builder.channels`` mapping that is no ``dict`` is read as the reading read it before
+  EX-40 — the ``Mapping`` test, an ``isinstance`` against an abstract class that reads the
+  object's ``__class__`` through its own attribute access, and its own ``items()``; so is
+  ``builder.schemas``, whatever its type, a ``dict`` subclass included, and a schema's members
+  held as one are read by their own iteration: open, routed as PD-136. Only a
+  ``builder.channels`` that is a ``dict``, a subclass included, is read through ``dict.items``
+  alone, and every key as its exact ``str`` copy — so a member that a ``dict`` subclass's own
+  ``items()``, or a key's or a field name's own methods, kept the reading before EX-40 from
+  reading is read now, and the reads of it EX-40 leaves unchanged run its own code as they run a
+  member's held in plain sight (PD-135 §3).
 
 **Managed values are marked Σ entries from ir 1.2** (ratified — DEC-40 §3.4; §7.3 item 4
 RESOLVED). ``builder.managed`` holds the manager class, not the annotation, and a key it holds that
@@ -77,9 +88,9 @@ import dataclasses
 import types
 import typing
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final, TypeGuard, cast
+from typing import TYPE_CHECKING, Any, Final, TypeGuard, TypeVar, cast
 
 from langgraph.channels.any_value import AnyValue
 from langgraph.channels.binop import BinaryOperatorAggregate
@@ -164,6 +175,9 @@ _STOCK_CHANNELS: Final[frozenset[type]] = frozenset(
 #: — §8's row covers exactly this ("a supported object contains a construct extraction
 #: cannot map", with the beta ``DeltaChannel`` named in terms).
 _CARRIED_CHANNELS: Final[frozenset[type]] = frozenset({LastValue, BinaryOperatorAggregate})
+
+#: The value type of a name → value mapping :func:`_by_copy` builds.
+_V = TypeVar("_V")
 
 #: ``typing.Union`` and the PEP 604 ``|`` form, which are distinct objects for ``get_origin``.
 _UNION_ORIGINS: Final = (typing.Union, types.UnionType)
@@ -297,14 +311,22 @@ def read_state(builder: StateGraph[Any]) -> StateReading:
     channels = getattr(builder, "channels", None)
     managed = getattr(builder, "managed", None)
     seen: dict[str, str] = {}
-    for declared_key, channel in _channels(channels).items():
+    for held, channel in _channel_members(channels):
+        if not issubclass(type(held), str):
+            # DEC-50 §3.9's channel half: no Σ key can name it, so no entry; named by its type.
+            _not_a_string(collector, "builder.channels", type_identity(held))
+            continue
+        # The key's characters as an exact `str` (DEC-46 §3.3's copy): every test, set, mapping
+        # and message below holds the copy, so no method of a `str` subclass runs (EX-40).
+        declared_key = str.__str__(cast(str, held))
         key = unicodedata.normalize("NFC", declared_key)
-        if not _is_serializable(key):
+        if holds_lone_surrogate(key):
             # A key canonical form cannot serialize is a key no IR can carry: §6.1 step 6
             # emits UTF-8 and a surrogate code point is not a Unicode scalar value, so
             # emitting it would produce a document that exists and raises the moment anyone
             # asks it for a `graph_version` — extraction total in name only. Dropped, warned,
-            # and the IR is honestly partial at that key.
+            # and the IR is honestly partial at that key (DEC-50 §3.3: the test reads the
+            # copy's code points and asks no codec).
             collector.warn(
                 "state-key-unserializable",
                 f"the declared key {declared_key!r} holds a code point that is not a Unicode "
@@ -403,13 +425,7 @@ def _read_managed(managed: object, channels: object, collector: _Collector) -> N
         cast("dict[object, object]", managed), cast("dict[object, object]", channels)
     )
     for named in comparison.foreign:
-        collector.record(
-            "state-key-not-a-string",
-            f"a key of `builder.managed` is a {named}, which is no `str`, so no Σ key can name "
-            "it: no entry is written for it and no provenance list names it",
-            location={"mapping": "builder.managed", "key_type": named},
-            ir_partial=True,
-        )
+        _not_a_string(collector, "builder.managed", named)
     for identifier, held in comparison.managed.items():
         spellings = [text for text, _manager in held]
         shown = _shown(identifier)
@@ -438,6 +454,19 @@ def _read_managed(managed: object, channels: object, collector: _Collector) -> N
             )
         else:
             _write_managed(collector, identifier, held[0][1])
+
+
+def _not_a_string(collector: _Collector, mapping: str, named: str) -> None:
+    """DEC-50 §3.9: a key of ``mapping`` that is no ``str`` has no Σ entry — no Σ key can name it —
+    and no provenance list names it; one record names it by its type's identity (``named``, read
+    through ``type``'s own descriptors by :func:`~gebra.naming.type_identity`), never by the key."""
+    collector.record(
+        "state-key-not-a-string",
+        f"a key of `{mapping}` is a {named}, which is no `str`, so no Σ key can name "
+        "it: no entry is written for it and no provenance list names it",
+        location={"mapping": mapping, "key_type": named},
+        ir_partial=True,
+    )
 
 
 def _holds_a_member(mapping: dict[object, object]) -> bool:
@@ -583,27 +612,24 @@ def _managed_type(value: object) -> str | None:
     return None if holds_lone_surrogate(text) else text
 
 
-def _is_serializable(key: str) -> bool:
-    """Whether ``key`` has a UTF-8 encoding — the §6.1 step-6 precondition, checked early.
+def _channel_members(channels: object) -> Iterable[tuple[object, object]]:
+    """``builder.channels`` — its members ``(key, channel)``, in declaration order.
 
-    The same test :mod:`gebra.ir.canonical` applies to every serialized string, applied here
-    so that the failure is a warning about one key rather than a
-    :class:`~gebra.ir.canonical.CanonicalizationError` about the whole document.
+    A ``dict`` instance — ``issubclass(type(channels), dict)``, a subclass included — is read only
+    through the unbound ``dict.items``, as DEC-46 §3.3's comparison reads the same mapping: no
+    bound method, ``len``, truth test or hashing probe, so no method a ``dict`` subclass defines
+    runs, and the channel reading and the comparison read one set of members. Its keys are the
+    caller's to test (EX-40). A mapping that is no ``dict`` cannot be read without its own methods:
+    it is read as the reading read it before EX-40, by the ``Mapping`` test and its own bound
+    ``items()`` — open, routed by EX-40 as PD-136 (DEC-46 §3.3 rules only that such a level writes
+    no managed entry); any other object holds no members. Managed keys are absent from this mapping: the
+    substrate splits them into ``builder.managed`` (A1 §8), which :func:`_read_managed` reads.
     """
-    try:
-        key.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
-
-
-def _channels(channels: object) -> Mapping[str, Any]:
-    """``builder.channels`` — the state keys, in declaration order.
-
-    Managed keys are absent from this mapping: the substrate splits them into
-    ``builder.managed`` (A1 §8), which :func:`_read_managed` reads.
-    """
-    return channels if isinstance(channels, Mapping) else {}
+    if issubclass(type(channels), dict):
+        return dict.items(cast("dict[object, object]", channels))
+    if isinstance(channels, Mapping):
+        return cast("Mapping[object, object]", channels).items()
+    return ()
 
 
 def _managed_keys(managed: object) -> tuple[str, ...]:
@@ -787,23 +813,46 @@ def _optional_keys(builder: StateGraph[Any]) -> frozenset[str]:
     authoring remedy. Recorded as PD-021 D1, because the choice lands in canonical bytes.
     """
     optional: set[str] = set()
-    for schema, members in _schemas(builder).items():
-        keys = tuple(key for key in members if isinstance(key, str))
+    for schema, members in _schemas(builder):
+        keys = _member_keys(members)
         if schema is builder.input_schema:
             optional.update(keys)
         optional.update(_defaulted(schema, keys))
     return frozenset(unicodedata.normalize("NFC", key) for key in optional)
 
 
-def _schemas(builder: StateGraph[Any]) -> Mapping[Any, Mapping[Any, Any]]:
-    """``builder.schemas`` — schema class → its member keys.
+def _schemas(builder: StateGraph[Any]) -> Iterable[tuple[object, object]]:
+    """``builder.schemas`` — its members, schema class → that schema's members.
 
     Iterated rather than looked up: a mapping keyed by *classes* is looked up by hashing the
     key, and a metaclass may define ``__hash__``/``__eq__``. The caller compares with ``is``,
-    so no user code decides which schema is which.
+    so no user code decides which schema is which. Read as the reading read it before EX-40,
+    whatever its type — the ``Mapping`` test, an ``isinstance`` against an abstract class that
+    reads the object's ``__class__`` through its own attribute access, and its own bound
+    ``items()``, a ``dict`` subclass's included; any other object holds no members. Open: no
+    frozen sentence gives ``builder.schemas`` a read form, and by the project owner's selections of
+    2026-12-23 this read stays as found, routed with PD-136 (EX-40).
     """
     schemas = getattr(builder, "schemas", None)
-    return schemas if isinstance(schemas, Mapping) else {}
+    if isinstance(schemas, Mapping):
+        return cast("Mapping[object, object]", schemas).items()
+    return ()
+
+
+def _member_keys(members: object) -> tuple[str, ...]:
+    """One schema's member keys that are ``str`` instances, each as its exact ``str.__str__`` copy.
+
+    The members are iterated by their own iteration, as the reading iterated them before EX-40,
+    whatever their holder's type — a ``dict`` subclass's own ``__iter__`` included — with no test of
+    the holder: open, routed with PD-136 (EX-40). A key met there is taken only where
+    ``issubclass(type(key), str)`` — never ``isinstance``, which reads a non-``str`` key's
+    ``__class__`` through its own attribute access — and as its copy, so the sets and lookups the
+    caller makes hash exact ``str``s and no method of a key runs. A key that is no ``str`` is passed
+    over: its Σ outcome is the channel reading's or the managed reading's (DEC-50 §3.9), and
+    ``optional`` qualifies an entry it does not get.
+    """
+    held = cast("Iterable[object]", members)
+    return tuple(str.__str__(cast(str, key)) for key in held if issubclass(type(key), str))
 
 
 def _defaulted(schema: object, keys: tuple[str, ...]) -> frozenset[str]:
@@ -837,6 +886,9 @@ def _defaulted(schema: object, keys: tuple[str, ...]) -> frozenset[str]:
             # Not the mapping pydantic builds. Reading a member out of it would run its own
             # `get`/`__getitem__`, and this tier's whole job is to notice a default.
             return frozenset()
+        # Iterated, never probed with a key: a field name a model holds as a `str` subclass would
+        # answer a lookup of the caller's exact copy with its own `__eq__` (EX-40).
+        by_name = _by_copy(dict.items(cast("dict[object, object]", declared_fields)))
         return frozenset(
             key
             for key in keys
@@ -845,17 +897,17 @@ def _defaulted(schema: object, keys: tuple[str, ...]) -> frozenset[str]:
             # lose every `optional` flag — which lands in canonical bytes. `FieldInfo` carries
             # no custom metaclass, so the check is `type.__instancecheck__` and nothing else;
             # the *call* below stays unbound, so a subclass override cannot answer it.
-            if isinstance(dict.get(cast("dict[str, object]", declared_fields), key), FieldInfo)
-            and not FieldInfo.is_required(dict.__getitem__(declared_fields, key))
+            if isinstance(by_name.get(key), FieldInfo)
+            and not FieldInfo.is_required(cast(FieldInfo, by_name[key]))
         )
     try:
         if not dataclasses.is_dataclass(schema):
             return frozenset()
-        declared = {
-            entry.name: entry
+        declared = _by_copy(
+            (entry.name, entry)
             for entry in dataclasses.fields(schema)
             if type(entry) is dataclasses.Field
-        }
+        )
     except Exception:  # noqa: BLE001 - `fields()` reads a class attribute a class may forge
         return frozenset()
     return frozenset(
@@ -867,6 +919,21 @@ def _defaulted(schema: object, keys: tuple[str, ...]) -> frozenset[str]:
             and declared[key].default_factory is dataclasses.MISSING
         )
     )
+
+
+def _by_copy(pairs: Iterable[tuple[object, _V]]) -> dict[str, _V]:
+    """``(name, value)`` pairs as a mapping keyed by each ``str`` name's exact ``str.__str__`` copy.
+
+    A name is taken only where ``issubclass(type(name), str)``, so a name that is a ``str``
+    subclass has none of its own methods run, and the mapping built here hashes and compares exact
+    ``str``s alone (EX-40); a name that is no ``str`` is passed over. Where two names share a copy
+    the last pair wins, as a ``dict`` built from the pairs keeps it.
+    """
+    copies: dict[str, _V] = {}
+    for name, value in pairs:
+        if issubclass(type(name), str):
+            copies[str.__str__(cast(str, name))] = value
+    return copies
 
 
 def _is_pydantic_model(schema: type) -> TypeGuard[type[BaseModel]]:

@@ -188,7 +188,9 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     """Item (c): gebra's own reads, through no drawing, pinned per pinned line as exact sets.
 
     A card that removes a pair (EX-30, EX-31, EX-40) changes :data:`DEFAULT_PAIRS` in the same
-    change; a pair that appears is red. EX-31 removed every pair of rows B3 and T: the author's
+    change; a pair that appears is red. EX-40 removed every pair of row B1: the Σ reading
+    hashed and encoded its ``str``-subclass state key, and reads the key's exact copy now
+    (DEC-46 §3.10; DEC-50 §3.3). EX-31 removed every pair of rows B3 and T: the author's
     ``get_subgraphs`` that §4.1's discovery called on the B3 root, and the ``__bool__`` of T's
     child that the root's getter ran — INTROSPECTION-SPEC §1 rule 3's order withholds both
     getters now (DEC-44 §3.1), the discovery taking the order's own read. EX-30 removed row B2's
@@ -205,7 +207,11 @@ def test_rows_b_and_t_record_exactly_the_pairs_that_hold_at_landing(
     assert default["record"] == NOT_REQUESTED, default["record"]
     assert default["divergences"] == [], default["divergences"]
     assert found == DEFAULT_PAIRS[LINE][shape], sorted(found)
-    if shape in EMPTIED_BY_THE_ORDER or (shape in EMPTIED_BY_EX30 and not found):
+    if (
+        shape in EMPTIED_BY_THE_ORDER
+        or shape in EMPTIED_BY_EX40
+        or (shape in EMPTIED_BY_EX30 and not found)
+    ):
         assert DRAWN_PAIRS[LINE][shape], "an armed recorder that recorded nothing is no control"
     else:
         assert found, "an armed recorder that recorded nothing is no control"
@@ -218,6 +224,10 @@ EMPTIED_BY_THE_ORDER = frozenset({"B3", "T"})
 #: The row whose every default pair EX-30 removed on the lines whose builder holds no
 #: ``_node_defaults`` (1.0, 1.1): its recorder's control is item (d)'s drawn one there too.
 EMPTIED_BY_EX30 = frozenset({"B2"})
+
+#: The row whose every default pair EX-40 removed on every line (the Σ reading's hashing and
+#: encoding of its state key): its recorder's control is item (d)'s drawn one.
+EMPTIED_BY_EX40 = frozenset({"B1"})
 
 
 # ── (d): the control draws the shape itself; asked, each shape has one outcome per line ────────
@@ -265,9 +275,9 @@ def test_asked_each_shape_has_the_one_outcome_that_holds_at_landing(
     extraction (counted in the child), and the outcome pinned per line — admitted with its exact
     recorder set, or declined with the gate's own reason and no drawing taken, the recorder then
     holding exactly what the default extraction of the shape records: gebra's own reads, which
-    the asked arm makes too (empty on every row but B1, whose state keys gebra's Σ reading hashes
-    and encodes — EX-40's route — and, on lines 1.2 and 1.3, B2, whose node names the
-    folded-defaults read sorts — open on PD-099)."""
+    the asked arm makes too (empty on every row but, on lines 1.2 and 1.3, B2, whose node names
+    the folded-defaults read sorts — open on PD-099; B1's, the Σ reading's hashing and encoding
+    of its state keys, EX-40 removed)."""
     asked = report["asked"][shape]
     outcome, pairs = ASKED[LINE][shape]
     found = frozenset((hook, caller) for hook, caller in asked["ledger"])
@@ -571,13 +581,7 @@ def test_the_plugin_carries_its_cross_check_flag_beside_the_three_gate_flags() -
 #: Item (c): what a default extraction records on rows B1-B5 and T — exact sets.
 DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
     (1, 0): {
-        "B1": frozenset(
-            {
-                ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-            }
-        ),
+        "B1": frozenset(),
         "B2": frozenset(),
         "B3": frozenset(),
         "B4": frozenset(
@@ -590,13 +594,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         "T": frozenset(),
     },
     (1, 1): {
-        "B1": frozenset(
-            {
-                ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-            }
-        ),
+        "B1": frozenset(),
         "B2": frozenset(),
         "B3": frozenset(),
         "B4": frozenset(
@@ -609,13 +607,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         "T": frozenset(),
     },
     (1, 2): {
-        "B1": frozenset(
-            {
-                ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-            }
-        ),
+        "B1": frozenset(),
         "B2": frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         "B3": frozenset(),
         "B4": frozenset(
@@ -628,13 +620,7 @@ DEFAULT_PAIRS: dict[tuple[int, int], dict[str, frozenset[tuple[str, str]]]] = {
         "T": frozenset(),
     },
     (1, 3): {
-        "B1": frozenset(
-            {
-                ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-            }
-        ),
+        "B1": frozenset(),
         "B2": frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
         "B3": frozenset(),
         "B4": frozenset(
@@ -1225,16 +1211,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A14": ("performed", frozenset()),
         "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
-        "B1": (
-            "declined: the compiled graph holds `channels` that are",
-            frozenset(
-                {
-                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-                }
-            ),
-        ),
+        "B1": ("declined: the compiled graph holds `channels` that are", frozenset()),
         "B2": ("declined: the compiled graph holds `nodes` that are", frozenset()),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
@@ -1279,16 +1256,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A14": ("performed", frozenset()),
         "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
-        "B1": (
-            "declined: the compiled graph holds `channels` that are",
-            frozenset(
-                {
-                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-                }
-            ),
-        ),
+        "B1": ("declined: the compiled graph holds `channels` that are", frozenset()),
         "B2": ("declined: the compiled graph holds `nodes` that are", frozenset()),
         "B3": ("declined: the compiled graph is a tests:AuthorCompiled, a", frozenset()),
         "B4": (
@@ -1333,16 +1301,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A14": ("performed", frozenset()),
         "A15": (DECLINED_FOR_DYNAMIC, frozenset()),
         "A16": ("performed", frozenset()),
-        "B1": (
-            "declined: the compiled graph holds `channels` that are",
-            frozenset(
-                {
-                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-                }
-            ),
-        ),
+        "B1": ("declined: the compiled graph holds `channels` that are", frozenset()),
         "B2": (
             "declined: the compiled graph holds `nodes` that are",
             frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),
@@ -1390,16 +1349,7 @@ ASKED: dict[tuple[int, int], dict[str, tuple[str, frozenset[tuple[str, str]]]]] 
         "A8": ("declined: the compiled graph holds the node 'a'", frozenset()),
         "A9a": ("declined: the compiled graph holds `config` content that", frozenset()),
         "A9b": ("declined: the compiled graph holds `config` content that", frozenset()),
-        "B1": (
-            "declined: the compiled graph holds `channels` that are",
-            frozenset(
-                {
-                    ("RecKey.__hash__", "gebra.extraction.state:_optional_keys"),
-                    ("RecKey.__hash__", "gebra.extraction.state:read_state"),
-                    ("RecKey.encode", "gebra.extraction.state:_is_serializable"),
-                }
-            ),
-        ),
+        "B1": ("declined: the compiled graph holds `channels` that are", frozenset()),
         "B2": (
             "declined: the compiled graph holds `nodes` that are",
             frozenset({("RecName.__lt__", "gebra.extraction.compiled:_folded_defaults")}),

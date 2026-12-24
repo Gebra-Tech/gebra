@@ -372,18 +372,27 @@ def test_every_state_warning_carries_its_row(name: str) -> None:
     The location is the state key: §8 asks for "location (node/edge)", a state key is
     neither, and naming the key is the honest answer to the same question. The key names a
     Σ member for every construct that kept the key — which is all of them but the one whose
-    whole content is that the key has no ir 1.0 form.
+    whole content is that the key has no ir 1.0 form. Two constructs say more (EX-40's rows):
+    a key that is no ``str`` has no spelling for a location to name, so its record names the
+    mapping and the key's type instead (DEC-50 §3.9); and DEC-46 §3.2's warning for a key held
+    both ways also lists the key's spellings in either mapping.
     """
     envelope = extract(ss.STATE_CASES[name].make())
     kept = envelope.ir.state or {}
 
     for warning in state_warnings(envelope):
-        named = warning.detail["location"]["state_key"]
+        construct = warning.detail["construct"]
         assert warning.code is ExtractionWarningCode.UNSUPPORTED_CONSTRUCT
-        assert set(warning.detail) == {"construct", "location", "why", "ir_partial"}
-        assert set(warning.detail["location"]) == {"state_key"}
         assert warning.detail["ir_partial"] is True
-        if warning.detail["construct"] == "state-key-unserializable":
+        if construct == "state-key-not-a-string":
+            assert set(warning.detail) == {"construct", "location", "why", "ir_partial"}
+            assert set(warning.detail["location"]) == {"mapping", "key_type"}
+            continue
+        named = warning.detail["location"]["state_key"]
+        more = {"spellings"} if construct == "state-key-managed-and-channel" else set()
+        assert set(warning.detail) == {"construct", "location", "why", "ir_partial"} | more
+        assert set(warning.detail["location"]) == {"state_key"}
+        if construct == "state-key-unserializable":
             assert named not in kept
         else:
             assert named in kept
@@ -573,9 +582,11 @@ builtins.exec = _record("exec")
 builtins.__import__ = _no_new_modules
 
 # The fixtures' own record, cleared once the builders exist: everything before this line is
-# the substrate building graphs, and everything after it is extraction.
+# the substrate building graphs, and everything after it is extraction. The EX-40 keys and
+# mappings — whose hashing and comparing the substrate needs while it builds — are armed here.
 ss.TRIPPED.clear()
 ss.PROBED.clear()
+ss.KEYS_ARMED.on = True
 
 extracted = 0
 for name, builder in builders.items():
@@ -648,6 +659,11 @@ def test_state_extraction_invokes_nothing_and_resolves_no_hint() -> None:
         ("socket.getaddrinfo('example.invalid', 80)\n", "getaddrinfo was reached"),
         ("socket.gethostbyname('example.invalid')\n", "gethostbyname was reached"),
         ("socket.create_connection(('example.invalid', 80))\n", "create_connection was reached"),
+        ("hash(ss._PROBE_KEY)\n", "TrippingKey.__hash__ ran"),
+        ("ss.TrippingKey.encode(ss._PROBE_KEY)\n", "TrippingKey.encode ran"),
+        ("repr(ss._PROBE_KEY)\n", "TrippingKey.__repr__ ran"),
+        ("ss.TrippingDict.items(ss._PROBE_DICT)\n", "TrippingDict.items ran"),
+        ("isinstance(ss._PROBE_FOREIGN, str)\n", "TrippingForeign.__class__ ran"),
     ],
     ids=[
         "compile",
@@ -661,16 +677,24 @@ def test_state_extraction_invokes_nothing_and_resolves_no_hint() -> None:
         "getaddrinfo",
         "gethostbyname",
         "create_connection",
+        "key-hash",
+        "key-encode",
+        "key-repr",
+        "dict-items",
+        "foreign-class",
     ],
 )
 def test_each_raiser_is_armed(probe: str, expected: str) -> None:
     """A tripwire nobody trips proves nothing, so every raiser gets its own control.
 
-    All eleven, run *after* the child's own assertions, so each control proves its raiser was
-    live at the end of the very run that made the claim. The last two are controls for the
-    *assertions* rather than for a raiser: they put one entry in the fixtures' own record and
-    re-run the check, which is what shows that a swallowed sentinel — or a probe of a reducer
-    instance that could not raise — would really have failed the run.
+    Each runs *after* the child's own assertions, so each control proves its raiser was live at
+    the end of the very run that made the claim. Two are controls for the *assertions* rather
+    than for a raiser: they put one entry in the fixtures' own record and re-run the check, which
+    is what shows that a swallowed sentinel — or a probe of a reducer instance that could not
+    raise — would really have failed the run. The last five show that the EX-40 keys and
+    mappings were armed through the extractions above: a hash, an ``encode`` and a ``repr`` of
+    the ``str``-subclass key, the ``dict`` subclass's ``items`` and the foreign key's
+    ``__class__`` (an ``isinstance`` miss) each trip in the same child.
     """
     result = _run_guarded(probe)
 

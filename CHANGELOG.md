@@ -217,6 +217,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A member a planted object's own method kept the state reading from reading is read now, and
+  where it cannot be read `gebra.extract()` raises** (card EX-40; PD-135; DEC-51 §3.9 for the
+  sources of DEC-51 §3.1's class; the project owner's word, 2026-12-23). With the reads EX-40 makes
+  (under Fixed below), a member of `builder.channels` that the mapping's own method kept from the
+  reading, a key's channel or annotation that the key's own methods kept from it, and a pydantic
+  model's or a dataclass's field that a field name's own `__eq__` hid from the defaults read are
+  read now — by reads this change leaves as they were. The routes, among them: a member left out of
+  a `dict` subclass's own `items()`, of an `OrderedDict`'s own (a member in its storage alone), or
+  by an `items` set on the instance; answered there with another value; ordered behind another
+  spelling of one key; behind a mapping's own `items()`, or a read of its `__class__`, that raised
+  (there the move is from that exception); behind a `str`-subclass key whose own `encode` refused,
+  or whose own `__hash__` and `__eq__` made the duplicate test answer a collision — these two on
+  CPython 3.10–3.13 only, and with no edit of the builder, since a functional `TypedDict` delivers
+  both the key and the member; and a `model_fields` member or a dataclass field that a lookup by the
+  raw field name did not find. Where such a member carries code of its own, those reads run it as
+  they run it for a member held in plain sight — among them the stock-channel test's hash of a
+  channel's class, `typing.get_origin`'s read of a declared type's `__class__`, the reducer naming's
+  hash of a reducer's class, and a `model_fields` member's `__class__` or attribute access — and
+  where that code raises, the exception leaves `gebra.extract()` as raised: DEC-51 §3.9 is the rule
+  for these sources, an exception out of a read of an author's object (DEC-51 §3.1). Where the
+  member is one the reading cannot read, `gebra.extract()` raises what the same member raises held
+  in plain sight under its key's or field name's exact `str`, from the same function: among them a
+  `LastValue` channel left half-built (an `AttributeError` from its `ValueType`), a typing alias
+  with its `__origin__` removed, a half-built `dataclasses.Field` or pydantic `FieldInfo`, and a
+  `BinaryOperatorAggregate` with no `operator` (each an `AttributeError`). One kind is named apart:
+  a channel whose declared type is a typing alias whose `__args__` was set by hand to a value of no
+  class of the author's own that cannot be iterated (`5`, say) makes `gebra.extract()` raise the
+  interpreter's `TypeError` (`'int' object is not iterable` for `5`) from the state reading's own
+  iteration of the alias's arguments, as the same alias held in plain sight does — an error no rule
+  covers yet, accepted by the project owner the same day. Before this change, and in the released
+  `0.2.0` (that wheel's code run as a source tree on the same environments, for the graph handed to
+  `gebra.extract()`), each such source returned a document, or behind a mapping's own method that
+  raised, that method's exception. What an adopter sees: for such a source that returned a document,
+  `gebra verify`, `gebra verify --strict` and `gebra snapshot` now exit `2` on their crash path,
+  with its invitation to report the crash, where they reported on the document (exit `0` for the
+  source measured, a half-built channel left out of a `dict` subclass's `items()`), and a graph that
+  mounts such a builder as a subgraph raises the same out of `gebra.extract()`.
+
 - **Every extraction path stamps `ir_version` off the document it built** (card EX-24; IR-SPEC
   §8's lowest sufficient minor). The builder, compiled-only and fragment paths each build the
   document, read its floor over every level and every member, and stamp that; before, the
@@ -483,9 +521,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     raised for the graph that mounts it, which extracted before. Such a mounted graph has a
     `checkpointer` read that raises anything but `AttributeError`; an interrupt-list read, or a read
     of its builder, that raises (a property of a subclass of LangGraph's compiled graph or of
-    `StateGraph`, say); a node name, a plain edge's end, a branch name or a state key that is no
-    `str` (a `waiting_edges` member or target that is no `str` is refused since card EX-23, so
-    such a mounted graph is left as one node, `child-refused`, and its parent extracts); two node
+    `StateGraph`, say); a node name, a plain edge's end or a branch name that is no `str` (a
+    `waiting_edges` member or target that is no `str` is refused since card EX-23, so such a
+    mounted graph is left as one node, `child-refused`, and its parent extracts; a state key that
+    is no `str` gets no entry and one record since card EX-40, under Fixed below); two node
     names that are one name after Unicode normalization; or a retry policy, or a contract set by
     hand past its own model, that the IR cannot hold. `gebra verify` exits 2 on such a parent.
 
@@ -885,6 +924,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   print it in a transcript, and the IR concept page's example names it.
 
 ### Fixed
+
+- **The state reading no longer runs methods of a `str`-subclass state key's or a `dict`-subclass
+  `builder.channels` mapping's own class** (card EX-40; PD-089 §2; DEC-46 §3.10; DEC-50 §3.3 and
+  §3.9; PD-135). Reading the state schema, `gebra.extract()` hashed each state key, compared it,
+  called its own `encode` and rendered it with `repr()` in two warnings, and called the bound
+  `items()` of the builder's `channels` mapping — so a key of the author's own `str` subclass (a
+  functional `TypedDict` puts one on the builder unedited) had its `__hash__`, `__eq__`, `encode`
+  and `__repr__` run, and a `dict` subclass held as `builder.channels` had its own `items` run
+  (measured on the fifteen tested cells; on CPython 3.14 fewer of them ran). Now a
+  `builder.channels` that is a `dict`, a subclass included, is read only through `dict.items`
+  itself — its storage, in its storage's order — and every key is tested as a `str` on its type
+  alone and read as an exact copy of its characters — for the Σ entry, the duplicate test, the
+  `optional` flag, the defaults read from a pydantic model (its `model_fields` read through
+  `dict.items` too) or a dataclass, and the warnings — so none of those methods runs; whether a key
+  holds a code point UTF-8 cannot encode is decided on that copy's code points, never by asking a
+  codec. Every extraction in the suite that plants no such object is unchanged in document and
+  warnings, and every conformance, round-trip and drift golden is byte-identical. What moves, each
+  for such a planted object, measured against the library before this change on CPython 3.10.20,
+  3.13.3 and 3.14.7 (the channel keys that are no `str` and the two `encode` keys also on all twenty
+  environments of the census) and, where marked, against the released `0.2.0` — that wheel's code
+  run as a source tree on the same environments, for the graph handed to `gebra.extract()`, since
+  `0.2.0` read no mounted graph's state:
+  - a state key that is no `str` — an `int` key in a functional `TypedDict`, a key object, or one
+    whose `__class__` claims `str` or raises — raised an untyped `TypeError`, or the `__class__`'s
+    own exception, out of `gebra.extract()` (also `0.2.0`), held as a channel or (for the last two
+    kinds) as a managed value; now the key has no entry and one `unsupported-construct`
+    (`state-key-not-a-string`) names its type, as DEC-50 rules;
+  - a `str`-subclass key whose own `encode` refuses a spelling UTF-8 encodes was dropped and warned
+    `state-key-unserializable`, and is written now; one whose own `encode` accepts a spelling that
+    holds a lone surrogate made `gebra.extract()` raise pydantic's `ValidationError`, and is dropped
+    and warned now (both on CPython 3.10–3.13; on 3.14 the earlier outcome was already the new one);
+    and an exact-`str` key holding a lone surrogate, in a process that has replaced Python's
+    `strict` codec error handler by one returning a replacement, was written with that replacement
+    (also `0.2.0`), and is dropped and warned now;
+  - a key or `dict`-subclass `builder.channels` whose own method raised when the reading called it
+    now gives the document its plain twin gives, the method no longer called — and where that raise
+    had been absorbed while a dataclass schema's defaults were read (a node's input schema with a
+    defaulted field so named, or on CPython 3.14 the state schema beside a distinct input schema),
+    the schema's defaults are read now, so the field's key carries `optional: true` and the
+    `graph_version` moves (also `0.2.0` before);
+  - a key or `dict`-subclass `builder.channels` whose own method answered otherwise than `str`'s or
+    `dict`'s — a `dict` subclass whose `items()` hid a member, dropping a key; a key whose
+    `__repr__` answered something else in a warning's message; a standard-library `OrderedDict`
+    reordered with `move_to_end`, which decided which of two spellings of one key was kept (also
+    `0.2.0`) — is now read by its storage or its characters, as its plain twin is; and
+  - the members such an answer, or such a key, kept the reading from reading are read now: what
+    that moves, a document to an exception among it, is the entry under Changed above.
+  Not changed, and recorded in the never-invokes audit: a `builder.channels` mapping that is no
+  `dict` at all is still tested by an `isinstance` that reads its `__class__` and read through its
+  own `items()`; `builder.schemas`, whatever its type, a `dict` subclass included, is still read
+  so, and a schema's members held as one through their own iteration — as before, since none of
+  the frozen rules says what the reading writes without them; these reads stay as found, and the
+  project owner's selections of 2026-12-23 send them to a ruling after 0.3.0 (PD-136); an
+  exception such a method raises leaves `gebra.extract()` as raised.
 
 - **Shallow inference reads the annotations CPython 3.14 defers, and evaluates none of them**
   (card EX-33; PD-078; ANNOTATION-API-SPEC §4; INTROSPECTION-SPEC §1 rule 3 as DEC-51 §3.7

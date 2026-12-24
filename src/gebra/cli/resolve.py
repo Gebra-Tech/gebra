@@ -22,6 +22,21 @@ import-path resolver, never at module top. The laziness is load-bearing, exactly
 in ``gebra/__init__.py``: verifying an IR document or a stored snapshot reaches no
 langgraph import at all, and ``tests/cli/test_never_invokes.py`` holds the whole
 ir-document path to that in a guarded interpreter.
+
+**Where an author's code is entered, an exception that is no interrupt and has no typed report goes
+to the crash report, not to an exit code** (CLI-SPEC §3.4; DEC-51 §3.10, §4; card CLI-26). The
+resolver hands the author's object to extraction twice — the dispatch's ``classify`` (made without
+``--call``), and ``extract()`` — and either can run code of the author's (a hook asked about the
+object's type, a member read through the object's own attribute access) that raises. An
+``ExtractionError`` is the typed refusal it always was. Anything else that is not
+:data:`_LEFT_AS_FOUND` leaves as an :class:`ExtractionCrash`, raised ``from`` it: typer's own
+``main`` returns the code of any ``typer.Exit`` it meets and turns a ``KeyboardInterrupt`` into
+``Exit(130)``, so an author's ``Exit(0)`` that reached it would be exit ``0`` with nothing printed.
+An :class:`ExtractionCrash` is no class typer, click or a verb handles, so it reaches the
+application shell's crash branch — exit ``2``, the traceback (the author's exception and its own)
+and the invitation to report it. Nothing else changes: the import, the attribute read and ``--call``
+are handled as before, ``gebra.extract()`` gives what it gave, and the shell's ``main`` — where
+typer's own ``Exit(0)`` for ``--help`` keeps its meaning — is not touched.
 """
 
 from __future__ import annotations
@@ -34,6 +49,10 @@ from typing import TYPE_CHECKING, Final, Literal, TypeAlias
 
 from pydantic import ValidationError
 
+# typer 0.27 vendors its click fork and re-exports no UsageError (gebra.cli.app imports it
+# from the same private module, for the same reason).
+from typer._click.exceptions import UsageError
+
 if TYPE_CHECKING:
     # For annotations only: importing `gebra.extraction.warnings` at runtime would import
     # its parent package, and with it the substrate — exactly what the lazy boundary above
@@ -41,6 +60,7 @@ if TYPE_CHECKING:
     from gebra.extraction.envelope import ExtractionEnvelope
     from gebra.extraction.warnings import ExtractionWarning
 
+from gebra.cli.common import OutputError, UsageFailure
 from gebra.ir import (
     JSON_SUFFIXES,
     YAML_SUFFIXES,
@@ -48,6 +68,7 @@ from gebra.ir import (
     WorkflowIR,
     read_ir,
 )
+from gebra.naming import type_identity
 from gebra.report import did_you_mean, suggestion_sentence
 from gebra.store import Snapshot, SnapshotStore, StoreError
 from gebra.verify import ExtractionNote, SubjectRef, extraction_notes_of
@@ -55,6 +76,7 @@ from gebra.verify import ExtractionNote, SubjectRef, extraction_notes_of
 __all__ = [
     "IMPORT_REFERENCE_PATTERN",
     "VSFE_PATTERN",
+    "ExtractionCrash",
     "Mode",
     "Refusal",
     "ResolvedSubject",
@@ -100,6 +122,45 @@ class Refusal(Exception):
         super().__init__(detail)
         self.stage: Final[Stage] = stage
         self.detail: Final[str] = detail
+
+
+class ExtractionCrash(BaseException):
+    """An exception out of a call that handed the author's object to extraction, with no typed
+    outcome — CLI-SPEC §3.4's unhandled exception, raised ``from`` the exception that left.
+
+    Raised by :func:`resolve_import_reference` around its two such calls (the dispatch's
+    ``classify`` and ``extract()``) for every exception there that is neither an
+    ``ExtractionError`` nor one of :data:`_LEFT_AS_FOUND`. It is handled by no typer, click or
+    verb handler, so it reaches the application shell's crash branch: exit ``2``, the traceback
+    and the invitation to report it, nothing on stdout. A ``BaseException``, not an
+    ``Exception``: what it carries can be one already (the suite's sentinels are, so that no
+    ``except Exception`` dresses a run body as a refusal), and the shell's branch is the one
+    place it is meant to stop.
+
+    The message names the class by :func:`gebra.naming.type_identity`, which reads the type
+    through ``type``'s own descriptors; nothing of the exception itself is read here.
+
+    Attributes:
+        reference: The import reference whose extraction ended so.
+        raised_type: The class of the exception that left the call.
+    """
+
+    def __init__(self, reference: str, raised: BaseException) -> None:
+        super().__init__(
+            f"the extraction of {reference!r} ended with {type_identity(raised)}, which is no "
+            "typed refusal: no verdict was reached (CLI-SPEC §3.4)"
+        )
+        self.reference: Final[str] = reference
+        self.raised_type: Final[type[BaseException]] = type(raised)
+
+
+#: The exceptions that leave the two calls into extraction as they always have (CLI-26): an
+#: interrupt (typer's own ``main`` makes it exit ``130``), and the classes this CLI reports with
+#: a typed diagnostic of its own — typer's usage-error family, and this package's
+#: :class:`Refusal`, ``UsageFailure`` and ``OutputError``. CLI-SPEC does not say what one of
+#: these raised by an author's code gives, so each keeps what it gave (``ExtractionError`` too:
+#: "no verdict was reached"), measured and pinned by ``tests/cli/test_author_exit.py``.
+_LEFT_AS_FOUND: Final = (KeyboardInterrupt, UsageError, Refusal, UsageFailure, OutputError)
 
 
 @dataclass(frozen=True)
@@ -310,6 +371,9 @@ def resolve_import_reference(
             reference outside the grammar, an import or attribute read that raised, a
             non-workflow attribute with no ``call``, a ``call`` that raised;
             ``extraction`` where ``extract()`` itself refused the object (§2.6).
+        ExtractionCrash: the dispatch's ``classify`` or ``extract()`` raised anything else
+            but :data:`_LEFT_AS_FOUND` — typer's ``Exit`` of any code among it (§3.4; the
+            module docstring). The exception that left is its ``__cause__``.
     """
     if not IMPORT_REFERENCE_PATTERN.match(reference):
         raise Refusal(
@@ -362,12 +426,20 @@ def resolve_import_reference(
                 raise Refusal("input", _not_a_workflow_detail(reference, attribute)) from error
             # Any other reason means the attribute is workflow-shaped and extraction is
             # refusing it at its own boundary; extract() below states that refusal.
+        except _LEFT_AS_FOUND:
+            raise
+        except BaseException as error:  # CLI-SPEC §3.4, at the boundary: the module docstring
+            raise ExtractionCrash(reference, error) from error
         workflow = attribute
 
     try:
         envelope = extract(workflow, sidecar=sidecar, cross_check=cross_check)
     except ExtractionError as error:
         raise Refusal("extraction", str(error)) from error
+    except _LEFT_AS_FOUND:
+        raise
+    except BaseException as error:  # CLI-SPEC §3.4, at the boundary: the module docstring
+        raise ExtractionCrash(reference, error) from error
     return ResolvedSubject(
         ir=envelope.ir,
         reference=SubjectRef(

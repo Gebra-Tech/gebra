@@ -3988,6 +3988,90 @@ environments, the census of what moved, the round-1 measurements on the `0.2.0` 
 half, the mutation table, and the narrowing's re-measurement — is under `docs/plan/artifacts/EX-40/`
 in the maintainers' development-process repository.
 
+### CLI-26 — an exception the workflow's own code raises during extraction, at the CLI's two calls into it
+
+No extraction path is added, and no read: `gebra.extract()` and the dispatch's `classify` read
+what they read before, and run of the author's code what they ran before. What changed is what
+the CLI does with an exception that leaves one of its two calls into extraction —
+`gebra.cli.resolve.resolve_import_reference`'s `classify(attribute)` (made without `--call`) and
+`extract(workflow, …)`: an `ExtractionError` is the typed refusal it was, an exception of the
+classes `_LEFT_AS_FOUND` names (`KeyboardInterrupt`, typer's `UsageError` family, the CLI's own
+`Refusal`, `UsageFailure`, `OutputError`) is re-raised unchanged, and any other is re-raised as
+`ExtractionCrash` from it, for the shell's crash branch. The catch is made by `except` clauses,
+which match the exception's type (CPython's exception matching, read from source), and
+`ExtractionCrash`'s message names the class by `gebra.naming.type_identity`, which reads the type
+through `type`'s own descriptors: measured with a `typer.Exit` of the fixture's that records every
+read made through its own attribute access and through its metaclass, and every call of its own
+`__str__`, `__repr__`, `__bool__` and `__len__`, no frame of gebra's made one
+(`test_what_the_crash_report_runs_of_an_authors_exit_is_the_tracebacks_rendering`), and in process
+`test_the_crash_signal_names_the_class_and_reads_nothing_of_the_exception` holds the message to
+the same, each recorder fired afterwards as its control. What the CLI newly runs of the author's
+object by this card is the crash report's rendering of the exception — the rendering its crash
+branch gave every exception it reported before, now also given a `typer.Exit` the author's code
+raised, of which typer's `main` read `exit_code` and returned it as the code (measured, as the one
+record on the library as found). Measured on CPython 3.13.3, every record the recording `Exit`
+makes is the standard library's `traceback` rendering it: `__traceback__`, its own `__str__`
+(once), `__notes__` and, carrying none, its `__getattr__` for it, its class's `__qualname__` and
+`__module__`, `__suppress_context__` (twice), its own `__bool__` (three times), `__cause__`,
+`__context__` and `__class__`; its `__repr__` and `__len__` do not run. Which reads the rendering
+makes is the interpreter's: the test pins that every record is `traceback.py`'s, `__str__` once and
+no `__repr__`, and the card's landing record has the sequence. DEC-51 §3.12 leaves to a CLI card
+what the crash path runs of such an exception, and the card's landing record routes it. The import,
+the attribute read and the `--call` call are not touched.
+
+`tests/cli/test_author_exit.py` holds it in child processes, one per case (`run_gebra`: the module
+runner, hermetic terminal variables, the banned-phrase sweep), over
+`tests/sample_workflows/sentinel_author_exit.py`. That module builds two chains at import with
+nothing armed — a lambda and a tool of its own whose `__getattribute__` raises the armed exception
+when `func` is read, and two lambdas — and arms one position on the first read of a case attribute
+(its `__getattr__`), after building: the tool's `func`, or a `__subclasshook__` on a `Pregel`
+subclass of its own, created at arming and held for the process, raising when asked about
+`RunnableSequence`; a process that only imports the module arms nothing and gains no `Pregel`
+subclass (`test_importing_the_fixture_arms_nothing_and_makes_no_pregel_subclass`, in a fresh
+interpreter, with the arming read as its control). Every lambda and tool body records itself to
+stderr and raises a `BaseException`-derived sentinel if run; the armed read writes one ledger line
+naming the function that made it — the first frame past `abc`'s hook machinery, as a path relative
+to the `gebra` package directory — and whether `gebra.extract()` was on the stack, whether the
+function that made the read is the dispatch's `classify`, and whether the module's import had
+finished; a summary line at exit lists the bodies run. Every case that reads a case attribute
+asserts the ledger: one armed read where armed (`_inward` of `extraction/contracts.py` inside
+`gebra.extract()` for `func`; `classify` of `extraction/dispatch.py` for the hook, inside
+`gebra.extract()` under `--call`), none where disarmed, and no body run; across every case, no body
+ran but in the control that runs one on purpose (`test_no_case_but_the_fired_control_runs_a_body`)
+— `test_the_body_sentinel_records_before_raising` is the sentinel's control in process, and
+`test_a_body_run_in_a_child_shows_in_its_ledger_even_with_its_sentinel_swallowed` the child-side
+ledger's (a body run while its case is read, the sentinel swallowed, named by both lines);
+`test_the_fixtures_recording_exceptions_record_when_reached` fires every recorder of the fixture's
+two recording exceptions. Every case runs over its own copy of a store seeded with one snapshot,
+compared byte for byte after the run: only the two disarmed `snapshot` controls, which record a
+version, moved it (`test_no_case_but_the_disarmed_snapshot_controls_changes_the_store`). The
+cases: typer's `Exit(0)` and `Exit(3)` at both positions under `verify`, `--strict`,
+`--format json`, `snapshot` and `diff --exit-code` on either side, and under `--call`; a disarmed
+control for every cell, the `--call` cells included; a `KeyboardInterrupt` raised inside each call
+(`130`); typer's `Exit` raised at import, at the attribute read and under `--call` (the typed
+refusals as before); `--help`, a usage error and a typed refusal; the classes CLI-SPEC does not
+settle, pinned as found; an ordinary exception, `SystemExit` and gebra's `StoreError`, crash
+reports before and after; and the recording `Exit`.
+`tests/plugin/test_outcome_exceptions.py` pins the pytest plugin, unchanged, under pytest's own
+outcome exceptions raised inside a read, in real inner sessions — in process, and in a subprocess
+session for `pytest.exit` — with the inner file's bodies recording to a ledger file, none run (its
+control: a marked function that runs one and swallows its sentinel), and its armed read, recorded
+before it raises, as made by `_inward` of `gebra/extraction/contracts.py`.
+Before the change the new CLI module was red on 39 of its 101 tests — the 28 `Exit` cells, the two
+recording-`Exit` cells, the eight crash cells (the resolver's line was absent) and the crash
+signal's own test — and green on the other 62 (the red half, run with the library as found first
+on `PYTHONPATH` for the test process and every child).
+A mutation table over `gebra/cli/resolve.py` (on `/tmp` copies of the landed `src/`, judged by the
+new CLI module with the copy first on `PYTHONPATH` for every child) killed 14 of 14 mutants — each
+catch removed, each of the five classes taken out of `_LEFT_AS_FOUND`, both catches narrowed to
+`Exception`, `ExtractionCrash` made an `Exception`, the crash replaced by a typed refusal, the
+chaining dropped, the message rendering the exception, the `extract` catch re-raising the exception
+as it came, and the message reading the class through the exception's own `__class__` — and the
+no-change control passed.
+The card's evidence — the census probe on both trees, the red half, the plugin measurement and the
+mutation table — is under `docs/plan/artifacts/CLI-26/` in the maintainers' development-process
+repository.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

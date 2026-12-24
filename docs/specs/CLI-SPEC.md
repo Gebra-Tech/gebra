@@ -1343,6 +1343,67 @@ lineage and the freshness audit record it as a format migration"; DEC-39 §4 has
 descend into each mounted graph's level, so two 1.2 documents that differ only inside one are
 classified, never refused as a coverage defect (PD-104 §3.2 measured that refusal).
 
+**CLI-26 (an exception the workflow's own code raises during extraction) — landed 2026-12-24**, a
+post-final landing note under §6 item 3 of the promotion record (a card plus a note here; no
+contract of this document moves — at the two calls below, an exception that is no typed refusal now
+takes §3.4's exit `2` and the shell's crash report). **What moved.** typer's own `main`, as the
+shell runs it, returns the code of any `typer.Exit` it meets, so a `typer.Exit` raised inside a read
+extraction makes of the workflow's own object — a chain step's tool `func`, a `__subclasshook__`
+asked about the root's type during the dispatch's check — made `gebra verify` (with `--strict` and
+`--format json` too), `gebra snapshot` and `gebra diff --exit-code` on either side exit with that
+exit's own code: `0` with nothing on either stream and nothing stored for `Exit(0)`, against §3.4's
+"must never be reported as a clean run" (DEC-51 §3.10 measured it for `verify`, `--strict` and
+`gebra snapshot`, and this card's census probe of the tree as found for every verb named here;
+DEC-51 §4 left it to a CLI card, this one). `gebra.cli.resolve` now re-raises every exception out of
+its two calls that hand the object to extraction — the dispatch's `classify` (made without `--call`)
+and `extract()` — that is neither an `ExtractionError` nor one of the classes below, as an
+`ExtractionCrash` raised `from` it, which no typer, click or verb handler takes: it reaches the
+shell's crash branch — exit `2`, the traceback (naming the exception's class) and the invitation,
+nothing on stdout, nothing stored. An ordinary exception there was that crash before and still is;
+its report now also carries the resolver's line naming the class. **What stayed.** The shell's
+`main`, so typer's own `Exit(0)` for `--help` keeps its meaning; a usage error; a typed refusal; an
+interrupt (`130`, a `KeyboardInterrupt` raised inside either call included); the import, the
+attribute read and `--call`, which refused `typer.Exit` typed as an `Exception` already ("no verdict
+was reached", stage `input`); and `gebra.extract()` itself, which gives what it gave (DEC-51 §3.1).
+**For this document's owner** — what this document does not say, measured and left as found
+(`tests/cli/test_author_exit.py`): a `KeyboardInterrupt` raised by the workflow's own code is exit
+`130`, as a SIGINT is; an exception of typer's usage-error family raised by it is reported as a
+usage error, and the CLI's own `Refusal`, `UsageFailure` and `OutputError` as each is, exit `2`; an
+`ExtractionError` raised by it is extraction's typed refusal — at the CLI's own `classify`, with the
+`unsupported-object` reason, the input stage's "not a workflow object", naming the stock object
+handed in. The crash report renders the exception as it rendered every exception it reported, an
+author's `typer.Exit` now among them, and the rendering runs any code of the exception's own (DEC-51
+§3.12): measured on CPython 3.13.3 with a `typer.Exit` that records what is read of it, the standard
+library's `traceback` runs its own `__str__` once and its `__bool__` three times, reads its
+`__traceback__`, `__notes__` (through its `__getattr__` where it carries none),
+`__suppress_context__`, `__cause__`, `__context__` and `__class__` through its own attribute access,
+and its class's `__qualname__` and `__module__` through the class's metaclass, and runs no
+`__repr__` — where, on the tree as found, typer's `main` read its `exit_code` alone. §0.5 item 1 has
+the CLI call nothing on its own initiative beyond the import — "The one case where the CLI calls a
+user object at all is the explicit `--call` opt-in of §2.4" — and these are calls of the author's
+exception's own methods that the crash branch makes without `--call`, as it made them for every
+exception it rendered before this card. For some classes the rendering also runs code of another
+object (CPython 3.13.3's `traceback.py`, read from source, not measured): it looks for a suggestion
+for a `NameError` or an `AttributeError` carrying a `name` — for an `AttributeError` by `dir()` of
+the object it carries as `obj`, for a `NameError` by `hasattr` on the failing frame's `self` — and
+for an `ImportError` carrying `name_from` it imports the module it names and lists it; that was so
+before this card for each such exception that reached the crash branch. Where a call of the
+exception's own that the rendering makes outside any `try` raises, the crash report fails with it:
+measured with an exception whose own `__bool__` raises, `traceback.print_exc()` raises inside the
+shell's crash branch and the process ends on the interpreter's uncaught-exception status `1` — the
+code §3.1 gives a failing gate — with no invitation; so for an ordinary exception before this card
+and after it, and now for an author's `typer.Exit`, which exited `0` before. A `SystemExit` raised
+there ends the process on its own code instead, `0` included, with nothing printed — measured for
+`SystemExit(0)` raised by `__bool__`: an ordinary exception's on both trees, and an author's
+`typer.Exit(0)`'s after this card — before it, typer returned that `Exit`'s own code, `0`, and its
+`__bool__` never ran. Two more for the owner: the report's invitation to file the crash is printed
+for an exception the workflow's own code raised as for any other; and §3.4 has an unhandled
+exception "reported as a tool error", while the shell's crash branch, which these cases now reach,
+writes no stage and no report on any format (§5.5) — as it did for every crash before. The pytest
+plugin, whose flags §0.4 leaves to TE-07 and whose outcomes this document does not state, is
+unchanged; its outcomes under pytest's own outcome exceptions raised inside a read are measured and
+pinned as found by `tests/plugin/test_outcome_exceptions.py`.
+
 ---
 
 ## Appendix A — the consolidated flag table

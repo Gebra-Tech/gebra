@@ -353,6 +353,18 @@ different reasons.
   `130` learns the run was killed, not that a workflow failed.
 - **An unhandled exception is exit `2`**, with the traceback on stderr and an invitation to
   report it. A crash is not a finding and is never presented as a clean run.
+- **So is an exception your workflow's own code raises while gebra reads it** — code of yours that
+  runs during extraction, a `__getattribute__` or a `__subclasshook__` say, raising: exit `2`, with
+  the traceback naming its class. That includes `typer.Exit` of any code, `Exit(0)` among them. One
+  gap, here and in the case above alike: if code of the exception's own makes printing its traceback
+  fail — its `__bool__` raising, say — the run ends on that failure instead, with no invitation:
+  Python's own exit `1` where that code raises an ordinary exception, and the code of a `SystemExit`
+  it raises, `0` included. These keep their own reports: a `KeyboardInterrupt` is exit `130`; an
+  exception of typer's usage-error family is reported as a usage error, an `ExtractionError` as a
+  refusal ("no verdict was reached"), and one of the exception classes of `gebra.cli` itself as that
+  class is — each exit `2`. An `Exception` or `SystemExit` raised while your module is imported,
+  while the attribute is read or by the `--call` call is a refusal — "no verdict was reached", exit
+  `2` — before extraction begins (see [Importing a target](#importing-a-target-and-what-that-does)).
 - **A build defect a verb detects is exit `2` too**, with the fact on stderr and the same
   invitation, minus the traceback. The one named case: `gebra diff` over two documents whose
   digests differ while the engine reports neither a delta, nor an `ir_version` stamp move, nor a

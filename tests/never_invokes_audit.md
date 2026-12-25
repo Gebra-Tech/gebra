@@ -36,7 +36,7 @@ nothing.
 | `inference.py` — §4 engine-side warning records | §4 | `tests/extraction/test_contracts.py` (shares) | reaches no substrate of its own; shares the contract path's guard |
 | `compiled.py` — `CompiledStateGraph`/`Pregel` (§4) + `get_graph()` gate | §4 | `tests/extraction/test_compiled.py`; the subgraph disclosure's union and getter also `tests/extraction/test_disclosures.py` | six drawing routes armed (table 2), and the routing labels a drawing would hash recorded with the module that read them (§4's EX-28 entry); `Runnable.invoke` armed with a counted `ChannelWrite` allow-list |
 | `lcel.py` — LCEL fragment (§5) stitching | §5 | `tests/extraction/test_lcel.py` | every `Runnable` execution entry point + `get_graph` + `uuid4` armed |
-| `digests.py` — §7.4 prompt/config digests | §7.4 | `tests/extraction/test_digests.py` | `repr`/`__str__`/config-source reads armed (`TRIPPED`) |
+| `digests.py` — §7.4 prompt/config digests | §7.4 | `tests/extraction/test_digests.py`; Coercion K's dispatch, its member test and its `Enum` read (EX-29) also `tests/extraction/test_coercion_dispatch.py` and `tests/extraction/test_enum_member_values.py` | `repr`/`__str__`/config-source reads armed (`TRIPPED`); from EX-29 the values K reads log every read of theirs once the child's fixtures are built, each hook with its control (§4's EX-29 entry) |
 | `stock.py` — §7.4(a) stock binding-wrapper enumeration | §7.4(a) | `tests/extraction/test_digests.py` (`NonStockBinding`) | non-stock `kwargs` records and raises; `tests/extraction/test_stock.py` re-derives the enumeration from the installed substrate |
 | `compat.py` — first-extract version check (VERSION-COMPAT §4) | §1 | `tests/extraction/test_compat.py` | every network primitive armed; reads `importlib.metadata`, never the packages |
 | `runtime.py` — `runtime.recursion_limit`: the declaration tiers and the `with_config` binding (DEC-36) | §3/§4.1 | `tests/extraction/test_runtime.py` | `compile`, `Pregel.invoke`/`stream`/`with_config` raisers; `Runnable.invoke` armed with the counted `ChannelWrite` allow-list; an armed `__gebra_runtime__` property and a `config` property that refuses gebra's own frames, each with its control |
@@ -2641,7 +2641,8 @@ it now substitutes a name UTF-8 cannot encode: `<unnamed>` for such a qualified 
 package for such a module, in every message, warning `detail` and `extracted_from.source`. The
 class identity written into digest input — the config surface's `provider` (`digests.config_form`
 then; `digests._config_input`, which `config_form` hands its reads to, since EX-36) and Coercion
-K's marker in `digests._coerce`, the only two call sites
+K's marker in `digests._coerce` (then; `digests._identity_marker`, which `_coerce` hands its
+marker to, since EX-29), the only two call sites
 (`test_only_the_digest_input_sites_read_the_unsubstituted_spelling`) — is read by
 `naming.digest_type_identity`, the same readers without that substitution. Measured with
 `sentinel_runtime.UNENCODABLE_NAMED`: a hand-set `__gebra_contract__`, an unreadable
@@ -3351,7 +3352,8 @@ regular-expression search of an exact `str` — and asks no codec (PD-113 §13's
 joins EX-46's census.
 
 - **The digest input's class identities** — `digests._config_input` (C's `provider`) and
-  `digests._coerce` (Coercion K's marker), still the two call sites of
+  `digests._coerce` (Coercion K's marker; `digests._identity_marker` since EX-29), still the two
+  call sites of
   `naming.digest_type_identity`. The spelling that reading builds — an f-string over exact copies
   read through `type`'s own descriptors — is scanned; where it holds a lone surrogate the value's
   class, `type(value)`, is recorded on the walk (`digests._Walk`) beside its place and that
@@ -4101,6 +4103,113 @@ no-change control passed.
 The card's evidence — the census probe on both trees, the red half, the plugin measurement and the
 mutation table — is under `docs/plan/artifacts/CLI-26/` in the maintainers' development-process
 repository.
+
+### EX-29 — Coercion K reads a value by its own type, and an `Enum` member by what its own dictionary stores
+
+No extraction path is added. The digest path's Coercion K (`gebra.extraction.digests`) changes how
+it reads the values it is handed: a model's fields, a mapping's members, a binding's `kwargs`, and
+what a chat prompt's messages hold (INTROSPECTION-SPEC §7.4 (b)–(d); DEC-38 §3.11; DEC-51 §3.4;
+DEC-52):
+
+- *The dispatch* (`_coerce`, its container arm's inner tests, and `_coerce_members`) tests
+  `type(value)`: by identity for `bool`, and with `issubclass` for `SecretStr`, `enum.Enum`, `int`,
+  `float`, `str`, `bytes`/`bytearray` and the five container classes. It tested the value with
+  `isinstance`, which reads `__class__` through the value's own attribute access whenever the type
+  check fails. The hook `issubclass` asks is the *named* class's metaclass's `__subclasscheck__`;
+  for each class K names there it is `type`'s own
+  (`test_the_classes_k_tests_against_ask_no_hook_of_an_authors`, which fails if a pydantic release
+  makes `SecretStr` an ABC).
+- *`bool`'s row* is the one that hands a value on as it is, so it takes `bool` itself and nothing
+  else. From CPython 3.12 on an `int` subclass whose metaclass's `mro()` lists `bool` passes an
+  `issubclass` test against it, an `Enum` over `int` among them; handed on, such a value was
+  rendered by the serializer through its own `__str__`. The rows after it give exact copies, markers
+  and new containers, so what K returns holds no object of an author's class. This is K's row alone.
+  The `args_schema` that extraction takes from a tool into a node's contract does not go through K
+  (`gebra/annotations/contract.py` reads it and `gebra/ir/canonical.py` serializes it). EX-29
+  changes neither file, and this entry claims nothing of that path.
+- *The member test* (`_omitted`, the `None` and `SecretStr` tests K's three callers make of a member
+  — `_config_input` for a model's fields, `_coerce_mapping` for a mapping's members,
+  `_bound_overlay` for a binding's `kwargs`) takes the same form.
+- *The `Enum` read* (`_stored_value`) gets the member's own instance dictionary through
+  `enum.Enum`'s `__dict__` descriptor, accepts it as a `dict` by `issubclass(type(d), dict)`,
+  iterates it with the unbound `dict.items`, and takes the value under a key whose type is exactly
+  `str` and whose text is `'_value_'`, the type tested first. It read the member through
+  `enum.Enum`'s `value` getter, whose body reads `self._value_` through the member's own attribute
+  access. A member whose dictionary holds no such key, or whose dictionary the interpreter refuses
+  to read with an `AttributeError` or a `TypeError`, or is no `dict`, is K's last row: the marker
+  naming its class (DEC-52 §3.2–§3.4). A member is on K's cycle path, by its identity.
+
+What this reads of an author's value is its type slot, the names of its class through `type`'s own
+descriptors (unchanged: `naming.digest_type_identity`), its content through the unbound accessors K
+already used (`int.__index__`, `float.__float__`, `str.__str__`, the container tables), and, for an
+`Enum` member, its instance dictionary's table. What it does not reach, each with a recorder that
+stays silent and a control that fires it: the value's `__class__` and `__getattribute__`; a member's
+`_value_` through a property, `types.DynamicClassAttribute` or another descriptor of the class or a
+base, a metaclass's `__get__`, `__getattr__` and `__getattribute__`; the `__eq__` and `__hash__` of a
+planted key, of the member itself and of its class; the methods of a planted `dict` subclass and of
+an object that is no `dict`; the `__eq__` and `__hash__` of a key planted ahead of `'__module__'` in
+the class's namespace, on the way to the marker; and the renderings, conversions, comparisons and
+iteration a subclass of one of K's classes overrides. Of these, the library before this change ran,
+over the same values on the same environments: `__class__` and `__getattribute__`, a `_value_`
+property or other descriptor, a metaclass's `__get__`, `__getattr__`, a planted key's `__eq__`, and
+the `__str__` of an `int` that lists `bool`. The others it did not run either; they are recorded so
+that a read which reached one would show. All of this is code reached *through the objects read*. A
+profiler, a trace function, an audit hook or a finalizer the author installs runs whatever K reads,
+and none is recorded here.
+
+The reads of the author's own that this path makes outside K are unchanged, and some of them can run
+the author's code. The names of a model's fields are read off its class, through that class's
+metaclass, which may be the author's. `digests_for` tests a node's bound object with `isinstance`,
+and this path tests the same way what it reads off a template, a model's class or a binding before K
+has it; such a test reads `__class__` through the tested object's own access where the type check
+fails (EX-20's entry above lists the first for a mounted graph). And a model's field is read with
+`getattr`, as (c) prescribes, which can reach a base's property or a subclass's `__getattr__`
+(`test_the_prescribed_field_read_can_reach_a_shadowing_property` and its sibling); an exception out
+of it leaves `gebra.extract()`, but for the `AttributeError` (e)'s edge is told by
+(`test_an_exception_a_models_own_property_raises_leaves_the_extraction`).
+
+Held by:
+
+- `tests/sample_workflows/enum_member_shapes.py` — the ways DEC-52 was measured over of an `Enum`
+  member coming by a stored value or by none, one row each (but the hostile plain member, which is
+  `RecordingMember` below, and the member of a class whose name no codec can write, which
+  `test_enum_member_values.py` makes), and five rows beside them, two of a class that lists `bool`:
+  the value it is made from, the JSON K must give it, and the author's hooks an ordinary read would
+  run, each paired with that read. Rows only some interpreters can make say so by what the
+  interpreter answers, not by its version;
+- `tests/extraction/test_enum_member_values.py`, in process: each row alone and in a field, a
+  mapping, a list, a set, a binding's `kwargs` and a static message's content — through `coerce()`,
+  `config_form()`, `prompt_form()`, `digests_for()`, `gebra.extract()` and `graph_version()`, with
+  an empty log, the declared outcome in the built-in types themselves, and digests equal to those
+  of a twin holding that JSON as data; then every hook's own control, on the same object. Two of
+  the rows again in a tuple and at the single values a prompt's messages hold; all rows at once on
+  the builder and compiled paths.
+  What the dictionary read refuses and what leaves it, on a stand-in for the descriptor;
+- `tests.sample_workflows.sentinel_digests`' recording values — `RecordingMember` (DEC-38's hostile
+  `Enum`), `ClassRaiser` (a `__class__` that raises), four claimants, a recording subclass of each
+  of K's classes (for `bool`, `RecordingBool`: an `int` subclass that lists it, where the
+  interpreter makes one) and four `Enum` shapes — all in the coercion table; `RecordingMember`,
+  `ClassRaiser`, `ClaimsBool`, `RecordingBool` and `MixinShadowed` in the prompt table;
+  `RecordingMember`, `ClassRaiser`, `ClaimsSecret` and five of the subclasses in the config table;
+  and, in the `recording-values-chain` workflow, those five of the prompt table in its prompt,
+  `RecordingMember` and `ClassRaiser` in its model, and these two and `RecordingBool` in its
+  binding;
+- `tests/extraction/test_digests.py`'s guarded child, which turns the recorders on once its fixtures
+  are built and reads these tables and workflows and every row of `enum_member_shapes.py` — each
+  row alone, and all the rows in one more extracted workflow — with network, `compile`, the
+  `Runnable` entry points and `builtins.repr` armed;
+  `test_each_hook_of_each_enum_shape_is_armed_in_the_child` then fires every row's hooks in that
+  child, and the fixture-surface controls fire twelve of the recording values';
+- `tests/extraction/test_coercion_dispatch.py`, in process: DEC-51 §3.4's value whose `__class__`
+  raises, held by a stock chat model's `metadata` directly, inside that mapping and in a binding's
+  `kwargs`, extracts with its digest and `graph_version` equal to a same-identity twin's; each
+  recording subclass and each claimant at the three callers, the digest over them included, with
+  nothing but the built-in types in what K gives; and, armed, each hook planted on each of those
+  subclasses, by itself.
+
+On the library as found the guarded child ends at an armed hook the old read reached, and DEC-51's
+three positions fail on `ClassRaiser`'s raise out of `digests._omitted`, called from
+`_config_input`, `_coerce_mapping` and `_bound_overlay` in turn.
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

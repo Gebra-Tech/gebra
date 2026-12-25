@@ -48,6 +48,7 @@ from gebra.extraction.digests import (
 )
 from gebra.ir.canonical import canonical_bytes, canonical_foreign_bytes, render_digest
 from tests import substrate
+from tests.sample_workflows import enum_member_shapes as shapes
 from tests.sample_workflows import sentinel_digests as sd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1075,6 +1076,7 @@ socket.create_connection = _record("create_connection")
 import gebra
 from gebra.extraction.digests import coerce, config_form, digests_for, prompt_form
 from langgraph.graph.state import StateGraph
+from tests.sample_workflows import enum_member_shapes as shapes
 from tests.sample_workflows import sentinel_digests as sd
 
 # Build every fixture while the substrate is still whole — constructing a template or a model
@@ -1083,10 +1085,24 @@ workflows = {name: build() for name, build in sd.WORKFLOWS.items()}
 coercions = {name: case.build() for name, case in sd.COERCION_CASES.items()}
 prompts = {name: case.build() for name, case in sd.PROMPT_CASES.items()}
 configs = {name: case.build() for name, case in sd.CONFIG_CASES.items()}
+# Every `Enum` shape this interpreter makes, each a value of its own, and one workflow holding all
+# of them at once: in a static message, in the model's fields and in the binding's kwargs.
+members, refused = shapes.make_all()
+assert set(refused) <= shapes.BY_CAPABILITY, refused
+held = shapes.held_everywhere(
+    list(members.values()),
+    [{value} for name, value in members.items() if shapes.SHAPES[name].hashable],
+)
 
 assert attempts == [], attempts
 socket.socket = _TripSocket
 StateGraph.compile = _record("StateGraph.compile")
+
+# EX-29: the recording values (an Enum member, a value whose `__class__` raises, the claimants,
+# the recording subclasses of K's classes) log every read made through their own access into
+# `sd.TRIPPED` from here on, and so do the hooks of the enum shapes — building them above is the
+# author's act and reads through them.
+sd.RECORDING.on = True
 
 # `repr` is armed with **one** allow-list entry rather than outright, and the exception is
 # named rather than assumed: IR-SPEC §6.1 step 6's ES number formatting takes CPython's
@@ -1113,6 +1129,7 @@ builtins.repr = _guarded_repr
 # fixture the path touches — the workflows, the templates, the models and the bindings around
 # them — which is the standard `test_lcel.py` sets, for the same reason.
 subjects = [*workflows.values(), *prompts.values()]
+subjects.extend((held.chain, held.template, held.model, held.binding))
 for pair in configs.values():
     subjects.append(pair[0])
     subjects.extend(pair[1])
@@ -1162,7 +1179,7 @@ assert any(
     for binding in pair[1]
 ), "no admitted binding wrapper reached the guarded child"
 
-counts = [0, 0, 0, 0]
+counts = [0, 0, 0, 0, 0]
 for name, value in coercions.items():
     coerce(value); counts[0] += 1
 for name, template in prompts.items():
@@ -1173,8 +1190,12 @@ for name, runnable in workflows.items():
     envelope = gebra.extract(runnable)
     envelope.graph_version()          # canonicalize and digest, still under the guard
     counts[3] += 1
+for name, value in members.items():
+    coerce(value); counts[4] += 1
+prompt_form(held.template); config_form(held.model, (held.binding,))
+gebra.extract(held.chain).graph_version()
 
-assert counts == [%d, %d, %d, %d], counts
+assert counts == [%d, %d, %d, %d, %d - len(refused)], counts
 assert sd.TRIPPED == [], sd.TRIPPED
 """
 
@@ -1188,6 +1209,7 @@ def _run_guarded(probe: str = "") -> subprocess.CompletedProcess[str]:
         len(sd.PROMPT_CASES),
         len(sd.CONFIG_CASES),
         len(sd.WORKFLOWS),
+        len(shapes.SHAPES),
     )
     return subprocess.run(
         [sys.executable, "-c", body + probe + _REPORT],
@@ -1207,7 +1229,17 @@ def test_digest_computation_invokes_nothing_and_renders_nothing() -> None:
     ``__getattr__`` raise; the mapping key's ``__str__`` raises; the set member's ordering
     dunders raise; the secret's ``get_secret_value`` raises; and every unrecognised template's
     members raise. Each records **before** raising, so the child asserts the fixture log empty
-    as well as its own exit status.
+    as well as its own exit status. Since EX-29 the recording values log every read made through
+    their own access into that log once the child has built its fixtures: an ``Enum`` member, a
+    value whose ``__class__`` raises, the claimants, a recording subclass of each of K's classes
+    (for ``bool``, which admits none, an ``int`` subclass that lists it among its bases, where the
+    interpreter makes one) — all of them in the coercion table, and some again in the prompt and
+    config tables and in the ``recording-values-chain`` workflow, whose docstring names them. The
+    empty log therefore also says that K's dispatch, its member test and its ``Enum`` read made no
+    such read. The
+    shapes of ``enum_member_shapes.py`` join them, each on its own and all of them in one
+    workflow: their hooks — a ``_value_`` property, an attribute hook, a planted key, a
+    dictionary's own methods, a metaclass — stay silent in the same log.
 
     ``builtins.repr`` is armed on top of all that because it is the specific defect PD-014
     finding 3 rejected three candidate byte sources for: ``repr`` of a plumbing object embeds a
@@ -1295,6 +1327,22 @@ def test_each_raiser_is_armed(probe: str, expected: str) -> None:
             "NonStockBinding.kwargs",
         ),
         ("sd._armed_tool_body('anything')\n", "tool body"),
+        # EX-29's recorders, armed by the child after its fixtures are built: a read through
+        # each one's own access is logged, and the hooks each one raises from do raise.
+        ("sd.RecordingMember.TOOL.anything\n", "RecordingMember.__getattribute__:anything"),
+        ("sd.RecordingMember.TOOL.value\n", "RecordingMember.value"),
+        ("sd.ClassRaiser().__class__\n", "ClassRaiser.__class__"),
+        ("sd.ClaimsBool().anything\n", "ClaimsBool.__getattribute__:anything"),
+        ("sd.RecordingInt(1).__index__()\n", "RecordingInt.__index__"),
+        # The two reads K's `int` and `bool` rows must not make: the range test on the value itself,
+        # and the serializer's `str()` of a value handed on as a `bool`.
+        ("0 <= sd.RecordingInt(1)\n", "RecordingInt.__ge__"),
+        ("str(sd.RecordingBool(1))\n", "RecordingBool.__str__"),
+        ("sd.RecordingDict({'a': 1}).items()\n", "RecordingDict.items"),
+        ("sd.MixinShadowed.A._value_\n", "_ShadowingValueBase._value_"),
+        ("sd.ClassShadowed.A._value_\n", "ClassShadowed._value_"),
+        ("vars(sd.KeyPlanted.A).get('_value_')\n", "PlantedKey.__eq__"),
+        ("vars(sd.DictPlanted.A).items()\n", "PlantedDict.items"),
     ],
     ids=[
         "llm-type",
@@ -1312,6 +1360,18 @@ def test_each_raiser_is_armed(probe: str, expected: str) -> None:
         "metaclass-eq",
         "non-stock-binding-kwargs",
         "tool-body",
+        "member-read",
+        "member-value-property",
+        "class-raises",
+        "claimant-read",
+        "subclass-hook",
+        "subclass-comparison",
+        "bool-lister-str",
+        "subclass-items",
+        "mixin-value-property",
+        "class-value-property",
+        "planted-key-eq",
+        "planted-dict-items",
     ],
 )
 def test_each_fixture_surface_is_armed(probe: str, expected: str) -> None:
@@ -1325,6 +1385,35 @@ def test_each_fixture_surface_is_armed(probe: str, expected: str) -> None:
 
     assert result.returncode == 0, result.stderr
     assert expected in result.stdout, result.stdout
+
+
+def test_each_hook_of_each_enum_shape_is_armed_in_the_child() -> None:
+    """Every hook of every shape the child read, fired there by the read it stands for.
+
+    One child for all of them: after its own assertions it makes each hook's ordinary read and
+    checks that this hook, and no other, recorded. ``builtins.repr`` is handed back first, or the
+    guard's own raiser would answer for the one metaclass's ``__repr__``.
+    """
+    probe = """
+builtins.repr = _stock_repr
+fired = 0
+for name, value in members.items():
+    for hook in shapes.SHAPES[name].hooks:
+        sd.TRIPPED.clear()
+        try:
+            hook.read(value)
+        except sd.DigestSentinelError:
+            pass
+        assert sd.TRIPPED == [hook.fires], (name, hook.fires, sd.TRIPPED)
+        fired += 1
+sd.TRIPPED.clear()
+assert fired == sum(len(shapes.SHAPES[name].hooks) for name in members) > len(members)
+print("every hook fired")
+"""
+    result = _run_guarded(probe)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines() == ["every hook fired", "[]", "[]"], result.stdout
 
 
 def test_a_swallowed_trip_is_still_visible() -> None:

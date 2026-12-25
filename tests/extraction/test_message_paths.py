@@ -1169,13 +1169,15 @@ def test_only_the_digest_input_sites_read_the_unsubstituted_spelling() -> None:
     into digest input — the config surface's ``"provider"`` and Coercion K's marker — and every
     other type naming in the package is the message reading (EX-19's ``type_label`` and
     ``class_label`` are retired into it). The provider's place is ``_config_input``, which
-    ``config_form`` hands its reads to since EX-36 (DEC-44 §3.4)."""
+    ``config_form`` hands its reads to since EX-36 (DEC-44 §3.4); the marker's is
+    ``_identity_marker``, which ``_coerce`` hands its last row to since EX-29 — that row, and an
+    ``Enum`` member whose own dictionary stores no value (DEC-52 §3.2), write the same marker."""
     calls = sorted(
         call for path in SRC.rglob("*.py") for call in _calls_in(path, "digest_type_identity")
     )
     assert calls == [
-        "gebra/extraction/digests.py:_coerce",
         "gebra/extraction/digests.py:_config_input",
+        "gebra/extraction/digests.py:_identity_marker",
     ]
     for path in SRC.rglob("*.py"):
         text = path.read_text(encoding="utf-8")

@@ -925,6 +925,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Coercion K reads a value by its own type, and an `Enum` member by the value its own dictionary
+  stores** (card EX-29; DEC-38 §3.11; DEC-51 §3.4; DEC-52; INTROSPECTION-SPEC §7.4 (d)). Coercion K
+  writes a model's fields, a mapping's members and a binding's `kwargs` into `config_digest`'s
+  input, and what a chat prompt's messages hold into `prompt_digest`'s. It chose a value's row with
+  `isinstance`, which reads `__class__` through the value's own attribute access whenever the type
+  check fails, and it read an `Enum` member through `enum.Enum`'s `value` getter, which reads
+  `_value_` the same way — so a `__getattribute__`, a `__class__` property or a `_value_` property
+  of the author's ran inside `gebra.extract()`. It now decides by `type(value)`, with `issubclass`
+  and for `bool` by identity, and takes a member's value from the member's own instance dictionary,
+  under a `'_value_'` key that is exactly a `str`, and from nowhere else; a member whose dictionary
+  holds none is the marker naming its class,
+  `{"__gebra_unrepresentable__": "<top-level package>:<qualname>"}`. None of the author's code the
+  tests plant on such values runs in Coercion K's reads any more; an `args_schema` declared by a
+  decorator or a tool does not go through Coercion K and is unchanged.
+
+  No conformance, round-trip or drift golden moves, and no member of a stock class swept does. What
+  does move, for both digests and wherever Coercion K is given the value — in a model's field, a
+  mapping, a list, a tuple, a set, a binding's `kwargs`, a static message's content, or one of the
+  single values a prompt's messages hold, such as a role (measured over 162 to 172 values, as many
+  as each interpreter can make, on the library before this change and after it, on the fifteen
+  tested cells, CPython 3.14.7, pydantic 2.11 and 2.12, and the project's environment):
+
+  - **A member whose class keeps its value anywhere but the member's own dictionary** — behind a
+    property or another descriptor of the class or a base, in a plain attribute of either, by an
+    attribute hook or a setter of the author's, under another key, in a `_value_` slot, and, on
+    CPython 3.11 and later, a member of an enum over `type` — digested by what its class answered
+    and now digests as its class's marker. Two such members of one class digest alike, so an edit
+    from one to the other no longer moves the digest.
+  - **A member whose dictionary stores another value than its class answers** — a `_value_` property
+    set on the class after creation, for one — digests by the stored value.
+  - **Workflows whose extraction ended with an exception now extract**, and on the modules measured
+    `gebra verify` exits `0` where it exited `2`; no warning says a marker was written. These hold
+    an object of an `Enum` class with no value to read, a member whose dictionary is an object of
+    the author's that is no `dict`, a member the author's code raises for when asked for `_value_`
+    (that code ran during extraction and no longer does), a member that leads back to itself
+    through members alone (`RecursionError`; now the `"cycle"` marker, or its class's where it
+    stands in a slot), a value whose `__class__` raises anything but `AttributeError`, or a value
+    whose `__class__` claims `int`, `float`, `str`, a container class or an `Enum` class.
+  - **A value whose `__class__` claims `bool`, `bytes`, `bytearray` or `SecretStr`** is read as its
+    own type. A claimant of `bytes` or `bytearray` was the `"bytes"` marker; one of `SecretStr` was
+    omitted, or was the `"secret"` marker inside a list or a set; one of `bool` was written as its
+    own `str()`, which for an ordinary object holds a memory address, so its digests differed from
+    run to run. An `int` subclass whose metaclass's `mro()` lists `bool`, which CPython 3.12 and
+    later let an author write, was written as its own `str()` too (`False`, which is not JSON,
+    where that `mro()` puts `bool` before `int` and the class defines neither `__str__` nor
+    `__repr__`), or ended the extraction with a `TypeError` where that `mro()` leaves `int` out: it
+    is now the integer it holds, or its range's marker, and in the last case its class's marker. An
+    `Enum` member over `int` whose class lists `bool` so was its own `str()` as well, and is now
+    read as any member is: its stored value, or its class's marker where it stores none. Where the
+    `__str__` of either raised, the extraction ended with that exception; it now finishes.
+  - **A node holding a member with no stored value whose class's name UTF-8 cannot encode** loses
+    that digest, with one `unsupported-construct` warning; `coerce()` and `config_form()` over a set
+    that holds such a member raise the `CanonicalizationError` they document.
+
+  One source text can digest differently on CPython 3.10 than on later versions. The interpreter
+  decides what a member's dictionary holds where a base's `__init_subclass__` sets `_value_` on the
+  new class, and in an `IntFlag` value made by calling a class whose base has a `_value_` attribute;
+  and 3.10's enum machinery gives an enum it takes for one that cannot be pickled the module name
+  `<unknown>`, which the marker then carries as its package (measured for an enum over a direct
+  subclass of `Exception`). Unchanged: a member that stores `None` is coerced to `null` and one that
+  stores a `SecretStr` to the `"secret"` marker, where a bare `None` or `SecretStr` is omitted (an
+  open question, PD-141); and the read of a model's own fields, an exception out of which still
+  leaves `gebra.extract()`, but for an `AttributeError`, which leaves that node without a
+  `config_digest` and with one `unsupported-construct` warning. No `ir_version` moves; a workflow
+  whose digest moves records one new version at its next `gebra snapshot`.
+
 - **An author's `typer.Exit` raised while gebra reads the workflow is handed to the crash report,
   where typer used to return its code** (card CLI-26; CLI-SPEC §3.4; DEC-51 §3.10, §4). typer's own
   `main`, as the CLI runs it, returns the code of any `typer.Exit` it meets, so a `typer.Exit`

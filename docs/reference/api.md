@@ -4565,7 +4565,7 @@ The digests node `node_id` carries, per §7.4 (a).
 - `bound` — The node's **own** bound object: `StateNodeSpec.runnable` on the §3 path, the stitched child on the §5 path. (a) quantifies over exactly this object — a composite that merely *contains* a template carries nothing, because digests are never aggregated onto parents.
 - `bindings` — The enclosing `RunnableBinding` chain, **outermost first** — the frames (a) means by "located through any chain of `RunnableBinding` wrappers", and the source of (c)'s `"bound"` overlay. Empty where the node's object is not inside one.
 
-**Returns** — The `NodeDigests` record. Nothing here raises: every way of failing to produce a digest is an absent slot plus a §8 record, because §2 puts hard failure at the object boundary and nowhere else.
+**Returns** — The `NodeDigests` record. Where §7.4 gives a node no digest — an item outside (b)'s vocabulary, (e)'s `model_construct` edge, (d)'s last rule — the slot is absent and a §8 record says so, because §2 puts hard failure at the object boundary and nowhere else. An exception the author's own code raises in a read §7.4 has this path make of the bound object — a model's field answered by a property of a base, say — is not absorbed: it leaves as raised (DEC-51 §3.1), but for the `AttributeError` (e)'s edge is told by.
 
 #### `gebra.extraction.prompt_form`
 

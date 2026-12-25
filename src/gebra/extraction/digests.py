@@ -59,17 +59,37 @@ points, which asks no codec; an earlier rule that already stops the input — (e
 (d) rule 9 then writes whole as its ``"mapping:key"`` marker never reaches the input and decides
 nothing.
 
-**Never-invokes.** This path reaches for no property, method or ``repr`` of a source object.
-Containers and scalars are read through unbound built-in accessors, the way
-:func:`gebra.ir.canonical.canonical_bytes` reads foreign content, so no subclass hook runs; an
-``Enum``'s value comes off the unbound ``enum.Enum`` descriptor rather than through
-``getattr``, so a member class that shadowed ``value`` does not get to answer; a mapping's keys
-are never hashed, compared or stringified, and neither are their **classes** — every type
-dispatch here is an identity test, because a ``dict`` keyed by class calls the metaclass's
+**Never-invokes.** Coercion K and the class-identity reading reach for no property, method or
+``repr`` of the value they are given. What this path reads of a model, a template or a binding
+goes through the object's own attribute access and is listed below; such a read can run the
+author's code, and two shapes on which it does are stated there. Containers and scalars are read
+through unbound built-in accessors, so no subclass hook runs; a mapping's keys are never hashed,
+compared or stringified, and neither are their **classes** — every type dispatch over a key or a
+template item here is an identity test, because a ``dict`` keyed by class calls the metaclass's
 ``__hash__`` and a tuple membership test falls through to its ``__eq__``. A class identity is
 built from the unbound ``type`` descriptors (:func:`gebra.naming.digest_type_identity`), so a
-metaclass never sees that read either. The reads that *are* made are the ones §1 rule 3 admits
-by name: attribute reads, ``isinstance`` checks, and pydantic model introspection.
+metaclass never sees that read either.
+
+**Coercion K reads a value through nothing of the value's own** (DEC-38 §3.11; DEC-51 §3.4;
+DEC-52). Its dispatch and its member test (:func:`_omitted`) take ``type(value)`` — the object's
+type slot — and test it with ``issubclass`` against classes whose metaclasses ask no hook, so a
+value's ``__getattribute__`` and a ``__class__`` property of its class are never reached: a value
+that claims a class it is not an instance of is read as what it is, and one whose ``__class__``
+raises is (d)'s "anything else", its class's marker. The row for ``bool`` is the one that hands a
+value on as it is, and it takes ``bool`` itself and nothing else, so what K returns holds no object
+of an author's class for the serializer to render. An ``Enum`` member's value is the one its own
+instance dictionary stores, read through ``enum.Enum``'s ``__dict__`` descriptor and ``dict.items``
+with an exact-``str`` key test (:func:`_stored_value`) — not through the base class's ``value``
+getter, which evaluates ``self._value_`` through the member's own access, so neither a member's
+``__getattribute__`` nor a ``value`` or ``_value_`` property answers it. A member whose dictionary
+stores no value under that key — its class keeps the value behind a property, in a slot, or
+nowhere — is given its class's marker, and nothing is read or run to find a value elsewhere
+(DEC-52 §3.1, §3.2). The other reads this path makes are the ones §1 rule 3 admits by name:
+attribute reads of a model, a template or a binding — (c)'s ``getattr(m, name)``, (b)'s members, a
+binding's ``kwargs`` — ``isinstance`` checks of a node's bound object and of what those reads
+return before it reaches K (a template's ``template`` and ``messages``, a message template's
+``prompt``, a model class's ``model_fields``, a binding's ``kwargs``), and pydantic model
+introspection.
 
 **Two residues on the config surface, stated rather than denied.** §7.4 (c) prescribes
 ``type(m).model_fields`` + ``getattr(m, name)`` — the hazard-free read, since PD-014 finding 4
@@ -118,7 +138,7 @@ import enum
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from langchain_core.language_models import BaseLanguageModel
 from langchain_core.messages import (
@@ -215,12 +235,21 @@ _IDENTITY_UNENCODABLE: Final = "class-identity-unencodable"
 #: public :func:`prompt_form`'s answer where the prompt form would carry such an identity.
 _IDENTITY_GAP: Final = "class-identity-lone-surrogate"
 
-#: ``enum.Enum.value`` as an unbound descriptor. (d) rule 4 unwraps an ``Enum`` to
-#: ``K(value)``; going through ``getattr`` would let a member class that shadowed ``value``
-#: with a property of its own answer the question, which is the foreign-code read §1 rule 3
-#: excludes. ``enum.Enum.value`` cannot be spelled directly — it is a ``DynamicClassAttribute``
-#: that refuses class access — so the descriptor is taken out of the base class's ``__dict__``.
-_ENUM_VALUE: Final = enum.Enum.__dict__["value"].__get__
+#: ``enum.Enum``'s own instance-dictionary descriptor — (d) rule 4's read of a member's value
+#: (DEC-38 §3.1 (iv), §3.11; DEC-52 §3.1). The base class's ``value`` getter evaluates
+#: ``self._value_`` through the member's own attribute access, so a member class's
+#: ``__getattribute__`` — or a ``_value_`` property a base or the class itself defines — answers
+#: that read; the stored value is read instead off the member's own instance dictionary, through
+#: this descriptor, which runs C code of the interpreter and no hook of the member's
+#: (:func:`_stored_value`).
+_MEMBER_DICT: Final = enum.Enum.__dict__["__dict__"]
+
+#: The one instance-dictionary key the enum machinery stores a member's value under.
+_STORED_VALUE: Final = "_value_"
+
+#: What :func:`_stored_value` answers when it finds no stored value — an object of this
+#: module's own, compared by identity, so it is told apart from a member that stores ``None``.
+_NO_STORED_VALUE: Final = object()
 
 
 @dataclass(frozen=True)
@@ -316,9 +345,12 @@ def digests_for(node_id: str, bound: object, *, bindings: Sequence[object] = ())
             one.
 
     Returns:
-        The :class:`NodeDigests` record. Nothing here raises: every way of failing to produce a
-        digest is an absent slot plus a §8 record, because §2 puts hard failure at the object
-        boundary and nowhere else.
+        The :class:`NodeDigests` record. Where §7.4 gives a node no digest — an item outside (b)'s
+        vocabulary, (e)'s ``model_construct`` edge, (d)'s last rule — the slot is absent and a §8
+        record says so, because §2 puts hard failure at the object boundary and nowhere else. An
+        exception the author's own code raises in a read §7.4 has this path make of the bound
+        object — a model's field answered by a property of a base, say — is not absorbed: it
+        leaves as raised (DEC-51 §3.1), but for the ``AttributeError`` (e)'s edge is told by.
     """
     if isinstance(bound, BasePromptTemplate):
         return _prompt_digest(node_id, bound)
@@ -722,8 +754,16 @@ def _omitted(value: object) -> bool:
     ``None`` is the §3.6 null rule, which the shipped pipeline would apply anyway; ``SecretStr``
     is the secret exclusion, read as a *type* and never for its content — there is no
     ``get_secret_value()`` call anywhere on this path.
+
+    This is Coercion K's member test — (d)'s first arms, ``None`` and ``SecretStr`` — for each of
+    its three callers (a model's fields, a mapping's members, the ``"bound"`` overlay), so it
+    dispatches as :func:`_coerce` does (DEC-51 §3.4): on the value's **own type**, through
+    ``issubclass(type(value), …)``. An ``isinstance`` test that fails reads ``__class__`` through
+    the value's own attribute access, which runs the value's ``__getattribute__`` or a
+    ``__class__`` property of its class; ``type()`` reads the object's type slot, and
+    ``issubclass`` against ``SecretStr``, whose metaclass is ``type``, asks no hook of anyone's.
     """
-    return value is None or isinstance(value, SecretStr)
+    return value is None or issubclass(type(value), SecretStr)
 
 
 def _config_digest(node_id: str, model: object, bindings: Sequence[object]) -> NodeDigests:
@@ -765,7 +805,7 @@ def coerce(value: object) -> Json:
     1    ``None``                   ``null`` (a *member* is then omitted; an item kept)
     2    ``bool``                   itself
     3    ``SecretStr``              the ``"secret"`` marker (a member is omitted instead)
-    4    ``Enum``                   ``K(value)``
+    4    ``Enum``                   ``K(value)`` of its stored value; none stored → marker
     5    ``int``                    itself within ±(2⁵³−1), else the range marker
     6    ``float``                  itself if finite, else the non-finite marker
     7    ``str``                    itself; a lone surrogate → its marker
@@ -785,10 +825,22 @@ def coerce(value: object) -> Json:
     ever reaches the bytes. Marker substitution is **silent by specification** (§7.4 (d));
     warnings accompany only absent digests.
 
+    **Which row a value takes is decided by its own type** — ``issubclass(type(value), …)``, and
+    ``type(value) is bool`` for row 2; never ``isinstance``, which reads ``__class__`` through the
+    value's own attribute access when the type check fails — and an ``Enum`` member's value is the
+    value its own instance dictionary stores under ``'_value_'`` (DEC-38 §3.11, DEC-51 §3.4). A
+    member whose dictionary stores none there is given row 12's marker for its own class, whatever
+    later row its type would also meet (DEC-52 §3.2): a member of a class that keeps the value
+    behind a property or in a ``_value_`` slot, or an object of an ``Enum`` class that has no value
+    at all. The marker names the class and not the value, so two such members of one class coerce
+    alike.
+
     **Cycles.** A visited set keyed by object identity on the current walk path — the §2
     termination rule — so a config that holds itself coerces its re-entry to the ``"cycle"``
-    marker instead of recursing. The check is on the *path*, not on everything seen: a value
-    that legitimately appears twice as siblings coerces twice, identically.
+    marker instead of recursing; an ``Enum`` member is on that path while its stored value is
+    coerced, so a member whose stored value leads back to it is a re-entry as well (DEC-52 §3.7).
+    The check is on the *path*, not on everything seen: a value that legitimately appears twice as
+    siblings coerces twice, identically.
 
     **A class identity holding a lone surrogate** is written into the marker as the class's
     names hold it (:func:`gebra.naming.digest_type_identity`): the marker then has no UTF-8
@@ -802,47 +854,134 @@ def coerce(value: object) -> Json:
 
 def _coerce(value: object, path: tuple[int, ...], walk: _Walk | None) -> Json:
     """K, with the current walk path for (d)'s cycle rule and, on the digest path, the walk
-    (d)'s last rule records a class identity holding a lone surrogate into."""
+    (d)'s last rule records a class identity holding a lone surrogate into.
+
+    **Every arm dispatches on the value's own type** (DEC-38 §3.11; DEC-51 §3.4): ``kind`` is
+    ``type(value)``, the object's type slot, and each arm but ``bool``'s is ``issubclass(kind, …)``
+    against a class whose metaclass asks no hook (``type``, or ``enum.Enum``'s, which takes
+    ``type.__subclasscheck__``). An ``isinstance`` test that fails reads ``__class__`` through
+    the value's own attribute access — its ``__getattribute__``, or a ``__class__`` property of
+    its class, which may answer with another class or raise — so a value that only *claims* a
+    class is read here as what it is, and a value whose ``__class__`` raises is the "anything
+    else" of the last arm: the marker naming its class's identity, read through ``type``'s own
+    descriptors (:func:`gebra.naming.digest_type_identity`).
+
+    **The ``bool`` arm is the identity test** ``kind is bool``, because it is the one arm that hands
+    on the object it was given. ``bool`` cannot be subclassed, but from CPython 3.12 on the
+    ``mro()`` of an ``int`` subclass's metaclass can list it, and ``issubclass`` then answers for
+    that class too, an ``Enum`` class among them: handed on as it is, such a value is rendered by
+    the serializer through its own ``__str__``. It is neither ``True`` nor ``False``, so it goes on
+    to the arms after this one: a member's stored value is read as any member's is, and ``int``'s
+    arm reads the rest where that ``mro()`` lists ``int`` as well.
+    """
     if value is None:
         return None
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, SecretStr):
+    kind = type(value)
+    if kind is bool:
+        return cast("bool", value)
+    if issubclass(kind, SecretStr):
         return _marker("secret")
-    if isinstance(value, enum.Enum):
-        return _coerce(_ENUM_VALUE(value), path, walk)
-    if isinstance(value, int):
-        number = int.__index__(value)
+    if issubclass(kind, enum.Enum):
+        # (d) rule 4, ``K(value)``: the member's stored value, off its own instance dictionary.
+        # A member is a step of the walk like a container is, so the §2 termination rule's
+        # visited set holds it too — a member whose stored value leads back to it is revisited
+        # (DEC-52 §3.7).
+        if id(value) in path:
+            return _marker("cycle")
+        stored = _stored_value(value)
+        if stored is not _NO_STORED_VALUE:
+            return _coerce(stored, (*path, id(value)), walk)
+        # No stored value: the last row's marker for the value's own class, whatever later row
+        # its type would also meet — a ``str``-mixin member is not read as its text (DEC-52 §3.2).
+        return _identity_marker(value, walk)
+    if issubclass(kind, int):
+        number = int.__index__(cast("int", value))
         if not I_JSON_MIN_INT <= number <= I_JSON_MAX_INT:
             # PD-004: the value is never embedded and never stringified — the marker records
             # that an out-of-range integer was here, not which one.
             return _marker("int:i-json-range")
         return number
-    if isinstance(value, float):
-        real = float.__float__(value)
+    if issubclass(kind, float):
+        real = float.__float__(cast("float", value))
         return real if math.isfinite(real) else _marker("float:non-finite")
-    if isinstance(value, str):
-        text = str.__str__(value)
+    if issubclass(kind, str):
+        text = str.__str__(cast("str", value))
         return text if _encodable(text) else _marker("str:lone-surrogate")
-    if isinstance(value, (bytes, bytearray)):
+    if issubclass(kind, (bytes, bytearray)):
         return _marker("bytes")
-    if isinstance(value, (dict, list, tuple, set, frozenset)):
+    if issubclass(kind, (dict, list, tuple, set, frozenset)):
         # (d) rules 9–11, behind the one cycle check the §2 termination rule asks for. Each
         # container is read through its own unbound built-in accessor, so a subclass that
         # overrode ``items``/``__iter__`` never gets to answer.
         if id(value) in path:
             return _marker("cycle")
         inner = (*path, id(value))
-        if isinstance(value, dict):
-            return _coerce_mapping(value, inner, walk)
-        if isinstance(value, (list, tuple)):
-            items = list.__iter__(value) if isinstance(value, list) else tuple.__iter__(value)
+        if issubclass(kind, dict):
+            return _coerce_mapping(cast("dict[Any, Any]", value), inner, walk)
+        if issubclass(kind, list):
+            return [_coerce(item, inner, walk) for item in list.__iter__(cast("list[Any]", value))]
+        if issubclass(kind, tuple):
+            items = tuple.__iter__(cast("tuple[Any, ...]", value))
             return [_coerce(item, inner, walk) for item in items]
-        return _coerce_members(value, inner, walk)
+        return _coerce_members(cast("set[Any] | frozenset[Any]", value), inner, walk)
+    return _identity_marker(value, walk)
+
+
+def _identity_marker(value: object, walk: _Walk | None) -> Json:
+    """The marker naming ``value``'s class identity: (d)'s "anything else", and what a value of an
+    ``Enum`` type that stores no value is given (DEC-52 §3.2).
+
+    The identity is read through ``type``'s own descriptors (:func:`gebra.naming
+    .digest_type_identity`) — the type slot, never ``__class__`` — and recorded on the walk for
+    (d)'s last rule (DEC-44 §3.4) where one is given.
+    """
     spelling = digest_type_identity(value)
     if walk is not None:
         walk.meet(spelling, value)
     return _marker(spelling)
+
+
+def _stored_value(member: object) -> object:
+    """The value an ``Enum`` member's own instance dictionary stores (DEC-38 §3.1 (iv), DEC-52).
+
+    The value under an exact-``str`` ``'_value_'`` key of that dictionary, whoever put it there
+    and whatever its type: ordinarily what the enum machinery wrote at class creation (the
+    class-body literal, or what a custom ``__new__`` set). The dictionary is read through
+    ``enum.Enum``'s own ``__dict__`` descriptor (:data:`_MEMBER_DICT`), accepted only when its type
+    is a ``dict`` or a subclass (``issubclass(type(d), dict)``), and iterated through the unbound
+    ``dict.items`` — never probed by hashing (``in``, ``get``, ``[]``), which would run a planted
+    ``str``-subclass key's ``__eq__``, and never through a bound method, which would run a planted
+    ``dict`` subclass's own ``items`` or ``__iter__`` (DEC-38 §3.2). A key counts only when
+    ``type(key) is str``, tested before the one comparison, so every comparison is ``str.__eq__``.
+
+    Nothing else is read or run to find a value: not ``value``, not the base class's ``value``
+    getter (which evaluates ``self._value_`` through the member's own ``__getattribute__``), no
+    other key, no slot, no attribute of the member's class or of a base, no map the class keeps.
+    So a ``_value_`` the class answers otherwise — a property set on it after creation, say — does
+    not come before the stored value, and one standing where no value is stored is not consulted
+    (DEC-52 §3.1, §3.6).
+
+    Returns:
+        The stored value, as the dictionary holds it — or :data:`_NO_STORED_VALUE`, for which
+        :func:`_coerce` gives the marker of the value's own class (DEC-52 §3.2): where the
+        dictionary holds no such key (the class or a base keeps the value behind a property or
+        another descriptor, a plain attribute, an attribute hook or a ``_value_`` slot; the key is
+        a ``str`` subclass's, or another; the object has no value at all — §3.3), where the
+        interpreter refuses to read the dictionary with ``AttributeError`` or ``TypeError``, and
+        where what it hands back is no ``dict`` (§3.4) — an ``Enum`` with ``type`` as its mixin has
+        members that are classes, whose dictionary read answers a ``mappingproxy``. An exception
+        of any other class leaves as raised (DEC-51 §3.1).
+    """
+    try:
+        stored = _MEMBER_DICT.__get__(member)
+    except (AttributeError, TypeError):
+        return _NO_STORED_VALUE
+    if not issubclass(type(stored), dict):
+        return _NO_STORED_VALUE
+    for name, value in dict.items(stored):
+        if type(name) is str and name == _STORED_VALUE:
+            return value
+    return _NO_STORED_VALUE
 
 
 def _coerce_members(
@@ -864,7 +1003,11 @@ def _coerce_members(
     point, so no class is read again and no codec is asked — and which one the record names
     does not turn on the iteration order.
     """
-    members = set.__iter__(value) if isinstance(value, set) else frozenset.__iter__(value)
+    members = (
+        set.__iter__(cast("set[Any]", value))
+        if issubclass(type(value), set)
+        else frozenset.__iter__(cast("frozenset[Any]", value))
+    )
     start = 0 if walk is None else len(walk.met)
     coerced = [_coerce(member, path, walk) for member in members]
     if walk is not None and len(walk.met) > start:

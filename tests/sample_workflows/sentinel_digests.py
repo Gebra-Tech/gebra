@@ -20,9 +20,10 @@ rule 3 rule out on this path:
 * ``get_secret_value`` on a ``SecretStr`` — secrets are excluded by *type*, never read;
 * every read of an unrecognised prompt template or message item — (b)'s fallback is decided
   from ``type()`` alone;
-* a **metaclass's** ``__repr__``, ``__eq__`` and ``__hash__`` — every type dispatch on this
-  path is an identity test and every class identity comes off the unbound ``type``
-  descriptors, so no class is hashed, compared or rendered either;
+* a **metaclass's** ``__repr__``, ``__eq__`` and ``__hash__`` — every type dispatch over a
+  value K reads is an identity test or an ``issubclass`` against a class that asks no hook,
+  and every class identity comes off the unbound ``type`` descriptors, so no class is hashed,
+  compared or rendered either;
 * ``kwargs`` on a ``RunnableBinding`` subclass **outside** the §7.4 (a) enumeration — the
   overlay read the DEC-21 admission is bounded by, so the decline is counted (EX-16);
 * a bound **tool's own body** — a tool reaches the digest as data through (d)'s coercion K and
@@ -36,12 +37,15 @@ golden nobody can check by eye:
 * :data:`PROMPT_CASES` — one per (b) row, template → the exact digest-input bytes;
 * :data:`CONFIG_CASES` — one per (c) member rule, model (+ bindings) → the expected C.
 
-**One thing here records instead of raising, and one records rather than being armed.**
+**Some things here record instead of raising, and one records rather than being armed.**
 :class:`NameProbeMeta` records because a metaclass that *refuses* to answer ``__name__`` breaks
 pytest's own failure rendering and turns every unrelated failure in this file into an internal
-error. And :data:`RESIDUE` — the two classes on which §7.4 (c)'s **prescribed** model read
-genuinely reaches code — is a separate log precisely because it is a declared residue rather
-than a defect; see PD-029.
+error. The values whose own attribute access is watched (EX-29: :class:`RecordingMember`,
+:class:`ClassRaiser`, the claimants, the recording subclasses) log each read made through it while
+:data:`RECORDING` is on and pass the read on (:func:`_record_read`), so that a read shows without
+changing what it answered; their renderings and their other hooks raise. And :data:`RESIDUE` —
+the two classes on which §7.4 (c)'s **prescribed** model read genuinely reaches code — is a
+separate log precisely because it is a declared residue rather than a defect; see PD-029.
 
 Nothing here is ever invoked by the fixtures themselves: building a template or a model runs
 the substrate's constructors and nothing of this module's own.
@@ -50,8 +54,10 @@ the substrate's constructors and nothing of this module's own.
 from __future__ import annotations
 
 import enum
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import langchain_core
 from langchain_core.callbacks import CallbackManagerForLLMRun
@@ -85,14 +91,19 @@ from tests import substrate
 #: around an extraction would hide the exception; it cannot hide this list.
 TRIPPED: list[str] = []
 
-#: **There is no ``PROBED`` half here, and that absence is itself the claim.** The other
-#: extraction paths record their *licensed* reads so a reviewer sees the read performed rather
-#: than assumed; on this path no source object can observe being read at all. Every container
-#: and scalar goes through an unbound built-in accessor, a model field is an
-#: instance-``__dict__`` lookup, and a class identity is two attribute reads of the *type* — so
-#: there is no hook a fixture could leave live to record with. What carries the "the projection
-#: really ran" half instead is the per-case equality in the tables below: a case that stopped
-#: being reached stops matching its declared projection.
+#: **There is no ``PROBED`` half here.** The other extraction paths record their *licensed*
+#: reads so a reviewer sees the read performed rather than assumed; Coercion K is licensed no
+#: read of a value through the value's own access. Its dispatch and its member test read the
+#: value's type slot (``issubclass(type(value), …)`` — EX-29; before it, each failing
+#: ``isinstance`` read ``__class__`` through the value's access), every container and scalar goes
+#: through an unbound built-in accessor, an ``Enum`` member's value comes off its own instance
+#: dictionary (before EX-29 the base class's ``value`` getter read ``_value_`` through the
+#: member's access), and a class identity is read through ``type``'s own descriptors. The
+#: recorders below — :class:`RecordingMember`, :class:`ClassRaiser`, the claimants and the
+#: recording subclasses — are hooks left live to log any such read into :data:`TRIPPED` while
+#: :data:`RECORDING` is on, and the WA-07 child turns it on once its fixtures are built. What
+#: carries the "the projection really ran" half is the per-case equality in the tables below: a
+#: case that stopped being reached stops matching its declared projection.
 
 
 class DigestSentinelError(BaseException):
@@ -195,11 +206,10 @@ class NameProbeMeta(type):
     value that is digest-bearing; spelled through ``type.__dict__[…].__get__(cls)`` they go
     through the descriptor the interpreter itself uses and the metaclass never sees them.
 
-    This one records rather than raising — the only fixture here that does. A raiser would
-    break the *harness*: pytest renders an unexpected failure by reading ``type(obj).__name__``,
-    so a class that refuses that name turns every unrelated failure in this file into an
-    internal error. The record is what the assertion reads anyway, which is the whole point of
-    recording before raising elsewhere.
+    This one records rather than raising. A raiser would break the *harness*: pytest renders an
+    unexpected failure by reading ``type(obj).__name__``, so a class that refuses that name turns
+    every unrelated failure in this file into an internal error. The record is what the assertion
+    reads anyway, which is the whole point of recording before raising elsewhere.
     """
 
     def __getattribute__(cls, name: str) -> Any:
@@ -307,8 +317,8 @@ class Reach(enum.IntEnum):
 class ShadowedValue(enum.Enum):
     """An ``Enum`` member class that shadows ``value`` with code of its own.
 
-    (d) rule 4 unwraps through the unbound ``enum.Enum`` descriptor, so this property is never
-    called; going through ``getattr`` would call it.
+    (d) rule 4 reads the value the member's own instance dictionary stores (DEC-52 §3.1), so this
+    property is never called; going through ``getattr`` would call it.
     """
 
     ONE = "one"
@@ -316,6 +326,411 @@ class ShadowedValue(enum.Enum):
     @property
     def value(self) -> Any:
         return _trip("ShadowedValue.value")
+
+
+# ── recorders: values whose own attribute access is watched (EX-29) ──────────────────────
+
+
+class _Switch:
+    """An on/off switch — an object, not a ``list``: the cross-check census takes every
+    upper-case module-level ``list`` of a sample module for a sentinel ledger and empties it.
+    """
+
+    on: bool = False
+
+
+#: Whether the recorders below record (``RECORDING.on``). Off while fixtures are built —
+#: creating an ``Enum`` class or constructing a model around a value reads attributes of the
+#: objects involved through their own access, which is the author's own act at import — and
+#: switched on around the read under test (:func:`recorders_armed`, or the WA-07 child once
+#: its fixtures are built).
+RECORDING: Final = _Switch()
+
+
+@contextmanager
+def recorders_armed() -> Iterator[None]:
+    """Switch the recorders on for the block, and off again whatever happens."""
+    RECORDING.on = True
+    try:
+        yield
+    finally:
+        RECORDING.on = False
+
+
+def _record_read(owner: str, name: str) -> None:
+    """Log one attribute read made through ``owner``'s own access, while armed.
+
+    Recorded into :data:`TRIPPED` — the log the WA-07 child asserts empty — and not raised: the
+    read is passed on to the object's ordinary lookup afterwards, so a read that was made shows
+    in the log without changing what the read answered.
+    """
+    if RECORDING.on:
+        TRIPPED.append(f"{owner}.__getattribute__:{name}")
+
+
+class RecordingMember(enum.Enum):
+    """DEC-38's hostile plain ``Enum`` (§5 row 5), as a model's field value — EX-29.
+
+    Every attribute read through the member's own access is recorded while armed; the class body
+    shadows ``value`` and ``name`` with properties of its own that raise, and every rendering
+    raises. (d) rule 4's ``K(value)`` reads the member's stored value off its own instance
+    dictionary through ``enum.Enum``'s descriptor and ``dict.items``, and dispatches on
+    ``type(value)``, so none of this is reached. The tree before EX-29 read ``__class__`` through
+    the member's access in each ``isinstance`` test ahead of the enum arm, and ``_value_`` through
+    it in the base class's ``value`` getter.
+    """
+
+    TOOL = "tool"
+    RICH = {"depth": 3}  # noqa: RUF012 - an enum *member* value, not a class attribute
+
+    def __getattribute__(self, name: str) -> Any:
+        _record_read("RecordingMember", name)
+        return object.__getattribute__(self, name)
+
+    @property
+    def value(self) -> Any:
+        return _trip("RecordingMember.value")
+
+    @property
+    def name(self) -> Any:
+        return _trip("RecordingMember.name")
+
+    def __str__(self) -> str:
+        return _trip("RecordingMember.__str__")  # type: ignore[no-any-return]
+
+    def __repr__(self) -> str:
+        return _trip("RecordingMember.__repr__")  # type: ignore[no-any-return]
+
+    def __format__(self, spec: str) -> str:
+        return _trip("RecordingMember.__format__")  # type: ignore[no-any-return]
+
+
+class ClassRaiser:
+    """A value whose ``__class__`` raises — DEC-51 §3.4's shape, held by a model (EX-29).
+
+    Every attribute read through its own access is recorded while armed, and then its
+    ``__class__`` property trips: an ``isinstance`` test that fails reads ``__class__`` through
+    the object's own access, so the tree before EX-29 ended an extraction holding one in
+    Coercion K's member test (``digests._omitted``) or its dispatch. Unarmed, ``__class__``
+    answers truthfully, so building a model or a binding around one reads it as an ordinary
+    object. Every rendering raises too.
+    """
+
+    def __getattribute__(self, name: str) -> Any:
+        _record_read("ClassRaiser", name)
+        return object.__getattribute__(self, name)
+
+    @property  # type: ignore[misc]
+    def __class__(self) -> Any:
+        if RECORDING.on:
+            return _trip("ClassRaiser.__class__")
+        return ClassRaiser
+
+    def __repr__(self) -> str:
+        return _trip("ClassRaiser.__repr__")  # type: ignore[no-any-return]
+
+    def __str__(self) -> str:
+        return _trip("ClassRaiser.__str__")  # type: ignore[no-any-return]
+
+    def __format__(self, spec: str) -> str:
+        return _trip("ClassRaiser.__format__")  # type: ignore[no-any-return]
+
+
+def _claimant(label: str, claimed: type) -> type:
+    """A class whose instances claim ``claimed`` through a ``__class__`` property (EX-29).
+
+    ``isinstance(x, claimed)`` answers ``True`` for one — the check reads ``__class__`` through
+    the object's own access when the type check fails — so before EX-29 K took a claimant of
+    ``bool`` for a ``bool`` and handed the object itself on, omitted a claimant of
+    ``SecretStr`` as a secret, and raised for one of ``int`` or of an ``Enum`` class. Read by its
+    own type it is (d)'s "anything else": the marker naming its class. Every attribute read
+    through its access is recorded while armed.
+    """
+
+    def __getattribute__(self: object, name: str) -> Any:
+        _record_read(label, name)
+        return object.__getattribute__(self, name)
+
+    return type(
+        label,
+        (),
+        {
+            "__getattribute__": __getattribute__,
+            "__class__": property(lambda self: claimed),
+            "__module__": __name__,
+            "__qualname__": label,
+            "__doc__": f"Claims {claimed.__name__} through its ``__class__``.",
+        },
+    )
+
+
+ClaimsBool = _claimant("ClaimsBool", bool)
+ClaimsSecret = _claimant("ClaimsSecret", SecretStr)
+ClaimsInt = _claimant("ClaimsInt", int)
+ClaimsEnum = _claimant("ClaimsEnum", Flavour)
+
+#: The hooks each recording subclass below raises from while armed: every rendering, the
+#: numeric conversions, the comparisons, hashing, truth, length, iteration and the mapping and
+#: string methods a reading could reach for. K reads these values through unbound built-in
+#: accessors (``int.__index__``, ``str.__str__``, ``dict.items``, ``set.__iter__``…), which
+#: call none of them.
+_WATCHED_HOOKS: Final[tuple[str, ...]] = (
+    "__str__",
+    "__repr__",
+    "__format__",
+    "__bool__",
+    "__len__",
+    "__iter__",
+    "__index__",
+    "__int__",
+    "__float__",
+    "__eq__",
+    "__ne__",
+    "__lt__",
+    "__le__",
+    "__gt__",
+    "__ge__",
+    "__hash__",
+    "__getitem__",
+    "__contains__",
+    "items",
+    "keys",
+    "values",
+    "get",
+    "encode",
+    "get_secret_value",
+)
+
+
+def _watched(label: str, hook: str, inherited: Any) -> Any:
+    """``inherited``, raising instead (after recording) while the recorders are armed."""
+
+    def watched(self: object, *args: Any, **kwargs: Any) -> Any:
+        if RECORDING.on:
+            _trip(f"{label}.{hook}")
+        return inherited(self, *args, **kwargs)
+
+    return watched
+
+
+def _recording_subclass(base: type, label: str, metaclass: type = type) -> type:
+    """A subclass of one of K's classes, recording every read through its own access (EX-29).
+
+    Built per K arm, so each arm is shown to dispatch on the value's type: before EX-29 every
+    ``isinstance`` test ahead of a value's own arm read its ``__class__`` through its access, and
+    the container arm's inner tests did the same again.
+    """
+
+    def __getattribute__(self: object, name: str) -> Any:
+        _record_read(label, name)
+        return cast(Any, base).__getattribute__(self, name)
+
+    namespace: dict[str, Any] = {
+        "__getattribute__": __getattribute__,
+        "__module__": __name__,
+        "__qualname__": label,
+        "__doc__": f"A recording subclass of {base.__name__}.",
+    }
+    for hook in _WATCHED_HOOKS:
+        inherited = getattr(base, hook, None)
+        if inherited is not None:
+            namespace[hook] = _watched(label, hook, inherited)
+    recording: type = metaclass(label, (base,), namespace)
+    return recording
+
+
+def of_the_built_in_types(data: Any) -> bool:
+    """Whether ``data`` is JSON data of the built-in types themselves, no subclass among them.
+
+    What K gives has to be: the serializer reads and renders it, so an object of an author's
+    class left in it would be rendered by that class."""
+    if type(data) is dict:
+        return all(type(key) is str and of_the_built_in_types(data[key]) for key in data)
+    if type(data) is list:
+        return all(of_the_built_in_types(item) for item in data)
+    return data is None or type(data) in (bool, int, float, str)
+
+
+class ListsBool(type):
+    """A metaclass whose ``mro()`` puts ``bool`` ahead of the class's other bases.
+
+    ``bool`` cannot be subclassed, and this is a way to an ``int`` subclass that ``issubclass`` calls
+    one all the same. CPython takes only bases of a fitting layout from an ``mro()``: from 3.12 on
+    ``bool``'s fits ``int``'s, and before that the class is refused with a ``TypeError``.
+    """
+
+    def mro(cls) -> list[type]:
+        own, *rest = type.mro(cls)
+        return [own, bool, *rest]
+
+
+def _listing_bool(label: str) -> type:
+    """An ``int`` subclass that lists ``bool``, or a plain one where the interpreter refuses that."""
+    try:
+        return _recording_subclass(int, label, ListsBool)
+    except TypeError:
+        return _recording_subclass(int, label)
+
+
+#: The recording subclass for K's ``bool`` arm: an ``int`` subclass that lists ``bool`` among its
+#: bases, where the interpreter makes one (:data:`LISTS_BOOL`). That arm is the one that hands a
+#: value on as it is, so an object of this class it took would reach the serializer, which renders
+#: an integer by its ``str()`` — the author's here.
+RecordingBool = _listing_bool("RecordingBool")
+#: Whether this interpreter made :class:`RecordingBool` so — asked of the class, not of a version.
+LISTS_BOOL: Final[bool] = issubclass(RecordingBool, bool)
+RecordingSecret = _recording_subclass(SecretStr, "RecordingSecret")
+RecordingInt = _recording_subclass(int, "RecordingInt")
+RecordingFloat = _recording_subclass(float, "RecordingFloat")
+RecordingStr = _recording_subclass(str, "RecordingStr")
+RecordingBytes = _recording_subclass(bytes, "RecordingBytes")
+RecordingDict = _recording_subclass(dict, "RecordingDict")
+RecordingList = _recording_subclass(list, "RecordingList")
+RecordingTuple = _recording_subclass(tuple, "RecordingTuple")
+RecordingSet = _recording_subclass(set, "RecordingSet")
+RecordingFrozenset = _recording_subclass(frozenset, "RecordingFrozenset")
+RecordingBytearray = _recording_subclass(bytearray, "RecordingBytearray")
+
+
+class _ShadowingValueBase:
+    """A mixin base whose ``_value_`` is a property — so the enum machinery writes none."""
+
+    @property
+    def _value_(self) -> Any:
+        if RECORDING.on:
+            return _trip("_ShadowingValueBase._value_")
+        return "shadow"
+
+
+class MixinShadowed(_ShadowingValueBase, enum.Enum):  # type: ignore[override]  # the shape itself
+    """An ``Enum`` whose mixin base defines ``_value_`` (DEC-38 §5 row 8) — EX-29.
+
+    The enum machinery writes a member's value only where the member has no ``_value_`` yet
+    (``hasattr``), and the base's property answers that test, so the machinery writes none: the
+    member's own instance dictionary holds no ``'_value_'`` key (measured on CPython 3.10–3.14),
+    and the member's ``value`` is whatever the base's getter answers — the author's code. K reads
+    no such answer: a member whose own dictionary holds no value is the marker naming its class
+    (DEC-52 §3.2). The other ways of coming by such a member are in
+    ``tests/sample_workflows/enum_member_shapes.py``.
+    """
+
+    A = "stored"
+
+
+class ClassShadowed(enum.Enum):
+    """An ``Enum`` given a ``_value_`` property after creation (DEC-38 §5 row 8d) — EX-29.
+
+    The member's own instance dictionary still holds the value the machinery stored, while
+    ``value`` now answers the property. K reads the stored value (``"stored"``) and runs no
+    property.
+    """
+
+    A = "stored"
+
+
+def _late_value(self: Any) -> Any:
+    """The ``_value_`` property set on :class:`ClassShadowed` after creation."""
+    if RECORDING.on:
+        return _trip("ClassShadowed._value_")
+    return "shadow"
+
+
+ClassShadowed._value_ = property(_late_value)
+
+
+class PlantedKey(str):
+    """A ``str`` subclass planted as a member's ``'_value_'`` key, recording its comparisons."""
+
+    def __eq__(self, other: object) -> bool:
+        if RECORDING.on:
+            _trip("PlantedKey.__eq__")
+        return str.__eq__(self, other)
+
+    def __hash__(self) -> int:
+        if RECORDING.on:
+            _trip("PlantedKey.__hash__")
+        return str.__hash__(self)
+
+
+class KeyPlanted(enum.Enum):
+    """An ``Enum`` whose ``__new__`` plants a ``str``-subclass ``'_value_'`` key (DEC-38 §5 row 8b).
+
+    The machinery finds the planted key when it looks for a value (its lookup runs the key's
+    ``__eq__`` at import) and writes none of its own, so the member's instance dictionary holds
+    no exact-``str`` ``'_value_'`` key. K tests a key's type before comparing it and runs no
+    ``__eq__`` of the author's; with no value under such a key, the member is the marker naming
+    its class (DEC-52 §3.2).
+    """
+
+    def __new__(cls, value: Any) -> Any:
+        member = object.__new__(cls)
+        member.__dict__[PlantedKey("_value_")] = value
+        return member
+
+    A = "stored"
+
+
+class PlantedDict(dict):  # type: ignore[type-arg]
+    """A ``dict`` subclass planted as a member's instance dictionary, its methods armed."""
+
+    def items(self) -> Any:
+        if RECORDING.on:
+            _trip("PlantedDict.items")
+        return dict.items(self)
+
+    def __iter__(self) -> Any:
+        if RECORDING.on:
+            _trip("PlantedDict.__iter__")
+        return dict.__iter__(self)
+
+    def __getitem__(self, key: Any) -> Any:
+        if RECORDING.on:
+            _trip("PlantedDict.__getitem__")
+        return dict.__getitem__(self, key)
+
+    def __contains__(self, key: object) -> bool:
+        if RECORDING.on:
+            _trip("PlantedDict.__contains__")
+        return dict.__contains__(self, key)
+
+    def get(self, *args: Any) -> Any:
+        if RECORDING.on:
+            _trip("PlantedDict.get")
+        return dict.get(self, *args)
+
+
+class DictPlanted(enum.Enum):
+    """An ``Enum`` whose ``__new__`` plants a ``dict`` subclass as ``__dict__`` (DEC-38 §5 row 8c).
+
+    The machinery's own writes land in it unnoticed; ``dict.items`` reads its table directly, so
+    K reads the stored value and calls none of its methods.
+    """
+
+    def __new__(cls, value: Any) -> Any:
+        member = object.__new__(cls)
+        object.__setattr__(member, "__dict__", PlantedDict())
+        member._value_ = value
+        return member
+
+    A = "stored"
+
+
+class Revisited(enum.Enum):
+    """Members whose stored values lead back to themselves — written after creation (EX-29).
+
+    ``A`` stores itself and ``B`` and ``C`` store each other. A member is a step of K's walk, so
+    (d)'s cycle rule — a revisited object coerces to the ``"cycle"`` marker — reaches it; before
+    EX-29 K followed such a value until the interpreter's recursion limit.
+    """
+
+    A = "a"
+    B = "b"
+    C = "c"
+
+
+Revisited.A.__dict__["_value_"] = Revisited.A
+Revisited.B.__dict__["_value_"] = Revisited.C
+Revisited.C.__dict__["_value_"] = Revisited.B
 
 
 class NonStockBinding(RunnableBinding[Any, Any]):
@@ -663,6 +1078,48 @@ COERCION_CASES: dict[str, CoercionCase] = {
         lambda: [(shared := {"a": 1}), shared],
         [{"a": 1}, {"a": 1}],
     ),
+    # EX-29: every arm dispatches on the value's own type, and a member's value is its stored
+    # value off its own instance dictionary. Each row below records any read made through the
+    # value's own access while the recorders are armed (the WA-07 child arms them).
+    "secret-recording-subclass": CoercionCase(3, lambda: RecordingSecret("sk"), _marker("secret")),
+    "enum-recording-member": CoercionCase(4, lambda: RecordingMember.TOOL, "tool"),
+    "enum-recording-member-mapping": CoercionCase(4, lambda: RecordingMember.RICH, {"depth": 3}),
+    # `MixinShadowed.A` and `KeyPlanted.A` hold no value under an exact `'_value_'` key of their
+    # own dictionary, so each is the marker naming its class (DEC-52 §3.2).
+    "enum-mixin-shadowed": CoercionCase(4, lambda: MixinShadowed.A, _marker("tests:MixinShadowed")),
+    "enum-class-shadowed": CoercionCase(4, lambda: ClassShadowed.A, "stored"),
+    "enum-planted-key": CoercionCase(4, lambda: KeyPlanted.A, _marker("tests:KeyPlanted")),
+    "enum-planted-dict": CoercionCase(4, lambda: DictPlanted.A, "stored"),
+    "enum-revisits-itself": CoercionCase(4, lambda: Revisited.A, _marker("cycle")),
+    "enum-revisits-its-pair": CoercionCase(4, lambda: Revisited.B, _marker("cycle")),
+    "int-recording-subclass": CoercionCase(5, lambda: RecordingInt(42), 42),
+    # An `int` whose class lists `bool` among its bases (where the interpreter makes one) is no
+    # `bool`: rule 5 reads it, not rule 2.
+    "int-that-lists-bool": CoercionCase(5, lambda: RecordingBool(42), 42),
+    "int-that-lists-bool-over-bound": CoercionCase(
+        5, lambda: RecordingBool(2**53), _marker("int:i-json-range")
+    ),
+    "float-recording-subclass": CoercionCase(6, lambda: RecordingFloat(0.5), 0.5),
+    "str-recording-subclass": CoercionCase(7, lambda: RecordingStr("hello"), "hello"),
+    "bytes-recording-subclass": CoercionCase(8, lambda: RecordingBytes(b"ab"), _marker("bytes")),
+    "bytearray-recording-subclass": CoercionCase(
+        8, lambda: RecordingBytearray(b"ab"), _marker("bytes")
+    ),
+    "mapping-recording-subclass": CoercionCase(9, lambda: RecordingDict({"b": 1}), {"b": 1}),
+    "mapping-recording-members": CoercionCase(
+        9,
+        lambda: {"n": RecordingInt(1), "s": RecordingStr("x"), "c": ClassRaiser()},
+        {"n": 1, "s": "x", "c": _marker("tests:ClassRaiser")},
+    ),
+    "list-recording-subclass": CoercionCase(10, lambda: RecordingList(["b"]), ["b"]),
+    "tuple-recording-subclass": CoercionCase(10, lambda: RecordingTuple(("b",)), ["b"]),
+    "set-recording-subclass": CoercionCase(11, lambda: RecordingSet({"b"}), ["b"]),
+    "frozenset-recording-subclass": CoercionCase(11, lambda: RecordingFrozenset({"b"}), ["b"]),
+    "class-raises": CoercionCase(12, ClassRaiser, _marker("tests:ClassRaiser")),
+    "claims-bool": CoercionCase(12, ClaimsBool, _marker("tests:ClaimsBool")),
+    "claims-secret": CoercionCase(12, ClaimsSecret, _marker("tests:ClaimsSecret")),
+    "claims-int": CoercionCase(12, ClaimsInt, _marker("tests:ClaimsInt")),
+    "claims-enum": CoercionCase(12, ClaimsEnum, _marker("tests:ClaimsEnum")),
 }
 
 
@@ -687,6 +1144,19 @@ class PromptCase:
     digest_input: bytes | None = None
     offender: str | None = None
     where: dict[str, Any] = field(default_factory=dict)
+
+
+def _recording_part() -> dict[str, Any]:
+    """One content part of a static message, holding EX-29's recording values."""
+    return {
+        "type": "text",
+        "text": "x",
+        "member": RecordingMember.RICH,
+        "shadowed": MixinShadowed.A,
+        "raises": ClassRaiser(),
+        "claims": ClaimsBool(),
+        "lists": RecordingBool(4),
+    }
 
 
 def _multipart() -> ChatPromptTemplate:
@@ -791,6 +1261,19 @@ PROMPT_CASES: dict[str, PromptCase] = {
             [SystemMessage(content=[{"type": "text", "text": "a"}, "b"])]
         ),
         b'[{"content":[{"text":"a","type":"text"},"b"],"role":"system"}]',
+    ),
+    "static-recording-values": PromptCase(
+        # EX-29: K at the prompt position. A static message's content is coerced, so its members
+        # meet the same dispatch and the same `Enum` read as a model's fields do.
+        lambda: ChatPromptTemplate.from_messages([HumanMessage(content=[_recording_part()])]),
+        (
+            b'[{"content":[{"claims":{"__gebra_unrepresentable__":"tests:ClaimsBool"},'
+            b'"lists":4,'
+            b'"member":{"depth":3},'
+            b'"raises":{"__gebra_unrepresentable__":"tests:ClassRaiser"},'
+            b'"shadowed":{"__gebra_unrepresentable__":"tests:MixinShadowed"},'
+            b'"text":"x","type":"text"}],"role":"human"}]'
+        ),
     ),
     "multi-part-content": PromptCase(
         _multipart,
@@ -912,6 +1395,7 @@ PROMPT_ROWS: dict[str, str] = {
     "static-chat-message": "static-chat-message",
     "static-tool-message": "static-tool-message",
     "static-structured-content": "static-message",
+    "static-recording-values": "static-message",
     "multi-part-content": "fixed-role-template",
     "authored-order-is-semantic": "fixed-role-template",
     "empty-chat-template": "fixed-role-template",
@@ -996,6 +1480,12 @@ BASE_PARAMS: dict[str, Any] = {
         else {}
     ),
 }
+
+
+def metadata_with(members: dict[str, Any]) -> dict[str, Any]:
+    """The ``metadata`` C carries for a model built with ``metadata=members`` — the members, and
+    the substrate's own ``lc_versions`` where it fills that field (see :data:`BASE_PARAMS`)."""
+    return {**members, **BASE_PARAMS.get("metadata", {})}
 
 
 def _armed(**fields: Any) -> ArmedChatModel:
@@ -1139,16 +1629,63 @@ CONFIG_CASES: dict[str, ConfigCase] = {
         lambda: (NeedyChatModel.model_construct(temperature=0.5), ()),
         degraded=True,
     ),
+    # EX-29 / DEC-51 §3.4: K's member test at each of its three callers — a model's field, a
+    # mapping's member, the "bound" overlay — reads a value by its own type, so a value whose
+    # `__class__` raises digests as its class's marker, and a recording value records nothing.
+    "class-raises-in-metadata": ConfigCase(
+        lambda: _holding_in_metadata(ClassRaiser()),
+        params={"metadata": {"__gebra_unrepresentable__": "tests:ClassRaiser"}},
+    ),
+    "class-raises-in-the-metadata-mapping": ConfigCase(
+        lambda: (_armed(metadata={"held": ClassRaiser()}), ()),
+        params={
+            "metadata": metadata_with({"held": {"__gebra_unrepresentable__": "tests:ClassRaiser"}})
+        },
+    ),
+    "class-raises-in-bound-kwargs": ConfigCase(
+        lambda: _bound(({"held": ClassRaiser()},)),
+        bound={"held": {"__gebra_unrepresentable__": "tests:ClassRaiser"}},
+    ),
+    "recording-member-field": ConfigCase(
+        lambda: (_armed(mode=RecordingMember.TOOL), ()),
+        params={"mode": "tool"},
+    ),
+    "recording-values-at-each-caller": ConfigCase(
+        lambda: _bound(
+            ({"n": RecordingInt(2), "m": RecordingMember.RICH, "b": RecordingBool(3)},),
+            plumbing={"s": RecordingStr("p"), "t": RecordingTuple((1,)), "b": RecordingBool(1)},
+            mode=RecordingFloat(0.25),
+        ),
+        params={"plumbing": {"s": "p", "t": [1], "b": 1}, "mode": 0.25},
+        bound={"n": 2, "m": {"depth": 3}, "b": 3},
+    ),
+    "int-that-lists-bool-field": ConfigCase(
+        lambda: (_armed(mode=RecordingBool(7)), ()), params={"mode": 7}
+    ),
+    "claims-secret-field": ConfigCase(
+        lambda: (_armed(plumbing=ClaimsSecret()), ()),
+        params={"plumbing": {"__gebra_unrepresentable__": "tests:ClaimsSecret"}},
+    ),
 }
 
 
-def _bound(overlays: tuple[dict[str, Any], ...]) -> tuple[ArmedChatModel, tuple[Any, ...]]:
-    """A model inside ``len(overlays)`` bindings — ``overlays`` innermost first.
+def _holding_in_metadata(value: Any) -> tuple[ArmedChatModel, tuple[Any, ...]]:
+    """A model whose ``metadata`` holds ``value`` itself — planted in the instance dictionary,
+    as DEC-51 §5 row 17 measured it, since the field's own validation admits only a mapping."""
+    model = _armed()
+    model.__dict__["metadata"] = value
+    return model, ()
+
+
+def _bound(
+    overlays: tuple[dict[str, Any], ...], **fields: Any
+) -> tuple[ArmedChatModel, tuple[Any, ...]]:
+    """A model with ``fields`` inside ``len(overlays)`` bindings — ``overlays`` innermost first.
 
     Returned outermost first, which is the order §7.4 (a)'s chain and :func:`digests_for` both
     take.
     """
-    model = _armed()
+    model = _armed(**fields)
     bindings: list[Any] = []
     inner: Any = model
     for overlay in overlays:
@@ -1250,10 +1787,37 @@ def build_builder(prompt_text: str = "You are a careful assistant.") -> Any:
     return graph
 
 
+def build_recording_values_chain(prompt_text: str = "You are a careful assistant.") -> Any:
+    """``prompt | model.bind(…)`` whose prompt, model and binding hold EX-29's recording values.
+
+    A static message of the template holds, in its content, a :class:`RecordingMember`, a
+    :class:`ClassRaiser`, a claimant of ``bool`` (:class:`ClaimsBool`), an ``int`` that lists
+    ``bool`` (:class:`RecordingBool`) and a member with no stored value (:class:`MixinShadowed`);
+    the model's fields hold a member and a raiser and its ``metadata`` mapping another raiser; and
+    the binding's ``kwargs`` hold a raiser, a member whose value is a mapping and an ``int`` that
+    lists ``bool`` — K's dispatch at the prompt position and at each caller of its member test,
+    reached through ``gebra.extract()`` and ``graph_version()``. The WA-07 child arms the recorders
+    once its fixtures are built, so every read made of these values is logged there.
+    """
+    template = ChatPromptTemplate.from_messages(
+        [("system", prompt_text), HumanMessage(content=[_recording_part()]), ("human", "{q}")]
+    )
+    model = _armed(
+        temperature=0.2,
+        mode=RecordingMember.TOOL,
+        plumbing=ClassRaiser(),
+        metadata={"held": ClassRaiser()},
+    )
+    return template | model.bind(
+        held=ClassRaiser(), tag=RecordingMember.RICH, count=RecordingBool(2)
+    )
+
+
 #: Every whole-workflow fixture, for the tripwire and the determinism claim.
 WORKFLOWS: dict[str, Any] = {
     "chain": build_chain,
     "bound-chain": build_bound_chain,
     "tool-bound-chain": build_tool_bound_chain,
     "builder": build_builder,
+    "recording-values-chain": build_recording_values_chain,
 }

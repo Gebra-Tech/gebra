@@ -164,6 +164,7 @@ EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "conformance.build_tool_bound",
         "sentinel_digests.build_bound_chain",
         "sentinel_digests.build_chain",
+        "sentinel_digests.build_recording_values_chain",
         "sentinel_digests.build_shadowing_model",
         "sentinel_digests.build_tool_bound_chain",
         "sentinel_lcel.build_binding",

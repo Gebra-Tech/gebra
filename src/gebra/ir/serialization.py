@@ -49,10 +49,15 @@ Nothing here executes anything (WA-07): the YAML parser is PyYAML's safe constru
 in a private subclass, so a tag another library registers on the shared ``SafeLoader`` cannot
 change what a gebra document means — so no ``!!python/`` tag can construct an object, no
 module is imported from document content, and no I/O happens beyond reading and writing the
-file a caller names. Foreign content (``annotations.args_schema``) is read through unbound
-built-in accessors, so no method of a foreign object is called; on the error path its
-*type's* name is read, which is the one thing a sufficiently exotic metaclass could still
-observe.
+file a caller names. The re-encoding reads foreign content (``annotations.args_schema``) by
+each value's own type and through unbound built-in accessors, so it calls no method of a
+foreign object, asks it for no attribute, and writes nothing but data of the built-in types
+themselves; on the error path the *type's* name comes off the type's own slot, which no
+metaclass observes. In front of it a dump runs pydantic's ``model_dump``, which reads an object
+it does not know in its own way — its attributes, a sequence's length, its class's hash, as the
+pydantic release has it. Only what was built by hand around such an object holds one, an IR model
+or a contract no decorator made: a declaration, a tool's schema and a loaded document put data
+there and nothing else.
 
 PyYAML is imported lazily, inside the YAML entry points: the JSON half of this module works
 without it, and a missing PyYAML produces one actionable message instead of an import error
@@ -66,10 +71,11 @@ import math
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, TypeAlias, TypeVar
+from typing import TYPE_CHECKING, Any, Final, TypeAlias, TypeVar, cast
 
 from gebra.ir.base import IRModel
 from gebra.ir.models import WorkflowIR
+from gebra.naming import type_name
 
 if TYPE_CHECKING:
     import os
@@ -453,21 +459,25 @@ class _Budget:
 def _json_ready(value: object, path: _Path, seen: frozenset[int], budget: _Budget) -> Json:
     """``value`` as JSON data, or an :class:`IRSerializationError` saying why it is not.
 
+    A value is read by its own type — ``bool`` by identity, the other JSON types with
+    ``issubclass(type(value), …)`` — and never by what it answers for its ``__class__``.
     Containers are traversed through unbound built-in accessors so no foreign subclass hook
-    runs (WA-07), and every scalar is copied through its exact built-in accessor, so a
-    ``str`` subclass never reaches the encoder — nor an error message.
+    runs (WA-07), and every scalar but ``None``, ``True`` and ``False`` themselves is copied
+    through its exact built-in accessor, so an object of a foreign class never reaches the
+    encoder — nor an error message.
 
     ``seen`` holds the ids of the containers on the path from the root: its membership turns
     a recursive YAML anchor into a named error rather than a :class:`RecursionError`, and its
     size is the nesting depth. ``budget`` bounds the whole expansion.
     """
     budget.spend(path)
-    if value is None or isinstance(value, bool):
-        return value
-    if isinstance(value, int):
-        return int.__index__(value)
-    if isinstance(value, float):
-        number = float.__float__(value)
+    kind = type(value)
+    if value is None or kind is bool:
+        return cast("bool | None", value)
+    if issubclass(kind, int):
+        return int.__index__(cast("int", value))
+    if issubclass(kind, float):
+        number = float.__float__(cast("float", value))
         if not math.isfinite(number):
             raise IRSerializationError(
                 f"{_at(path)} is {number}, which JSON has no form for (IR-SPEC §6.1 "
@@ -477,9 +487,9 @@ def _json_ready(value: object, path: _Path, seen: frozenset[int], budget: _Budge
                 value=number,
             )
         return number
-    if isinstance(value, str):
-        return str.__str__(value)
-    if isinstance(value, (dict, list, tuple)):
+    if issubclass(kind, str):
+        return str.__str__(cast("str", value))
+    if issubclass(kind, (dict, list, tuple)):
         marker = id(value)
         if marker in seen:
             raise IRSerializationError(
@@ -496,12 +506,16 @@ def _json_ready(value: object, path: _Path, seen: frozenset[int], budget: _Budge
                 path=path,
             )
         seen = seen | {marker}
-        if isinstance(value, dict):
-            return _json_object(value, path, seen, budget)
-        items = list.__iter__(value) if isinstance(value, list) else tuple.__iter__(value)
+        if issubclass(kind, dict):
+            return _json_object(cast("dict[Any, Any]", value), path, seen, budget)
+        items = (
+            list.__iter__(cast("list[object]", value))
+            if issubclass(kind, list)
+            else tuple.__iter__(cast("tuple[object, ...]", value))
+        )
         return [_json_ready(item, (*path, index), seen, budget) for index, item in enumerate(items)]
     raise IRSerializationError(
-        f"{_at(path)} is of type {type(value).__name__}, which JSON cannot carry "
+        f"{_at(path)} is of type {type_name(value)}, which JSON cannot carry "
         "(a YAML timestamp, binary or set scalar has no JSON form; write it as a string)",
         reason=IRSerializationErrorReason.UNSUPPORTED_TYPE,
         path=path,
@@ -520,10 +534,13 @@ def _json_object(
     """
     members: dict[str, Json] = {}
     for key, member in dict.items(mapping):
-        if not isinstance(key, str):
+        key_kind = type(key)
+        if not issubclass(key_kind, str):
             # `repr()` on a foreign object would run its own code; describe the exact
-            # built-ins and name the type of anything else (WA-07).
-            described = repr(key) if type(key) in (bool, int, float) else type(key).__name__
+            # built-ins — by identity, since `in` would ask the type's metaclass whether it
+            # equals one — and name the type of anything else (WA-07).
+            exact = key_kind is bool or key_kind is int or key_kind is float
+            described = repr(key) if exact else type_name(key)
             raise IRSerializationError(
                 f"{_at(path)} has the non-string key {described}; a JSON object member "
                 "name is a string, and coercing one would silently change the document",

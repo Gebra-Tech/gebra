@@ -49,13 +49,13 @@ Foreign containers are read through unbound built-in accessors for the same reas
 (:mod:`gebra.ir.canonical` established the pattern), and a ``**kwargs`` key is copied into a
 plain ``str`` before anything looks at it, since CPython admits a ``str`` subclass there.
 
-The two ``ir_version`` 1.2 slots go further than the shapes before them, because their
-values are containers of strings an author may build from their own classes: their checks ask
-an object's type with ``issubclass(type(x), …)`` rather than ``isinstance``, which can read a
-``__class__`` the object answers itself, and read every container, key and member through
-``dict``'s, ``list``'s, ``tuple``'s and ``str``'s own unbound methods — so no method of a
-``dict``, ``list`` or ``str`` subclass the author passes runs, and what is kept is an exact
-``str`` copy of each key, value and member.
+``args_schema`` and the two ``ir_version`` 1.2 slots go further than the other shapes, because
+their values are containers an author may fill with objects of their own classes: their checks ask
+an object's type with ``issubclass(type(x), …)`` — and ``bool``, the one type whose values are
+handed on as they are, by identity — rather than ``isinstance``, which can read a ``__class__``
+the object answers itself, and read every container, key and member through the built-in types'
+own unbound methods. So no method of a subclass the author passes runs, and what is kept is an
+exact copy of each key, value and member in the built-in types.
 
 Nothing here imports langgraph or opens a socket, and no decoration path calls the object it
 decorates. **Two residuals, stated rather than implied**, because "executes nothing" would be
@@ -321,10 +321,10 @@ class NodeContract(BaseModel):
     rebinding a slot, not mutation *inside* one, and ``args_schema`` and ``projection`` are the
     two slots whose values have an interior. ``args_schema``'s arrays are frozen into tuples,
     but its objects stay ordinary ``dict`` objects — a read-only proxy could not be
-    canonicalized, since :func:`gebra.ir.canonical.graph_version` reads foreign content with
-    ``isinstance(..., dict)`` — and ``projection``'s two maps are the ``dict`` objects of the
-    IR's own :class:`~gebra.ir.models.Projection`, built fresh by this module rather than the
-    author's. So a holder of the carrier can still edit either in place.
+    canonicalized, since :func:`gebra.ir.canonical.graph_version` reads foreign content by its own
+    type and takes only a ``dict`` for an object — and ``projection``'s two maps are the ``dict``
+    objects of the IR's own :class:`~gebra.ir.models.Projection`, built fresh by this module rather
+    than the author's. So a holder of the carrier can still edit either in place.
 
     Values arrive here already normalized by this module's decorators — plain strings, bools,
     ints, floats, tuples, JSON data, and the five IR sub-models — so this model never
@@ -1399,7 +1399,7 @@ def _args_schema_value(value: object) -> dict[str, Any]:
     decorator that introduced it. §1 is silent on the interior — "a JSON Schema object" — so
     nothing here reads the schema's *meaning*; only that it is data.
     """
-    if not isinstance(value, dict):
+    if not issubclass(type(value), dict):
         raise GebraContractError(
             f"args_schema= is a {type_identity(value)}; it is a JSON Schema object "
             "(ir-field-ledger §3)",
@@ -1407,34 +1407,41 @@ def _args_schema_value(value: object) -> dict[str, Any]:
             slot="args_schema",
         )
     members: dict[str, Any] = {}
-    for key, member in dict.items(value):
+    for key, member in dict.items(cast("dict[object, object]", value)):
         name = _json_key(key, path="args_schema", slot="args_schema")
         members[name] = _json_data(member, path=f"args_schema.{name}", depth=1)
     return members
 
 
 def _json_key(key: object, *, path: str, slot: str) -> str:
-    """A JSON object member name — a string, read without running a subclass's accessor."""
-    if not isinstance(key, str):
+    """A JSON object member name — a string by its own type, read without running any of its code."""
+    if not issubclass(type(key), str):
         raise GebraContractError(
             f"{path} has a {type_identity(key)} key; a JSON object member name is a string",
             reason=ContractErrorReason.SLOT_VALUE_INVALID,
             slot=slot,
         )
-    return str.__str__(key)
+    return str.__str__(cast("str", key))
 
 
 def _json_data(value: object, *, path: str, depth: int) -> Any:
-    """``value`` as JSON data, with sequences as tuples; raise if it is not.
+    """``value`` as exact JSON data, with sequences as tuples; raise if it is not.
 
-    Containers and scalars are read through unbound built-in accessors so no subclass hook
-    runs on a value this module was handed (WA-07). Sequences become tuples for two reasons:
-    the authored container is not aliased into the carrier, so editing it afterwards does not
-    reach the declared contract; and a list and a tuple of the same items compare equal, which
-    keeps two spellings of one schema from reading as two contracts. It is digest-neutral —
-    :func:`gebra.ir.canonical.graph_version` emits both as JSON arrays, in the order given.
-    Object members are *not* frozen; see :class:`NodeContract` for why and what that leaves
-    open.
+    A value is read by its own type — ``type(value)``, never ``isinstance``, which asks an object
+    for its ``__class__`` and takes one that answers ``bool`` for one — and through that built-in
+    type's unbound accessors, so no code of the value or its class runs here (WA-07) and nothing
+    of an author's class is in what this returns. ``bool`` is tested by identity, since its value
+    is the one handed on as it is: from CPython 3.12 an ``int`` subclass whose metaclass's
+    ``mro()`` lists ``bool`` passes ``issubclass`` against it, and is read as the integer it
+    holds, where that ``mro()`` keeps ``int``. An object of no JSON type is refused, whatever
+    type it claims.
+
+    Sequences become tuples for two reasons: the authored container is not aliased into the
+    carrier, so editing it afterwards does not reach the declared contract; and a list and a
+    tuple of the same items compare equal, which keeps two spellings of one schema from reading
+    as two contracts. It is digest-neutral — :func:`gebra.ir.canonical.graph_version` emits both
+    as JSON arrays, in the order given. Object members are *not* frozen; see
+    :class:`NodeContract` for why and what that leaves open.
     """
     if depth > _MAX_SCHEMA_DEPTH:
         raise GebraContractError(
@@ -1443,12 +1450,13 @@ def _json_data(value: object, *, path: str, depth: int) -> Any:
             reason=ContractErrorReason.SLOT_VALUE_INVALID,
             slot="args_schema",
         )
-    if value is None or isinstance(value, bool):
+    kind = type(value)
+    if value is None or kind is bool:
         return value
-    if isinstance(value, int):
-        return _exact_integer(value, path=path)
-    if isinstance(value, float):
-        number = float.__float__(value)
+    if issubclass(kind, int):
+        return _exact_integer(cast("int", value), path=path)
+    if issubclass(kind, float):
+        number = float.__float__(cast("float", value))
         if not math.isfinite(number):
             raise GebraContractError(
                 f"{path} is {number!r}; JSON has no form for it, so it could not be serialized "
@@ -1457,16 +1465,20 @@ def _json_data(value: object, *, path: str, depth: int) -> Any:
                 slot="args_schema",
             )
         return number
-    if isinstance(value, str):
-        return str.__str__(value)
-    if isinstance(value, dict):
+    if issubclass(kind, str):
+        return str.__str__(cast("str", value))
+    if issubclass(kind, dict):
         members: dict[str, Any] = {}
-        for key, member in dict.items(value):
+        for key, member in dict.items(cast("dict[object, object]", value)):
             name = _json_key(key, path=path, slot="args_schema")
             members[name] = _json_data(member, path=f"{path}.{name}", depth=depth + 1)
         return members
-    if isinstance(value, (list, tuple)):
-        items = list.__iter__(value) if isinstance(value, list) else tuple.__iter__(value)
+    if issubclass(kind, (list, tuple)):
+        items = (
+            list.__iter__(cast("list[object]", value))
+            if issubclass(kind, list)
+            else tuple.__iter__(cast("tuple[object, ...]", value))
+        )
         return tuple(
             _json_data(item, path=f"{path}[{index}]", depth=depth + 1)
             for index, item in enumerate(items)

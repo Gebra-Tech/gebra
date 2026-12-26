@@ -772,9 +772,9 @@ def test_an_args_schema_is_copied_out_of_the_authors_object_with_its_arrays_froz
     Holds: a copy, so editing the authored object afterwards does not reach the declared
     contract, and arrays as tuples, so two spellings of one schema are one contract. Does not:
     the schema's *objects* stay ordinary ``dict``s and can be edited in place. A read-only
-    proxy could not be canonicalized (``graph_version`` reads foreign content with
-    ``isinstance(..., dict)``), so this is the residual that choice leaves, asserted here so
-    it stays visible rather than being discovered by whoever relies on the word "frozen".
+    proxy could not be canonicalized (``graph_version`` reads foreign content by its own type and
+    takes only a ``dict`` for an object), so this is the residual that choice leaves, asserted here
+    so it stays visible rather than being discovered by whoever relies on the word "frozen".
     """
     schema: dict[str, Any] = {"type": "object", "required": ["q"], "properties": {"q": {}}}
 
@@ -1161,6 +1161,10 @@ def test_the_tripwire_covers_the_surface_this_card_lands() -> None:
         "slotted-target",
         "foreign-carrier",
         "hostile-join-key-tuple",
+        "class-liar-args-schema",
+        "class-liar-args-schema-leaf",
+        "class-liar-args-schema-item",
+        "class-liar-args-schema-key",
         "class-liar-projection",
         "class-liar-projection-member-name",
         "class-liar-projection-member",

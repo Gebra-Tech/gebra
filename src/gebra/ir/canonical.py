@@ -85,8 +85,10 @@ IR-validity errors, never condition IDs: no verification envelope reports them.
 
 Nothing here executes anything: the pipeline is a pure function from an in-memory model to
 bytes (WA-07) — no I/O, no imports of workflow machinery, no callable ever invoked on
-foreign content (foreign scalars and containers are read through unbound built-in
-accessors, so no subclass hook runs).
+foreign content. A foreign value is read by its own type (``type(value)``, never
+``isinstance``, which can ask the value for its ``__class__``) and through unbound built-in
+accessors, and what the walk hands the emitter is a copy in the built-in types themselves, so
+no hook of a subclass runs and no rendering of a value's own reaches the bytes.
 """
 
 from __future__ import annotations
@@ -95,7 +97,7 @@ import hashlib
 import math
 import unicodedata
 from enum import Enum
-from typing import Final, TypeAlias
+from typing import Final, TypeAlias, cast
 
 from gebra.ir.identity import NodeIdError, NodeIdErrorReason, parse_node_id
 from gebra.ir.models import (
@@ -112,6 +114,7 @@ from gebra.ir.models import (
     Subgraph,
     WorkflowIR,
 )
+from gebra.naming import type_name
 
 __all__ = [
     "I_JSON_MAX_INT",
@@ -355,15 +358,18 @@ def _wired_set(value: str | tuple[str, ...], path: _Path) -> Json:
 
 
 def _state(state: dict[str, str | StateField], path: _Path) -> Json:
-    """The Σ mapping (§2.2): NFC keys; values collapse per §6.3."""
+    """The Σ mapping (§2.2): NFC keys; values collapse per §6.3.
+
+    Which of the two forms a value is, is asked of its own type: a model of an author's subclass
+    is kept by validation as it is, and could answer ``str`` for its ``__class__``."""
     members: dict[str, Json] = {}
     for key, value in state.items():
         key_path = (*path, key)
         _identifier(key, key_path)
-        if isinstance(value, str):
-            members[key] = _plain_string(value, key_path)
+        if issubclass(type(value), str):
+            members[key] = _plain_string(cast("str", value), key_path)
         else:
-            members[key] = _state_value(value, key_path)
+            members[key] = _state_value(cast("StateField", value), key_path)
     return members
 
 
@@ -408,20 +414,21 @@ def _nodes(nodes: tuple[Node, ...], path: _Path) -> Json:
 def _annotations(annotations: Annotations, path: _Path) -> Json:
     """A node contract (§2.3 + §3). Empty optional arrays are treated as absent (§6.3);
     an annotations object left with no members serializes as ``{}`` — see the module
-    docstring."""
+    docstring. ``idempotent`` and ``deterministic`` are a ``bool`` by their own type or the
+    object form, as :func:`_state` asks its values."""
     members: dict[str, Json] = {}
     if annotations.pure is not None:
         members["pure"] = annotations.pure
     if annotations.effect is not None and annotations.effect != ():
         members["effect"] = _string_set(annotations.effect, (*path, "effect"), identifiers=False)
     if annotations.idempotent is not None:
-        if isinstance(annotations.idempotent, bool):
+        if type(annotations.idempotent) is bool:
             members["idempotent"] = annotations.idempotent
         else:
             key_path = (*path, "idempotent", "key")
             members["idempotent"] = {"key": _identifier(annotations.idempotent.key, key_path)}
     if annotations.deterministic is not None:
-        if isinstance(annotations.deterministic, bool):
+        if type(annotations.deterministic) is bool:
             members["deterministic"] = annotations.deterministic
         else:
             spec_path = (*path, "deterministic")
@@ -745,26 +752,33 @@ def _foreign(value: object, path: _Path) -> Json:
     step-5 number constraints hold everywhere (PD-004 adjacent-gap closure). Array items —
     ``null`` included — and array order are untouched.
 
-    Scalars and containers are read through unbound built-in accessors so that no subclass
-    hook ever runs on foreign content (WA-07 discipline; the same pattern
-    :func:`~gebra.ir.identity.synthetic_segment` uses). Anything that is not JSON data is
-    an error — never coerced, since coercion here would be silent digest divergence.
+    A value is read by its own type — ``bool`` by identity, since ``True`` and ``False`` are the
+    values handed on as they are, and every other JSON type with ``issubclass(type(value), …)``
+    — and through unbound built-in accessors, so no hook of the value, its class or its
+    metaclass runs on foreign content (WA-07 discipline), and what this returns is data of the
+    built-in types themselves. An object that only claims a JSON type through its ``__class__``
+    is not JSON data. Anything that is not is an error — never coerced, since coercion here
+    would be silent digest divergence.
     """
-    if value is None or isinstance(value, bool):
-        return value
-    if isinstance(value, int):
-        return _integer(int.__index__(value), path)
-    if isinstance(value, float):
-        return _finite(float.__float__(value), path)
-    if isinstance(value, str):
-        return _plain_string(str.__str__(value), path)
-    if isinstance(value, dict):
+    kind = type(value)
+    if value is None or kind is bool:
+        return cast("bool | None", value)
+    if issubclass(kind, int):
+        return _integer(int.__index__(cast("int", value)), path)
+    if issubclass(kind, float):
+        return _finite(float.__float__(cast("float", value)), path)
+    if issubclass(kind, str):
+        return _plain_string(str.__str__(cast("str", value)), path)
+    if issubclass(kind, dict):
         members: dict[str, Json] = {}
-        for key, member in dict.items(value):
-            if not isinstance(key, str):
+        for key, member in dict.items(cast("dict[object, object]", value)):
+            key_kind = type(key)
+            if not issubclass(key_kind, str):
                 # `repr()` on a foreign object would run its own code; describe the
-                # exact builtins and name every other type (WA-07).
-                described = repr(key) if type(key) in (bool, int, float) else type(key).__name__
+                # exact builtins — by identity, since `in` would ask the type's metaclass
+                # whether it equals one — and name every other type (WA-07).
+                exact = key_kind is bool or key_kind is int or key_kind is float
+                described = repr(key) if exact else type_name(key)
                 raise CanonicalizationError(
                     f"{_at(path)} has the non-string key {described} (a JSON object "
                     "member name is a string; coercing one would be silent digest "
@@ -775,18 +789,21 @@ def _foreign(value: object, path: _Path) -> Json:
                 )
             # The exact-str copy rides in the path too, so no error path ever formats
             # a foreign str subclass (WA-07).
-            name = str.__str__(key)
+            name = str.__str__(cast("str", key))
             _plain_string(name, (*path, name))
             if member is None:
                 continue
             members[name] = _foreign(member, (*path, name))
         return members
-    if isinstance(value, list):
-        return [_foreign(item, (*path, index)) for index, item in enumerate(list.__iter__(value))]
-    if isinstance(value, tuple):
-        return [_foreign(item, (*path, index)) for index, item in enumerate(tuple.__iter__(value))]
+    if issubclass(kind, (list, tuple)):
+        items = (
+            list.__iter__(cast("list[object]", value))
+            if issubclass(kind, list)
+            else tuple.__iter__(cast("tuple[object, ...]", value))
+        )
+        return [_foreign(item, (*path, index)) for index, item in enumerate(items)]
     raise CanonicalizationError(
-        f"{_at(path)} is of type {type(value).__name__}, which JSON cannot carry "
+        f"{_at(path)} is of type {type_name(value)}, which JSON cannot carry "
         "(IR-SPEC §6.1 step 6 serializes JSON data only)",
         reason=CanonicalizationErrorReason.UNSUPPORTED_TYPE,
         path=path,
@@ -829,6 +846,11 @@ def _emit(value: object) -> bytes:
     The walk (steps 2–5) has already vetted every scalar, so a tree this module built
     emits without raising; handing the emitter anything else is a :class:`TypeError` — a
     programming error, not document invalidity.
+
+    This is where a value becomes text, so each scalar is read by its own type and through the
+    built-in type's unbound accessors: an integer's digits are ``int``'s own, never what a
+    subclass's ``__str__`` answers, and a value that only claims a type through its
+    ``__class__`` is not of it.
     """
     if value is None:
         return b"null"
@@ -836,22 +858,25 @@ def _emit(value: object) -> bytes:
         return b"true"
     if value is False:
         return b"false"
-    if isinstance(value, str):
-        return _emit_string(value)
-    if isinstance(value, int):
-        return str(value).encode("ascii")
-    if isinstance(value, float):
-        return _format_double(value).encode("ascii")
-    if isinstance(value, list):
-        return b"[" + b",".join(_emit(item) for item in value) + b"]"
-    if isinstance(value, dict):
-        members = sorted(value.items(), key=lambda item: _utf16_sort_key(item[0]))
+    kind = type(value)
+    if issubclass(kind, str):
+        return _emit_string(str.__str__(cast("str", value)))
+    if issubclass(kind, int):
+        return int.__repr__(cast("int", value)).encode("ascii")
+    if issubclass(kind, float):
+        return _format_double(float.__float__(cast("float", value))).encode("ascii")
+    if issubclass(kind, list):
+        items = list.__iter__(cast("list[object]", value))
+        return b"[" + b",".join(_emit(item) for item in items) + b"]"
+    if issubclass(kind, dict):
+        tree = dict.items(cast("dict[str, object]", value))
+        members = sorted(tree, key=lambda item: _utf16_sort_key(item[0]))
         return (
             b"{"
             + b",".join(_emit_string(name) + b":" + _emit(member) for name, member in members)
             + b"}"
         )
-    raise TypeError(f"not a canonical-tree value: {type(value).__name__}")
+    raise TypeError(f"not a canonical-tree value: {type_name(value)}")
 
 
 def _emit_string(value: str) -> bytes:

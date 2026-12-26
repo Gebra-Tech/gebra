@@ -231,8 +231,8 @@ def extract(
     either declines the call (where it is the SHOULD-grade cross-check) or refuses at the
     boundary (where it is the only extraction surface, including the ``RemoteGraph`` shape whose
     getter would open a connection). A default extraction takes no drawing, and some reads of
-    gebra's own still run code of yours that the audit lists — a ``str``-subclass key's hash,
-    for one.
+    gebra's own still run code of yours that the audit lists — the hook a tool's pydantic
+    ``args_schema`` answers its JSON schema with, for one.
 
     **The §5 path has one surface of the same kind, gated the same way.** Finding the runnables
     a ``RunnableLambda`` captured means resolving the dotted names its body loads, and resolving

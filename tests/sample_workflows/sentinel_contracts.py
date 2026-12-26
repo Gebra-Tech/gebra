@@ -161,8 +161,8 @@ class ClassLiar:
 
     ``isinstance(x, C)`` reads ``x.__class__`` through the object's own attribute access when
     ``type(x)`` is no subclass of ``C``, so a check made that way would ask this object; the two
-    1.2 slots' checks ask ``issubclass(type(x), …)``, which reads nothing of it. Hashable and
-    never renderable, so it can stand as a mapping key too.
+    1.2 slots' checks and ``args_schema``'s ask ``issubclass(type(x), …)``, which reads nothing of
+    it. Hashable and never renderable, so it can stand as a mapping key too.
     """
 
     def __init__(self, claimed: type) -> None:
@@ -221,8 +221,8 @@ def _raising_hook(name: str) -> Callable[..., Any]:
 #: limit — whose every hook in :data:`OUTSIZED_INT_HOOKS` raises (card EX-32). The shared check
 #: refuses its value with ``GebraContractError``, working on the exact copy ``int.__index__``
 #: takes; a refusal that rendered, compared or converted the argument itself would raise this
-#: module's sentinel instead. ``__getattribute__`` and ``__class__`` are ``int``'s: the check's
-#: ``isinstance`` tests read ``__class__`` on every tree.
+#: module's sentinel instead. ``__getattribute__`` and ``__class__`` are ``int``'s: the
+#: ``isinstance`` tests the check makes of a ``seed`` and a ``temperature`` read ``__class__``.
 OutsizedInt: Final = cast(
     "type[int]",
     type("OutsizedInt", (int,), {name: _raising_hook(name) for name in OUTSIZED_INT_HOOKS}),
@@ -402,6 +402,16 @@ REFUSED_DECORATIONS: Final[dict[str, Callable[[], object]]] = {
     )(armed("hjt")),
     # A `__class__` liar at each position the two 1.2 slots' checks ask a type at: refused by
     # its real type, its `__class__` never read.
+    "class-liar-args-schema": lambda: untyped.contract(args_schema=ClassLiar(dict))(armed("cs1")),
+    "class-liar-args-schema-leaf": lambda: untyped.contract(
+        args_schema={"default": ClassLiar(bool)}
+    )(armed("cs2")),
+    "class-liar-args-schema-item": lambda: untyped.contract(args_schema={"enum": [ClassLiar(str)]})(
+        armed("cs3")
+    ),
+    "class-liar-args-schema-key": lambda: untyped.contract(args_schema={ClassLiar(str): 1})(
+        armed("cs4")
+    ),
     "class-liar-projection": lambda: untyped.contract(projection=ClassLiar(dict))(armed("cl1")),
     "class-liar-projection-member-name": lambda: untyped.contract(
         projection={ClassLiar(str): {}, "in": {}, "out": {}}

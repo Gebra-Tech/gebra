@@ -19,6 +19,9 @@ Two readings share one set of readers, and differ in one step:
 For every class whose two names UTF-8 can encode — every class a ``class`` statement or the
 substrate makes, unless a name is assigned by hand — the two readings are one string.
 
+Beside them, :func:`type_name` is the short spelling — the type's bare ``__name__`` — that the
+refusals of :mod:`gebra.ir` have always used, read the same way: off the type's own slot.
+
 ``gebra.extraction`` re-exports :func:`type_identity`, so ``gebra.extraction.type_identity``
 and ``gebra.extraction.base.type_identity`` continue to resolve.
 
@@ -30,7 +33,7 @@ from __future__ import annotations
 import types
 from typing import Final, cast
 
-__all__ = ["class_identity", "digest_type_identity", "type_identity"]
+__all__ = ["class_identity", "digest_type_identity", "type_identity", "type_name"]
 
 #: ``Py_TPFLAGS_HEAPTYPE`` — a class made by a ``class`` statement or ``type()``, whose
 #: ``__module__`` is an entry of its own namespace rather than part of its C-level name.
@@ -91,6 +94,18 @@ def digest_type_identity(value: object) -> str:
     not this function's. For every other class this is :func:`type_identity`'s string.
     """
     return _spelling(type(value), encodable=False)
+
+
+def type_name(value: object) -> str:
+    """``value``'s type by its bare name — ``"dict"``, not ``"builtins:dict"`` — for a message.
+
+    ``type(value).__name__`` asks the type's metaclass, whose ``__getattribute__`` an author can
+    write; this reads the type's own slot through ``type``'s descriptor, as :func:`type_identity`
+    reads the qualified name, and keeps an exact ``str`` copy, so nothing of the value, its class
+    or its metaclass runs. Unlike a ``__qualname__``, a ``__name__`` always encodes: CPython takes
+    no other, when a class is made or when one is assigned.
+    """
+    return str.__str__(type.__dict__["__name__"].__get__(type(value)))
 
 
 # ── Internals ────────────────────────────────────────────────────────────────────────────

@@ -925,6 +925,94 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A declared `args_schema` is carried as JSON data, each value read by its own type** (card EX-50; the
+  project owner's word for the moves listed below; INTROSPECTION-SPEC §1; IR-SPEC §3.1, §6.1; DEC-51 §3.4, §3.9, §3.12). A node's `args_schema` is a tool's
+  own or the one `@gebra.contract(args_schema=…)` declares, and its values pass through three
+  functions: the declaration's check, the hash and the dump. Each handed on, as the object it was
+  given, whatever `isinstance(value, bool)` admitted, and an object can pass that test without being
+  `True` or `False`: one that answers `bool` for its `__class__`, as a lazy proxy around `True` or a
+  `Mock(spec=bool)` does, or, on CPython 3.12 and later, one of an `int` subclass whose metaclass's
+  `mro()` lists `bool`. The document then carried the author's object, and `graph_version` was taken
+  over that object's own `str()`, which for an ordinary object holds a memory address: the digest
+  differed from run to run, neither dump could write the document, and `gebra snapshot` exited `2`.
+  The three now decide by `type(value)`: a value is the JSON data its own type holds, or it is
+  refused as any object JSON cannot carry is. None of the code the tests plant on such a value, its
+  `__class__` included, runs from the declaration to the dump; where a pydantic model's
+  `json_schema_extra` holds the value, pydantic reads it first, as it did. A schema of JSON data
+  alone keeps its digest, and no conformance, round-trip or drift golden moves.
+
+  What does move (measured on `0.2.0`, on the library before this change and after it, on the
+  fifteen tested cells, CPython 3.14.7, pydantic 2.11 and 2.12, and the project's environment; the
+  two verbs on five of these environments):
+
+  - **An object of no JSON type that claims to be a `bool`.** `@gebra.contract` accepted it and now
+    raises `GebraContractError` where it is written, so `gebra verify` over that module exits `2`
+    where it exited `0`. In a tool's schema it leaves the node with no `args_schema` and one
+    `annotation-invalid` warning (`tool-schema-unreadable`), as any other object there that JSON
+    cannot carry does: `graph_version` moves, and is the same on every run from then on;
+    `gebra verify` still exits `0`, and `gebra snapshot` records the workflow.
+  - **A number that passes for a `bool`** — an `int` or `float` subclass that claims to be one, or
+    an `int` subclass that lists it — was written as its own `str()` and is now the number it holds.
+    `graph_version` moves where that text is not the one JSON gives the number: a `float` that
+    Python spells otherwise (`5.0`, `1e+16` and `1e-07` are now `5`, `10000000000000000` and
+    `1e-7`), a subclass with a text of its own, an `Enum` member for one, and a class that lists
+    `bool` before `int` and defines neither `__str__` nor `__repr__`, whose text was `False`, for
+    five as for nought. A NaN, an infinity and an integer outside ±(2**53−1) were carried, and a
+    class whose `mro()` leaves `int` out ended `gebra.extract()` with a `TypeError`: these are now
+    refused at the declaration, and in a tool's schema leave the node with no `args_schema` and that
+    warning. Where the number is carried both dumps now write it: `dump_yaml` raised
+    `RepresenterError` on it and, on CPython 3.12 and earlier, `dump_json`, at its default
+    indentation, a `TypeError` on such a `float`.
+  - **A `dict`, `list` or `tuple` subclass that claims to be a `bool`**, as a value in the schema,
+    was written as its own text and is now the object or the array it is, what it holds read by
+    these rules too: `graph_version` moves, unless that text was its JSON already (`[1]` is,
+    `[1, 2]` and `{'k': 1}` are not). A `str` subclass that does is the text it holds, which is what
+    was written unless its own `__iter__` said otherwise, and `dump_yaml`, which raised
+    `RepresenterError` on it, now writes it; one that holds a lone surrogate ended `gebra.extract()`
+    with a `UnicodeEncodeError`, and now leaves the node with no `args_schema` and the
+    `slot-not-carriable` warning any such text gets.
+  - **A value of no JSON type that claims to be an `int`, `float`, `str`, `dict`, `list` or `tuple`,
+    a key that is no string and claims to be one, and either of them whose `__class__` raises
+    anything but `AttributeError`** ended with a raw `TypeError`, or with the exception raised, out
+    of `gebra.extract()` for a tool's schema and out of the decorator for its own (DEC-51 §3.4). A
+    tool's schema holding one now declares nothing, with the `tool-schema-unreadable` warning, and
+    `gebra verify` exits `0` where it exited `2`; `@gebra.contract` raises `GebraContractError` in
+    that exception's place, for such a key in the object forms of `idempotent` and `deterministic`
+    too. A value of a JSON type's subclass whose `__class__` raises so, or that claims a type asked
+    for before its own (a `str` that claims `int`), ended the same way and is now the data it holds.
+  - **The schema object itself** moves the same way where it claims to be a `dict` and is none, and
+    `@gebra.contract` raises `GebraContractError` for one that is no `dict` and whose `__class__`
+    raises so, in that exception's place. A tool's that is a `dict` is read as the `dict` it is,
+    whatever its `__class__` answers or raises. What a tool holds in place of a `dict` is still
+    asked whether it is a class, so a proxy standing for a pydantic model class is read as it was,
+    and an exception out of that question still leaves `gebra.extract()`.
+  - **What is built by hand, past both declarations**, is read by the same rules. Around an object
+    of no JSON type that claims one, or whose `__class__` raises so, an IR document built in Python
+    gives from `graph_version()` and from the dumps the `CanonicalizationError` and the
+    `IRSerializationError` any such object gives there, where it gave a digest of the object's text,
+    a raw `TypeError`, a `RepresenterError` or the exception raised. A `NodeContract` built around
+    one and set as `__gebra_contract__` ends `gebra.extract()` with pydantic's
+    `PydanticSerializationError`, as one around any object JSON cannot carry did, where it returned
+    a document (the object claiming `bool`) or ended with that `TypeError` or exception. So
+    does one built around a `dict`, `list` or `tuple` subclass that claims to be a `bool` and
+    holds an object of no JSON type, where it returned a document. Where a release returned a
+    document, the extraction now ends: a change to what extraction emits, named here as DEC-51
+    §3.9 asks, and not a correction under the extractor freeze's correction paragraph. Around a
+    subclass of a JSON type both move as above, but for a number or a text the hash refuses: such a
+    document's `graph_version()` ends in `CanonicalizationError`, and such a contract's node is left
+    with no `args_schema` and a `slot-not-carriable` warning for the number, while a `str` subclass
+    with a lone surrogate still ends `gebra.extract()` there with a `UnicodeEncodeError`, as one
+    that claims nothing does. An `IdempotentKey` or `DeterministicSpec` of an author's own subclass
+    that claims to be a `bool` is hashed as the object it is, where the digest was taken over
+    pydantic's text of it: both in such a document, and `deterministic` in such a contract too. A
+    `StateField` subclass that claims to be a `str` is hashed likewise, where `graph_version()`
+    ended with an `AttributeError`.
+
+  No `ir_version` moves. Where `0.2.0` recorded a workflow whose digest moves here, the file it
+  wrote holds a digest the IR beside it does not have, and `gebra snapshot` refuses that store (exit
+  `2`) after this change as it did before it; a new store takes the workflow, and the next
+  `gebra snapshot` finds nothing moved.
+
 - **Coercion K reads a value by its own type, and an `Enum` member by the value its own dictionary
   stores** (card EX-29; DEC-38 §3.11; DEC-51 §3.4; DEC-52; INTROSPECTION-SPEC §7.4 (d)). Coercion K
   writes a model's fields, a mapping's members and a binding's `kwargs` into `config_digest`'s
@@ -937,8 +1025,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under a `'_value_'` key that is exactly a `str`, and from nowhere else; a member whose dictionary
   holds none is the marker naming its class,
   `{"__gebra_unrepresentable__": "<top-level package>:<qualname>"}`. None of the author's code the
-  tests plant on such values runs in Coercion K's reads any more; an `args_schema` declared by a
-  decorator or a tool does not go through Coercion K and is unchanged.
+  tests plant on such values runs in Coercion K's reads any more; the `args_schema` that extraction
+  takes from a decorator or a tool into a node's contract does not go through Coercion K, and what
+  changes there is the entry above (card EX-50).
 
   No conformance, round-trip or drift golden moves, and no member of a stock class swept does. What
   does move, for both digests and wherever Coercion K is given the value — in a model's field, a

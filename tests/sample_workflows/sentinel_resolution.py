@@ -271,13 +271,17 @@ def _armed_hook(name: str) -> Callable[..., Any]:
 
 
 #: An ``int`` subclass of :data:`OUTSIZED_INTEGER` whose every hook in
-#: :data:`OUTSIZED_INT_HOOKS` records into :data:`TRIPPED` and raises (card EX-32). The shared slot
-#: check refuses its value on the exact copy ``int.__index__`` takes, so none of them runs during
-#: an extraction. ``__getattribute__`` and ``__class__`` are left as ``int``'s: the check's own
-#: ``isinstance`` tests read ``__class__`` on every tree.
+#: :data:`OUTSIZED_INT_HOOKS` records into :data:`TRIPPED` and raises (card EX-32), and with them its
+#: ``__getattribute__``, which a read of its ``__class__`` would reach (EX-50). The shared slot check
+#: asks a schema's value for its type and refuses this one on the exact copy ``int.__index__``
+#: takes, so none of them runs during an extraction.
 ArmedOutsizedInt: Final = cast(
     "type[int]",
-    type("ArmedOutsizedInt", (int,), {name: _armed_hook(name) for name in OUTSIZED_INT_HOOKS}),
+    type(
+        "ArmedOutsizedInt",
+        (int,),
+        {name: _armed_hook(name) for name in (*OUTSIZED_INT_HOOKS, "__getattribute__")},
+    ),
 )
 
 

@@ -559,7 +559,11 @@ def _tool_contribution(
         return None, _tool_issue(tool, f"reading args_schema raised {type_identity(error)}")
     if declared is None:
         return None, None
-    if isinstance(declared, type) and issubclass(declared, BaseModel):
+    # A schema object is a `dict` by its own type, and nothing of it is asked (EX-50). Whether
+    # anything else is a model class is asked as LangChain's constructor asks it, by `isinstance`
+    # and `issubclass`, so that a proxy standing for one is read as the model it stands for.
+    is_schema_object = issubclass(type(declared), dict)
+    if not is_schema_object and isinstance(declared, type) and issubclass(declared, BaseModel):
         try:
             schema: object = declared.model_json_schema()
         except Exception as error:  # noqa: BLE001 - see below

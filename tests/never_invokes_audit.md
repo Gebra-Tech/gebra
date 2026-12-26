@@ -4211,6 +4211,155 @@ On the library as found the guarded child ends at an armed hook the old read rea
 three positions fail on `ClassRaiser`'s raise out of `digests._omitted`, called from
 `_config_input`, `_coerce_mapping` and `_bound_overlay` in turn.
 
+### EX-50 — a declared `args_schema` read by each value's own type, so that nothing of the author's is in the contract, the hash or a dump
+
+No extraction path is added. The route is one this file did not list: how a value of a node's
+`args_schema` — a tool's own, or the one `@gebra.contract(args_schema=…)` declares — reaches the
+contract (`gebra.annotations.contract._json_data`, behind the decorator and behind
+`gebra.extraction.contracts._tool_contribution`), `graph_version` (`gebra.ir.canonical._foreign`,
+then `_emit`) and a dump (`gebra.ir.serialization._json_ready`).
+
+**As the tree had it.** Each of the three functions asked `isinstance(value, bool)` first and
+returned what passed as the object it was given. Two kinds of object pass without being `True` or
+`False`: one whose `__class__` answers `bool`, and, where the interpreter makes one (CPython 3.12
+on), one of an `int` subclass whose metaclass's `mro()` lists `bool`. Such an object stood in the
+contract, in the document and in the tree the emitter writes, and the author's code ran wherever it
+was next touched. Measured with recorders, through both entry points, on the fifteen tested cells,
+CPython 3.14.7, pydantic 2.11 and 2.12 and the project's environment, the same on `0.2.0`:
+
+- at the declaration, or at the read of a tool's schema: `__class__` and `__getattribute__` — of
+  every value there that is not exactly of the type asked for, since an `isinstance` that misses the
+  real type reads `__class__` through the value's own attribute access;
+- inside `gebra.extract()`, whose resolution compares contracts by their canonical bytes, and again
+  in `graph_version()`: the object's `__str__`, with a number's or a container's `__repr__` behind
+  it, and a `str` subclass's `__iter__`;
+- in the two dumps, by pydantic's serializer and the encoders: `__class__`, `__getattribute__` and
+  `__getattr__`, a sequence's `__len__` and the `__hash__` of the value's metaclass; in the YAML one
+  its `__repr__` too, and its metaclass's `__getattribute__` and `__eq__`. The `__len__`, the
+  `__eq__` and, in the JSON one, the metaclass's `__hash__` ran on some pydantic releases of those
+  only;
+- where the hash refused a value for its type, the `__getattribute__` of its metaclass, for the name
+  in the message; and, in a document built by hand, the same where a dump refused one so, and the
+  `__getattribute__` and the `__eq__` of the metaclass of a key that is no string, in the hash and
+  in both dumps.
+
+**What the change makes of it.** Each value and key is asked for `type(value)`: `bool` by identity,
+every other JSON type with `issubclass(type(value), …)`, which asks the built-in class named and
+nothing of the value's; and is read through that type's unbound accessors. What each function
+returns is data of the built-in types themselves, and an object of no JSON type is refused, named
+off its type's own slot (`gebra.naming.type_identity`, `type_name`). `_emit`, where a value becomes
+text, is written the same way, and the tool's read tells a schema object, a `dict` by its own type,
+before it asks anything else. None of the recorders records then, `__class__` and `__getattribute__`
+included, for a value, a key or a `dict` given as the schema, across the declaration,
+`gebra.extract()`, `graph_version()`, both dumps, `gebra verify` and `gebra snapshot`. Two tests
+beside it in `canonical.py` were of the same kind and are made the same way: an `idempotent` or
+`deterministic` that is a model of an author's own subclass whose `__class__` answers `bool` was
+handed on, and a state value whose `__class__` answers `str` was read as the text it is not, and
+ended there in an `AttributeError`.
+
+**What still runs, and why.**
+
+- *The tool's read* is `tool.args_schema`, which a property of the author's may answer. What is
+  there and is no `dict` is asked whether it is a class, by `isinstance`, which reads its
+  `__class__` once and through its `__getattribute__`: the one `__class__` that extraction's own
+  code still reads on this route. It stays because a tool may hold a model class behind a proxy,
+  whose own type is no class. What the read raises leaves `gebra.extract()` as raised (DEC-51 §3.1,
+  §3.4), but for an `AttributeError`, which `isinstance` takes for no answer. What says it is a
+  class is asked by `issubclass` whether it is a pydantic model, which reads one attribute of an
+  object whose own type is no class (`__bases__`; on pydantic 2.11, `__pydantic_decorators__`). A
+  model is asked for its `model_json_schema()`, and pydantic calls there what the author gave it to
+  call — `__get_pydantic_json_schema__`, and, measured, a callable `json_schema_extra` of the model
+  or of a field, a `model_title_generator` and the serializers of a field's default. Its reads,
+  measured: of the class, its metaclass's `__getattribute__` and, on pydantic 2.11, `__eq__` and
+  `__hash__`; of what a `json_schema_extra` holds, a value's `__class__`, `__getattribute__` and
+  `__getattr__`, a `str` subclass's `__hash__` and, as a key, its `__eq__`, a `list` subclass's
+  `__iter__` and `__len__`, a `dict` subclass's `__contains__`, `__getitem__`, `items` and `keys`;
+  of an object that only claims to be a `str`, a `list` or a `dict`, its `__hash__`, `__iter__` or
+  `__contains__`; and of a `list` subclass that claims `dict`, its `__contains__` and `items`.
+  INTROSPECTION-SPEC §1 rule 3 names three of these ("attribute reads", "`isinstance` checks",
+  "pydantic model/JSON-schema introspection"); the list does not name the `issubclass`, which is
+  made as it was found; §1's residual names only the hooks `abc` runs when such a check misses, and
+  DEC-51 §3.12 licenses no read. What comes back is then read as any schema is.
+- *`pure`, `idempotent` and `deterministic`* take what `isinstance` admits as a `bool` and carry
+  what `bool()` answers for it, which is `True` or `False` itself, so nothing is handed on. The
+  `__class__` read and the `__bool__` run inside the author's own call of the decorator; the
+  sidecar's values are TOML's, and a tool declares only its schema. Left as found, and pinned
+  (`test_a_boolean_slot_carries_true_or_false_and_never_the_object`), as `temperature`'s `float()`
+  is (EX-32).
+- *What was built by hand around such an object* — an IR model, whose `args_schema` holds what it is
+  given, or a `NodeContract` set as `__gebra_contract__`, which no decorator made. The hash reads it
+  as above and runs nothing of it. A dump runs pydantic's `model_dump` first, as found: measured
+  there, `__class__`, `__getattr__`, `__getattribute__`, a sequence's `__len__`, a `str`-subclass
+  key's `__hash__`, and the metaclass's `__hash__` and `__eq__`. The resolution hands a contract's
+  value it discards to the same serializer, inside `gebra.extract()`, and there this change moves
+  what runs, since the hash now refuses what it rendered or failed on before. Of an object of no
+  JSON type that claims one, or whose `__class__` raises: `__class__`, `__getattribute__`,
+  `__getattr__` and its metaclass's `__repr__` — and, with pydantic 2.14, of one that claims a type,
+  its metaclass's `__hash__` the first time pydantic meets that class in a process and its `__eq__`
+  each time after — and pydantic's error leaves, as for any other such object; before, `__class__` and `__getattribute__`, and the
+  `__str__` of one that claims `bool`. Of a number the hash refuses, of a `str` that holds a lone
+  surrogate and of a `dict` around such an object, each claiming `bool`: `__getattribute__` and
+  `__getattr__`; before, `__class__`, `__getattribute__` and the value's own `__str__` and
+  `__repr__`, or the `str`'s `__iter__`. Of a key of an `int` or `float` subclass that claims `str`:
+  `__getattribute__`, `__getattr__` and the key's own `__str__` — or its own `__repr__`, where its
+  class leaves `__str__` as the number's — whose text the `slot-not-carriable` warning's `detail`
+  then holds as a member name of the schema it discards; before, `__class__` and
+  `__getattribute__`, and a `TypeError`. A key of such a subclass that claims nothing has its own
+  `__str__` run there, and its text held so, on `0.2.0` and as found too. Pinned
+  (`test_a_contract_set_by_hand_around_such_an_object_ends_in_pydantics_error`,
+  `test_a_subclass_refused_in_a_contract_set_by_hand_is_asked_for_attributes`,
+  `test_a_class_met_again_in_a_contract_set_by_hand_is_compared_by_its_metaclass`,
+  `test_a_number_key_in_a_contract_set_by_hand_is_rendered_into_the_warning`).
+
+**The same hand-on elsewhere under `src/gebra/`**, looked for at every test of a value for `bool`,
+`int`, `float` or `str`. Not mended here, each for the reason given: a warning's `detail` gate
+(`extraction/warnings._reportable`) returns what passes as it is, and is handed exact copies —
+counted over the extraction, annotation, CLI and verify suites, no object of a workflow's reached it
+but from the gate's own tests; a synthetic selector (`ir/identity.synthetic_segment`) is copied
+through `str.__str__` or `int.__repr__`, and a `bool` refused; the fixture loader's check
+(`testing/fixtures._check_json_carryable`), the sidecar's records and the store read a parser's
+values, which are the built-in types'; a `Version` (`versioning/models.py`) renders and compares the
+counts its caller made it from; a validator's test of a state value
+(`verify/properties/dataflow_completeness.py`) reads two flags of it and hands nothing on; the
+plugin's and the CLI's options are the user's own; the IR's other slots are strictly validated, and
+none keeps an author's object (measured at each of the 65 places its models' fields hold a scalar, a
+key or a member of a tuple, over these shapes); and the names read off a node, a router, an
+interrupt list, a state type or a reducer are other cards' and open notes' (EX-47; EX-D15, PD-135).
+Beside these last is the type renderer's comparison of a `Literal` member's class
+(`extraction/state._literal_name`), which EX-40's entry above pins as found: it asks that class's
+metaclass, it is a state key's declared type and no schema's, and what follows from the answer is
+recorded, and not ruled, in PD-146 §8.
+
+Held by:
+
+- `tests/sample_workflows/schema_value_shapes.py` — the shapes: what passes for a `bool`, by its
+  `__class__` or by its class; the claimants of the other JSON types and a `__class__` that raises,
+  on an object of no JSON type and on a subclass of one; and a value of each type that claims
+  nothing; each with what it is by its own type, and a recorder on fourteen hooks of the value and
+  four of its metaclass, each paired with the ordinary read it watches. Which interpreter makes a
+  class that lists `bool` is asked of the interpreter;
+- `tests/extraction/test_schema_values.py` — every shape through both entry points, declared,
+  extracted, hashed and dumped, twice: nothing recorded, the outcome of a plain value of its type,
+  and every recorder's control on the same object; the three functions and the emitter alone; keys;
+  the schema object itself, with the one read a tool's still gets, and a proxy standing for a model
+  class, with what is asked of it; two tiers declaring one schema; the digest `0.2.0` gave a schema
+  of JSON data; documents, contracts and models built by hand and the boolean slots; a guarded child
+  over every shape with the network, `StateGraph.compile` and the bodies armed, and a control for
+  each; and `gebra verify` and two `gebra snapshot` runs as processes over nine of the schemas,
+  which report what ran, with a workflow that renders its own value as their control;
+- `tests.sample_workflows.sentinel_contracts`' four `class-liar-args-schema` rows, whose `__class__`
+  raises a `BaseException`, in the decorator surface's guarded child, and
+  `sentinel_resolution.ArmedOutsizedInt`, whose `__getattribute__` is now armed with its other
+  hooks.
+
+On the library as found every shape fails, those that claim nothing included, since each was asked
+for its `__class__`: through both entry points, at each of the three functions and in a document
+built by hand. So do the keys that are no string, a `dict` given as a tool's schema, the two verbs,
+and the guarded child, which ends at the first dump, in the encoder's `TypeError`. What passes there
+is what the change leaves as it was: the premises, plain JSON data, a key that is a string or of an
+exact built-in type, a `dict` subclass as the decorator's schema, a proxy standing for a model class
+and the three boolean slots.
+
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 
 Since EX-31 the gate admits a graph object, at every level, by type identity — `Pregel` or

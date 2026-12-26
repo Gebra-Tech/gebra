@@ -71,6 +71,12 @@ every golden above kept its bytes. It was taken at langgraph 1.2.22, langchain-c
 pydantic 2.14.3, and its commit carries the WA-05 trailer
 `Golden-Justification: DEC-40 ir_version=1.2 …`, whose text names DEC-39's `projection` beside
 DEC-40's `join_key`.
+`lcel-assign`, `lcel-each` and `lcel-leaf` were added on 2026-12-26 under EX-25 — three new
+cases, not a change: DEC-40 §3.5 admits the §5.2 tokens `assign`, `each` and `leaf` from
+`ir_version` 1.2, one golden per token, each model-free so that its bytes hold on every cell; every
+golden above kept its bytes (`lcel-composite`, whose passthrough children are named by their frame,
+among them). They were taken at langgraph 1.2.22, langchain-core 1.8.0, pydantic 2.14.3, and their
+commit carries the WA-05 trailer `Golden-Justification: DEC-40 ir_version=1.2 …`.
 
 ## Composition — what each golden pins
 
@@ -91,6 +97,9 @@ DEC-40's `join_key`.
 | `compiled-runtime` | compiled | §3.7 `runtime`: `interrupts.before`/`after` + `checkpointer.present` |
 | `lcel-composite` | lcel | six §5.2 synthetic kinds (`seq`, `map`, `lambda`+dep, `branch`, `retry`, `bind`) and a `prompt_digest` carrier |
 | `lcel-tool-bound` | lcel | the EX-16 admission: `prompt \| model.bind(tools=…)` with the model's `config_digest` carrying the tool overlay — **substrate-gated**, see below |
+| `lcel-assign` | lcel | the `assign` token — an `ir_version` "1.2" document (DEC-40 §3.5): `RunnablePassthrough.assign(answer=prompt \| parser, context=…) \| parser`, the frame's child `%seq[0]` with its two branches by source key and the `prompt_digest` on `%seq[0]/%assign[answer]/%seq[0]` |
+| `lcel-each` | lcel | the `each` token — an `ir_version` "1.2" document (DEC-40 §3.5): `prompt \| parser.bind(…).map()`, the binding `%seq[1]/%each[0]` and the parser beneath it |
+| `lcel-leaf` | lcel | the `leaf` token — an `ir_version` "1.2" document (DEC-40 §3.5): a bare prompt template as the one node `%leaf[0]`, carrying its `prompt_digest` |
 | `annotations-resolved` | builder | the ANNOTATION-API-SPEC §3 resolution tiers: decorator (incl. `deterministic`), sidecar (`idempotent.key`, `compensation.hook`), tool-carried `args_schema`, shallow inference, the opaque floor, the undeclared default |
 
 Version portability: EX-17 bisected the surfaces that move across the frozen VERSION-COMPAT
@@ -103,7 +112,9 @@ the other cells and Pythons. EX-23's four were taken on the development substrat
 conformance suite was run on them on each of the fifteen matrix cells before their commit (the
 run is recorded on that card's `artifacts`). `builder-subgraph-declared` was taken on the
 development substrate too; the conformance suite was run on it on each of the fifteen matrix cells
-before its commit (the run is recorded on EX-24's `artifacts`).
+before its commit (the run is recorded on EX-24's `artifacts`). So were EX-25's three,
+`lcel-assign`, `lcel-each` and `lcel-leaf`: taken on the development substrate, and run on each of
+the fifteen matrix cells before their commit (recorded on EX-25's `artifacts`).
 `lcel-tool-bound` embeds a `BaseChatModel` `config_digest`, which projects the installed
 core's `model_fields` (INTROSPECTION-SPEC §7.4 (c)) — and from core 1.4.7 that projection
 contains `metadata.lc_versions`, **the installed core's own version string**, merged in at

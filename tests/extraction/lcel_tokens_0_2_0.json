@@ -1,0 +1,44 @@
+{
+  "about": "What the released gebra 0.2.0 (installed from PyPI into a scratch environment) wrote for each source of tests/extraction/lcel_token_sources.py, loaded by its path: the canonical JSON of its document, or the refusal at the root. Taken for EX-25's format-migration pairs (DEC-40 §3.7; IR-SPEC §5.3). Test data, not a golden: it is never regenerated.",
+  "taken_with": {
+    "gebra": "0.2.0",
+    "langgraph": "1.3.3",
+    "langchain-core": "1.9.5",
+    "pydantic": "2.14.4",
+    "python": "3.13.18",
+    "note": "a pairing gebra 0.2.0 warns is untested (GebraVersionWarning); every source is model-free, so no document here holds a config_digest"
+  },
+  "sources": {
+    "assign-child": {
+      "document": "{\"edges\":[{\"from\":\"%seq[0]\",\"to\":\"%seq[1]\"},{\"from\":\"%seq[1]\",\"to\":\"%seq[2]\"}],\"entry\":\"%seq[0]\",\"finish\":\"%seq[2]\",\"ir_version\":\"1.0\",\"nodes\":[{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[0]\"},{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[1]\"},{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[2]\"}]}"
+    },
+    "runnable-assign-child": {
+      "document": "{\"edges\":[{\"from\":\"%seq[0]\",\"to\":\"%seq[1]\"}],\"entry\":\"%seq[0]\",\"finish\":\"%seq[1]\",\"ir_version\":\"1.0\",\"nodes\":[{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[0]\"},{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[1]\"}]}"
+    },
+    "each-child": {
+      "document": "{\"edges\":[{\"from\":\"%seq[0]\",\"to\":\"%seq[1]\"}],\"entry\":\"%seq[0]\",\"finish\":\"%seq[1]\",\"ir_version\":\"1.0\",\"nodes\":[{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[0]\"},{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[1]\"}]}"
+    },
+    "each-binding-child": {
+      "document": "{\"edges\":[{\"from\":\"%seq[0]\",\"to\":\"%seq[1]\"}],\"entry\":\"%seq[0]\",\"finish\":\"%seq[1]\",\"ir_version\":\"1.0\",\"nodes\":[{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[0]\"},{\"annotations\":{\"pure\":true},\"id\":\"%seq[1]\"}]}"
+    },
+    "graph-child": {
+      "document": "{\"edges\":[{\"from\":\"%seq[0]\",\"to\":\"%seq[1]\"}],\"entry\":\"%seq[0]\",\"finish\":\"%seq[1]\",\"ir_version\":\"1.0\",\"nodes\":[{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[0]\"},{\"annotations\":{\"effect\":[\"write\"]},\"id\":\"%seq[1]\"}]}"
+    },
+    "passthrough-root": {
+      "refused": "construct-not-carried",
+      "type": "langchain_core:RunnablePassthrough"
+    },
+    "prompt-root": {
+      "refused": "construct-not-carried",
+      "type": "langchain_core:ChatPromptTemplate"
+    },
+    "assign-root": {
+      "refused": "construct-not-carried",
+      "type": "langchain_core:RunnableAssign"
+    },
+    "each-root": {
+      "refused": "construct-not-carried",
+      "type": "langchain_core:RunnableEach"
+    }
+  }
+}

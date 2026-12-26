@@ -279,6 +279,7 @@ def test_the_conformance_fixtures_are_armed() -> None:
     # condition, the tool implementation, and every armed member of the chat model.
     fire(cf._digest_topic, {})
     fire(cf._wants_prose, {})
+    fire(cf._retrieve_context, {})
     # `CAPTURED_FORMATTER` is declared `Runnable[Any, Any]`; the concrete `RunnableLambda`
     # holds the wrapped callable in `.func`, which the declared type does not carry.
     fire(getattr(cf.CAPTURED_FORMATTER, "func"), {})  # noqa: B009
@@ -382,7 +383,52 @@ def test_coverage_spans_all_four_edge_kinds_and_every_ir_version() -> None:
         "builder-managed-value",
         "builder-barrier",
         "builder-codomain",
+        "lcel-assign",
+        "lcel-each",
+        "lcel-leaf",
     }
+
+
+#: The 1.2 synthetic tokens each EX-25 golden carries, and nothing else of 1.2 (DEC-40 §3.5).
+TOKEN_GOLDENS = {"lcel-assign": "%assign", "lcel-each": "%each", "lcel-leaf": "%leaf"}
+
+
+@pytest.mark.parametrize("name", sorted(TOKEN_GOLDENS))
+def test_the_token_goldens_carry_their_1_2_token_and_its_digest_carrier(name: str) -> None:
+    """The three §5.2 tokens of ``ir_version`` 1.2 as the committed documents carry them (EX-25):
+    each is stamped ``"1.2"`` by its token alone, carries a ``prompt_digest`` on the node whose own
+    bound object is the prompt (§7.4 (a)), and down-projects (IR-SPEC §8) as DEC-40 §3.5 states —
+    the nodes beneath an ``assign`` or ``each`` frame removed with their edges, the frame's own
+    node kept; a ``leaf`` root, which names nothing, kept whole."""
+    payload = document(name)
+    ir = WorkflowIR.model_validate_json(committed_canonical(name))
+    tokens = {
+        segment.split("[", 1)[0]
+        for node in payload["nodes"]
+        for segment in node["id"].split("/")
+        if segment.split("[", 1)[0] in {"%assign", "%each", "%leaf"}
+    }
+    carriers = [node["id"] for node in payload["nodes"] if "prompt_digest" in node["annotations"]]
+    projected = down_project(ir, "1.0")
+
+    assert tokens == {TOKEN_GOLDENS[name]}
+    assert lowest_ir_version(ir) == payload["ir_version"] == "1.2"
+    assert len(carriers) == 1 and DIGEST_GRAMMAR.fullmatch(
+        next(n["annotations"]["prompt_digest"] for n in payload["nodes"] if n["id"] in carriers)
+    )
+    if name == "lcel-leaf":
+        assert carriers == ["%leaf[0]"]
+        assert [node.id for node in projected.nodes] == ["%leaf[0]"]
+        return
+    kept = [node.id for node in projected.nodes]
+    assert kept == ["%seq[0]", "%seq[1]"]
+    assert [(edge.from_, getattr(edge, "to", None)) for edge in projected.edges] == [
+        ("%seq[0]", "%seq[1]")
+    ]
+    assert lowest_ir_version(projected) == "1.0"
+    assert carriers == (
+        ["%seq[0]/%assign[answer]/%seq[0]"] if name == "lcel-assign" else ["%seq[0]"]
+    )
 
 
 def test_the_derived_slot_goldens_carry_one_slot_each() -> None:

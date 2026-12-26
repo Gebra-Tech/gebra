@@ -63,6 +63,10 @@ resolution:
 * ``lcel-tool-bound`` — ``prompt | model.bind(tools=[…])``, the EX-16 admission shape:
   the model node carries a ``config_digest`` whose ``"bound"`` member reflects the tool
   overlay. Golden-gated by substrate version — see :data:`TOOL_BOUND_GATE`.
+* ``lcel-assign``, ``lcel-each``, ``lcel-leaf`` — the three §5.2 tokens of ``ir_version`` 1.2
+  (DEC-40 §3.5, card EX-25), model-free so they hold on every cell: an ``assign`` frame as a
+  chain's first step with a prompt-carrying branch, an ``each`` frame holding a binding, and a
+  bare prompt template as the one-node ``%leaf[0]`` document — ``ir_version`` ``"1.2"`` documents.
 * ``annotations-resolved`` — one builder whose nodes cover the ANNOTATION-API-SPEC §3
   resolution tiers: decorator (with ``deterministic``), sidecar (reads/writes/effects,
   ``idempotent.key``, ``compensation.hook`` — via :data:`RESOLVED_SIDECAR`), tool-carried
@@ -506,6 +510,47 @@ def build_tool_bound() -> Runnable[Any, Any]:
     return prompt | model.bind(tools=[BOOKING_TOOL_SCHEMA])
 
 
+# ── lcel-assign / lcel-each / lcel-leaf (ir_version 1.2 — DEC-40 §3.5; EX-25) ──────────────
+
+
+def _retrieve_context(value: Any) -> Any:
+    return _trip("lcel-assign.retrieve_context")
+
+
+def _answer_prompt() -> ChatPromptTemplate:
+    return ChatPromptTemplate.from_messages(
+        [("system", "Answer from the context: {context}"), ("human", "{question}")]
+    )
+
+
+def build_assign() -> Runnable[Any, Any]:
+    """``RunnablePassthrough.assign(…) | parser`` — the ``assign`` frame as a chain's first step.
+
+    Vector 19's shape, model-free so its bytes hold on every cell: the frame's child ``%seq[0]``
+    keeps the id a 1.1 emitter gave it, and its two branches are ``%seq[0]/%assign[answer]`` — a
+    sequence whose prompt carries its ``prompt_digest`` — and ``%seq[0]/%assign[context]``.
+    """
+    answer_prompt: Runnable[Any, Any] = _answer_prompt()
+    assign: Runnable[Any, Any] = RunnablePassthrough.assign(
+        answer=answer_prompt | StrOutputParser(),
+        context=RunnableLambda(_retrieve_context),
+    )
+    return assign | StrOutputParser()
+
+
+def build_each() -> Runnable[Any, Any]:
+    """``prompt | parser.bind(…).map()`` — the ``each`` frame holding a binding (vector 20's shape,
+    model-free): the binding is ``%seq[1]/%each[0]`` and the parser ``…/%bind[0]``."""
+    answer_prompt: Runnable[Any, Any] = _answer_prompt()
+    return answer_prompt | StrOutputParser().bind(stop=["\n"]).map()
+
+
+def build_leaf() -> Runnable[Any, Any]:
+    """A bare prompt template — the one-node ``%leaf[0]`` document with its ``prompt_digest``
+    (vector 21's shape), refused at the root by every release before 1.2."""
+    return _answer_prompt()
+
+
 # ── annotations-resolved ─────────────────────────────────────────────────────────────────
 
 
@@ -924,6 +969,9 @@ CASES: Final[dict[str, ConformanceCase]] = {
     "compiled-runtime": ConformanceCase(family="compiled", build=build_gated),
     "lcel-composite": ConformanceCase(family="lcel", build=build_composite),
     "lcel-tool-bound": ConformanceCase(family="lcel", build=build_tool_bound, gate=TOOL_BOUND_GATE),
+    "lcel-assign": ConformanceCase(family="lcel", build=build_assign),
+    "lcel-each": ConformanceCase(family="lcel", build=build_each),
+    "lcel-leaf": ConformanceCase(family="lcel", build=build_leaf),
     "annotations-resolved": ConformanceCase(
         family="builder", build=build_resolved, sidecar=RESOLVED_SIDECAR
     ),

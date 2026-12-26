@@ -86,7 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every committed golden, each pinned unchanged. What this release does with the members:
   `gebra.extract()` writes six, `subgraph` (card EX-21) and `managed`, `barriers` and `codomain`
   (card EX-23), both under Changed, and `projection` and `join_key` where an author declares
-  them (card EX-24, above); the validators read two — every `subgraph` level, and a
+  them (card EX-24, above), with the three tokens for an LCEL runnable handed to it itself (card
+  EX-25, under Changed); the validators read two — every `subgraph` level, and a
   `managed` key (card VAL-18, under Changed) — and carry `barriers`, `codomain`, `projection` and
   `join_key` unread.
 - **`gebra.ir.down_project`**, the format-migration down-projection IR-SPEC §8 defines: the
@@ -337,7 +338,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moved is `subject.ir_version`, which admits `"1.2"`: a report over a document stamped `"1.2"` —
   the stamp `gebra.extract()` writes for a workflow that mounts a compiled graph it expands, or
   holds a managed value, an all-of barrier or a router `Literal` hint carried as a `codomain` (cards
-  EX-21 and EX-23, below) — carries it. The report's model has admitted it since the IR 1.2 models
+  EX-21 and EX-23, below) or a declared `join_key` (card EX-24, above), and for an LCEL runnable
+  whose node ids carry an `assign`, `each` or `leaf` segment (card EX-25, below) — carries it. The
+  report's model has admitted it since IR 1.2
   landed (card IR-09) and `gebra verify` has written it since EX-21, under `report_format` `1.4`,
   whose specification typed the member `"1.0"` or `"1.1"`; REPORT-FORMAT-SPEC §1.6 gains the `1.5`
   row, opened late for that reason. Nothing else about a report's schema moves: no member is added,
@@ -357,7 +360,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   extraction note's `detail`, a JSON object the specification leaves open, it meets `reason` where
   `0.2.0` wrote `child_expansion`, and `level` on a record about a mounted graph's level (cards
   EX-21, EX-22 and EX-45, below); and a node id may carry an `assign`, `each` or `leaf` segment,
-  which the IR's grammar admits since IR-09 and no extraction in this build writes. In this build
+  which the IR's grammar admits since IR-09 and `gebra.extract()` writes since EX-25. In this build
   `gebra display --report` refuses a `1.4` report file, naming `1.5` — re-run `gebra verify` to get
   a `1.5` one. The JSON report and CLI goldens are re-stamped, the stamp the only byte that moved in
   each.
@@ -431,6 +434,156 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     is then the pair's residual; until card SD-15 the store counted a managed value an E move and a
     codomain an S move, and refused a barrier (exit 2) with `gebra diff` reporting a stamp-only
     move.
+- **`gebra.extract()` takes nine kinds of LCEL runnable it refused as a whole object, and reads the
+  two that compose inside a chain** (card EX-25; ratified DEC-40 §3.5 — the `ir_version` 1.2 node-id
+  tokens `assign`, `each` and `leaf` — and DEC-51 §3.3, what a read that raises gives there). All of
+  it is about a runnable handed to `gebra.extract()` itself: a chain bound to a node of a graph is
+  one node, as before.
+  - *A bare object.* A bare `RunnablePassthrough`, `RunnablePick` or `RunnableGenerator`, or a bare
+    prompt template, output parser, language model or tool, raised `ExtractionError`
+    (`construct-not-carried`); it now extracts as the one-node document `%leaf[0]`, carrying the
+    contract and the `prompt_digest` or `config_digest` the same object carries as a step of a
+    chain. A passthrough given a function, or a generator, holds an opaque body: where a contract
+    slot takes its default there, it is warned `opaque-lambda` beside the default, as a lambda is —
+    at the root only. A contract declared on a generator's function is not read, there or in a
+    chain, as before; the generator's `opaque-lambda` warning says so, and its `attachment_options`
+    name the sidecar alone, though the default's own text, which it quotes, names the decorator
+    too. The first three classes are taken by exact type, the other four by their base class, read
+    from the object's type and never from the object; an author's subclass of one of those four is
+    a `%leaf[0]` too, unless it also derives from a composite base: it is then named by that kind
+    and warned `lcel-composition-not-stock`. Still refused, with the same error and reason (the
+    message's list of the kinds this build emits now names ten): an object whose `__class__` claims
+    one of these classes, or an assign's or an each's, and whose type is none of them; a retriever,
+    a `RouterRunnable`, and an author's own `Runnable` derived from none of those base classes and
+    no composite one; a subclass of the three exact classes; a `BaseGenerationOutputParser` subclass
+    (it is no `BaseOutputParser`); and a configurable runnable.
+  - *`assign` and `each`.* A `RunnableAssign` — what `RunnablePassthrough.assign(…)` builds, and the
+    last step of the chain `Runnable.assign(…)` builds — is a frame whose children are its mapper's
+    branches by key, `%assign[ctx]`, and a `RunnableEach` — what `.map()` builds — a frame whose one
+    child is the runnable it maps over, `%each[0]`; a prompt or a model inside one now carries its
+    digest, as anywhere else in a chain. As a chain step the frame keeps its id and the ids beneath
+    it are new; bare, it was refused and is now extracted. A bare `each` whose mapped function
+    declares a contract is warned `fragment-root-contract-not-carried`, as a bare binding or retry
+    over one is, though its child carries the contract. A mapper whose class is neither
+    `RunnableParallel` nor the parametrization those constructors build is not read — the frame has
+    no children, warned `lcel-composition-not-stock` — and a subclass of `RunnableAssign`, or an
+    object of the base `RunnableEach` derives from or of another subclass of it, is warned so too,
+    as other composite subclasses are, its composition unread: at the root it is named
+    `%assign[0]` or `%each[0]` where it was refused; inside a chain the warning is new and the
+    document is as it was. That warning's message now says that the fragment walk reads none of the
+    subclass's composition while its contract chain still reads its wrapper members, so the one the
+    other composite subclasses already drew reads the new text; it stands beside the document, and
+    no document's bytes move with it. On the 2.11 and 2.12
+    lines of pydantic the parametrization is one class to a thread, and to a context that does not
+    share pydantic's cache (a copy of one that holds it does), so a stock `assign` built in one
+    thread and extracted in another is declined there (measured on 2.11.0, 2.11.10 and 2.12.5
+    beside the suite; CI installs neither line); at 2.13.4 and the later ones tested it is one for
+    the process.
+  - *A branch key a node id cannot spell.* An empty key, and one that holds a lone surrogate, have
+    no selector: that frame's children are named by index and warned `lcel-map-key-not-carried`, as
+    they are where two keys are one in NFC; the warning's message now names all three cases. A
+    `RunnableParallel` with such a key, at the root or as a chain's step, ended the extraction in
+    `NodeIdError` and extracts so too.
+  - *A compiled graph inside a chain*, under a frame of any kind — a sequence's step, a branch of a
+    parallel, an `assign` or a `RunnableBranch`, a runnable a lambda captures, what an `each`, a
+    retry, a fallback or a binding holds — stays one node, never expanded, and is now disclosed
+    `subgraph-read-as-one-node` (`reached-from-body`, the read named `fragment-walk`) at its id; the
+    disclosure changes no document.
+  - *A read that raises.* What gebra reads of these objects it reads through their own attribute
+    access. Among the reads are a wrapper member (`__wrapped__`, `func`, `afunc`, `coroutine`,
+    `bound`), the `__dict__` or `__class__`, a model's field or its type's `model_fields`, what a
+    tool's `args_schema` answers, the function a lambda holds, its globals and the objects its body
+    names, a contract set by hand, and the keys and container of an `assign`'s mapper where they
+    were set by hand; and every child of every chain is now asked whether it is a compiled graph.
+    Where an author's class answers a read with code of its own, or a type check reaches a hook of
+    an author's class, that code runs, and what comes out of it leaves `gebra.extract()` as it was
+    raised — the author's exception, or the interpreter's or a library's over what the author's code
+    answered — as it already did wherever these reads and checks were made. This is a ruled change
+    to what extraction emits, disclosed by name, and not a correction under the extractor freeze's
+    correction paragraph. A source every release extracts now ends with that exception where it is a
+    chain handed to `gebra.extract()` directly that holds an `assign` whose branch, or an `each`
+    whose mapped object, raises in one of these reads or checks; one of whose children has a type
+    that meets an author's hook on a `Pregel` subclass — its `__subclasshook__`, or its metaclass's
+    `__subclasscheck__` — that answers for the root's type and raises for the child's; or, on
+    pydantic 2.11, one that holds a child no kind names whose type meets a raising hook on an
+    author's `RunnableAssign` or `RunnableEachBase` subclass (measured on 2.11.0 and 2.11.10 beside
+    the suite; CI installs no 2.11). A root every release refuses with the typed
+    `construct-not-carried` ends with the exception instead where one of these reads raises: an
+    `assign` or `each` subclass, an author's subclass of one of the four base classes, a stock leaf
+    whose field holds such an object, an exact `assign`, `each` or passthrough that holds one, and
+    on pydantic 2.11 a root that stays refused whose type meets such a hook. `gebra verify`, with or
+    without `--strict`, and `gebra snapshot` then exit `2` on their crash path, with the traceback
+    and the invitation to report the crash (a `KeyboardInterrupt` exits `130`): for such a chain in
+    place of a verdict or a snapshot, for such a root in place of the refusal's message. Five
+    answers are what they were: an `AttributeError` out of a wrapper member's read is the member's
+    absence; one out of the `__dict__` read is no attached contract (for a pydantic model pydantic
+    then answers with the model's own dictionary, and a contract there is still found); one out of a
+    model field's read is the `model-field-unreadable` warning and no `config_digest`; one out of
+    the type's `model_fields` is a `config_digest` that takes in no field, with no warning; and a
+    tool's `args_schema`, or its model's `model_json_schema()`, that raises an `Exception` is the
+    `annotation-invalid` warning whose rule is `tool-schema-unreadable`.
+  - *A fallback or a binding over a callable, and a contract no declaration made.* Most of these
+    need no class of an author's in the chain. Asked for a wrapper member it lacks, a fallback, a
+    binding or a configurable runnable of langchain-core's looks at the callable that the runnable
+    it holds is made of — its annotations, its signature or its names — and what that raises leaves
+    the extraction, as at every place one was read before; an `AttributeError` alone reads as the
+    member's absence, so the contract of a function whose annotation names a missing attribute is
+    not found at the node of a fallback over it. A fallback (`.with_fallbacks([…])`) over a lambda,
+    a passthrough or a tool evaluates the annotations of its function: a call in one runs, and one
+    that cannot be evaluated ends the extraction in the error its evaluation raises, `NameError` for
+    a name imported under `TYPE_CHECKING`, `SyntaxError` for quoted text that is no Python
+    expression and `TypeError` for a union with a quoted name among them; and on CPython 3.10 one
+    that evaluates, but to a subscripted built-in — a return hint `dict[str, Any]`, `list[str]` or
+    an `Optional` that holds one — ends it in `TypeError` too, raised where langchain-core asks
+    whether the hint names a runnable class. The annotations of a class used as the callable are
+    evaluated too, and so are those of an object whose class annotates a field (from CPython 3.14
+    on, where its module has `from __future__ import annotations`); for such an object that answers
+    no `__globals__`, one held as text, quoted or under that import, that names anything but a
+    built-in ends the extraction in `NameError`; one that answers `__globals__` has its annotations
+    evaluated in the namespace it answers, where a call written in one runs. Before CPython 3.14 a
+    `functools.partial`, an `operator.itemgetter` or another callable object that is no function,
+    method or class and answers no `__annotations__` ends it there in `TypeError`, for whose text
+    the `__repr__` of the object, or of what it holds, is run. A binding (`.bind(…)`,
+    `.with_config(…)`, `.with_types(…)`, `.with_listeners(…)`, or a configurable runnable over one)
+    takes the callable's signature: a built-in whose signature Python cannot give, as in
+    `RunnableLambda(str)` — `dict`, `int` and `max` are others — ends the extraction in
+    `ValueError`, and so does an `itemgetter` on CPython 3.10; and on CPython 3.14 the
+    langchain-core lines tested evaluate a deferred annotation for it in the annotation's own scope,
+    where a call written in it runs — under a fallback too, and at a chain's step and a graph's node
+    as before — and the older two, 1.1.3 and 1.3.3, end it with the same `NameError`. A binding or a
+    configurable runnable made to hold itself, a fallback made its own `runnable`, or two bindings,
+    or a fallback and a binding, made to hold each other, ends the extraction in `RecursionError`,
+    as at a chain's step before. And a `NodeContract` set on a function by hand, or changed by
+    `model_copy(update=…)`, whose value the contract resolution cannot take ends it in the error it
+    ends in wherever a contract is read, among them pydantic's `ValidationError` and
+    `PydanticSerializationError`, `UnicodeEncodeError`, `UnicodeDecodeError` for bytes or a
+    `bytearray` that are not UTF-8, and `RecursionError` for an `args_schema` that holds itself,
+    holds a list that holds itself, or is nested deeply, as measured at 5,000 levels where 50
+    extract (the entry on a declared `args_schema`, card EX-50, has `PydanticSerializationError` and
+    `UnicodeEncodeError`). With one of these in an `assign`'s branch the chain extracted before, the
+    `assign` one node, and `gebra verify` and `gebra snapshot` now exit `2` on it; at a root the
+    error stands where the refusal stood.
+  - *What moves.* A chain handed over that holds an `assign` with a branch, or an `each`,
+    re-extracts to an `ir_version` 1.2 document with a new `graph_version`, which the released
+    `0.2.0` refuses to load (measured on the three goldens below): a format migration, recorded as
+    one and counted nowhere (card SD-15, above) — on four such sources, against the documents
+    `0.2.0` wrote, the newer down-projected to `1.0` is the older byte for byte apart from
+    `ir_version`, and no component moves. A whole object that was refused gets a first document.
+    Every other document an extraction returns is byte for byte what it was — a graph with such a
+    chain bound to a node, a chain whose `assign` or `each` is not read (the warned shapes above),
+    the `lcel-composite` and `lcel-tool-bound` goldens and the drift suite's `lcel-fragment` among
+    them. The validators read the nodes beneath the frame as they read every nested node, so an
+    unedited source can draw a finding it did not: measured, an `assign` branch that declares
+    `deterministic=True` beside a `network` effect draws P-08's `deterministic-llm-seed-unpinned`, a
+    WARNING, and `gebra verify --strict` exits `1` where it exited `0`; and one that declares an
+    `irreversible` effect beside an `idempotent=True` with no key draws P-06's
+    `irreversible-with-keyless-idempotent`, FATAL, and plain `gebra verify` and `gebra snapshot`
+    exit `1` where they exited `0`. A chain that holds none of the new shapes can end in an error
+    where it extracted: where a child's type meets an author's hook that raises for it, as above.
+    Reading the new shapes runs no runnable, generator or graph; it can run code written in an
+    annotation and an author's object's own hooks, as listed (`tests/never_invokes_audit.md`,
+    EX-25's entry). Three conformance goldens are added (`lcel-assign`, `lcel-each`, `lcel-leaf`),
+    and every other golden kept its bytes.
 - **The five validators read a document carrying `ir_version` 1.2 members, level by level** (card
   VAL-18; ratified DEC-39 and DEC-40 — PROPERTY-CATALOG-SPEC §0.3's subgraph-levels, barriers,
   `codomain` and managed-value conventions). Where a node carries a mounted graph's level

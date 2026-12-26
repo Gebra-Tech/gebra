@@ -342,9 +342,10 @@ def test_an_uncompiled_builder_extracts_alike_asked_or_not_and_draws_nothing(
     assert report["paths"][f"builder {name}"] == {"outcome": "equal", "tripwire": [], "ledger": []}
 
 
-#: The bare holders the LCEL path refuses at its boundary, in both arms alike — an ``assign``,
-#: a configurable runnable and an author's own ``Runnable``.
-REFUSED_FRAGMENTS = frozenset({"S-assign", "S-author", "S-configurable"})
+#: The bare holders the LCEL path refuses at its boundary, in both arms alike — a configurable
+#: runnable and an author's own ``Runnable``. (A bare ``assign`` was among them until EX-25: from
+#: ``ir_version`` 1.2 it is the ``assign`` frame, DEC-40 §3.5, and extracts alike in both arms.)
+REFUSED_FRAGMENTS = frozenset({"S-author", "S-configurable"})
 
 
 @pytest.mark.parametrize("name", (*HOLDERS, "S-none"))

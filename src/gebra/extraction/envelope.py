@@ -348,9 +348,10 @@ class ExtractionEnvelope(ExtractionModel):
         disclosures: The extraction disclosures (INTROSPECTION §8, ratified — DEC-36): records
             of a fact about what this complete, conforming document does not contain, from
             the closed vocabulary of :mod:`gebra.extraction.disclosures` — in this build, one
-            ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read or
+            ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read,
             §4.1's discovery — ``get_subgraphs()``, or the order's own read where the order
-            withholds the getter (DEC-44 §3.1) — finds mounting or reaching a compiled subgraph
+            withholds the getter (DEC-44 §3.1) — or, over an LCEL ``Runnable``, the §5 walk
+            (DEC-40 §3.5) finds mounting or reaching a compiled subgraph
             the document carries as that one node, and one graph-scoped
             ``recursion-limit-bound-without-justification`` record when a compiled graph binds
             a recursion limit through ``with_config`` and no surface declares one, so

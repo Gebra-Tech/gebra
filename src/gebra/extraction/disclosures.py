@@ -55,10 +55,14 @@ stock-substrate object — that level's discovery is the order's own read of eac
 ``subgraphs`` instead, made only at a level whose type is ``Pregel`` or ``CompiledStateGraph``
 itself and whose instance dictionary, nodes and their ``subgraphs`` it can read in LangGraph's
 shapes, and named ``node-subgraphs`` in the record, never as the getter (ratified — DEC-44 §3.1);
-at any other level — a user subclass among them — neither read runs.
+at any other level — a user subclass among them — neither read runs. From ``ir_version`` 1.2 a
+third read finds such a node on the one path it runs on, the LCEL fragment path: the §5 walk, which
+meets a compiled graph as a fragment child, under a frame of any kind — a step of a chain, say, or
+a branch of an assign — carried as that child node, never expanded, ``reached-from-body``,
+and named ``fragment-walk`` in the record (DEC-40 §3.5; INTROSPECTION-SPEC §4.1, §8).
 So the set is a **lower bound, never a census**: a subgraph compiled with
-``checkpointer=False`` and reached only from inside a node body is seen by neither read, on the
-compiled-only path every ``checkpointer=False`` child is invisible, and wherever a level's
+``checkpointer=False`` and reached only from inside a node body is seen by none of these reads, on
+the compiled-only path every ``checkpointer=False`` child is invisible, and wherever a level's
 discovery was not made — a top level handed in as a builder offers no getter — so is every
 subgraph there that is not itself a node's bound object. Every record carries the ruled
 lower-bound sentence and the reads made at its own level; a record made where that level's
@@ -88,9 +92,9 @@ use, and nothing is flattened at 1.2.
 
 Nothing here imports langgraph, reads a workflow object, opens a socket, or executes anything
 (WA-07). The reads that find a subgraph live with the paths that own them — the direct-mount read
-in :mod:`gebra.extraction.builder`, ``get_subgraphs()`` in :mod:`gebra.extraction.compiled` — and
-hand this module node ids; the binding read lives in :mod:`gebra.extraction.runtime` and hands
-this module a number.
+in :mod:`gebra.extraction.builder`, ``get_subgraphs()`` in :mod:`gebra.extraction.compiled`, the
+§5 walk in :mod:`gebra.extraction.lcel` — and hand this module node ids; the binding read lives in
+:mod:`gebra.extraction.runtime` and hands this module a number.
 """
 
 from __future__ import annotations
@@ -151,7 +155,8 @@ class UnexpandedReason(str, Enum):
 
     REACHED_FROM_BODY = "reached-from-body"
     """Found by its level's discovery under a node whose bound object is no ``PregelProtocol``
-    instance — inside a node body, a sequence step or a lambda's ``deps`` (DEC-39 §3.4)."""
+    instance — inside a node body, a sequence step or a lambda's ``deps`` (DEC-39 §3.4) — or, from
+    ir 1.2, a ``Pregel`` the §5 walk meets as a fragment child (DEC-40 §3.5)."""
 
     RE_ENTERED = "re-entered"
     """Its builder is already being read, at an enclosing level of this document (§2)."""
@@ -263,7 +268,8 @@ class ExtractionDisclosure(ExtractionModel):
             reads that saw this node — ``direct-mount``, and ``get-subgraphs`` or, where
             INTROSPECTION-SPEC §1 rule 3's order withholds that getter at a level whose type is
             ``Pregel`` or ``CompiledStateGraph`` itself and whose instance dictionary, nodes and
-            their ``subgraphs`` the order can read, ``node-subgraphs``),
+            their ``subgraphs`` the order can read, ``node-subgraphs``; on an LCEL fragment,
+            ``fragment-walk``, the §5 walk — DEC-40 §3.5),
             ``reads_performed`` (the reads this extraction ran, which is what the lower bound
             rests on), ``interior_not_read`` (the child's ``nodes``, ``edges``, ``entry``,
             ``finish`` and ``state``), ``lower_bound`` (the ruled sentence that the set of such
@@ -423,11 +429,26 @@ GET_SUBGRAPHS_READ: Final = "get-subgraphs"
 #: it — never as the getter (ratified — DEC-44 §3.1).
 NODE_SUBGRAPHS_READ: Final = "node-subgraphs"
 
-#: The three reads in the order a record lists them, which is the order §8 names them in.
-SUBGRAPH_READS: Final = (DIRECT_MOUNT_READ, GET_SUBGRAPHS_READ, NODE_SUBGRAPHS_READ)
+#: The §5 walk, which meets a compiled graph as a fragment child (a step of a chain, a branch of a
+#: parallel or an assign, the bound of an each) — the read §8's row gains from ``ir_version`` 1.2
+#: (DEC-40 §3.5), as a record names it.
+FRAGMENT_WALK_READ: Final = "fragment-walk"
+
+#: The four reads in the order a record lists them, which is the order §8 names them in.
+SUBGRAPH_READS: Final = (
+    DIRECT_MOUNT_READ,
+    GET_SUBGRAPHS_READ,
+    NODE_SUBGRAPHS_READ,
+    FRAGMENT_WALK_READ,
+)
 
 #: The two compiled-level reads, either of which a compiled extraction's discovery ran.
 COMPILED_SUBGRAPH_READS: Final = (GET_SUBGRAPHS_READ, NODE_SUBGRAPHS_READ)
+
+#: The reads that find a mount other than the direct-mount read — a level's discovery, or the §5
+#: walk over an LCEL fragment — any one of which a level's :class:`LevelReads` may name as the
+#: read that found its ``discovered`` nodes.
+DISCOVERY_READS: Final = (*COMPILED_SUBGRAPH_READS, FRAGMENT_WALK_READ)
 
 #: What a node read as one node leaves unread, by the IR member names of the graph it mounts.
 INTERIOR_NOT_READ: Final = ("nodes", "edges", "entry", "finish", "state")
@@ -445,6 +466,14 @@ LOWER_BOUND: Final = (
 NO_GETTER_ON_A_BUILDER: Final = (
     "On an uncompiled builder no `get_subgraphs()` read exists, so a subgraph that is not "
     "itself a node's bound object is invisible here whatever its checkpointer."
+)
+
+#: Appended to the message on an LCEL fragment, where the §5 walk is the only read (DEC-40 §3.5).
+FRAGMENT_WALK_UNSEEN: Final = (
+    "On an LCEL fragment the §5 walk is the only read, so a subgraph that is not itself a "
+    "fragment child — one reached only from inside an opaque body, or held where the walk "
+    "reads no composition: a composite it declines, a branch's condition — is invisible here "
+    "whatever its checkpointer."
 )
 
 #: Appended to the message on a compiled graph whose ``get_subgraphs()`` is missing or failed.
@@ -492,9 +521,11 @@ class LevelReads:
     Attributes:
         performed: The reads made at the level, from :data:`SUBGRAPH_READS`: the direct-mount read
             wherever a builder was read, and the level's discovery where it ran — on the
-            compiled-only path that discovery alone.
-        discovered: The full-path ids the level's discovery found carrying a subgraph.
-        discovered_by: The discovery read that found them, or ``None`` where none ran.
+            compiled-only path that discovery alone, on an LCEL fragment the §5 walk alone.
+        discovered: The full-path ids the level's discovery (or the §5 walk) found carrying a
+            subgraph.
+        discovered_by: The read of :data:`DISCOVERY_READS` that found them, or ``None`` where none
+            ran.
         unseen: The sentence naming what a read missing at the level leaves unseen, appended to
             each record's message; ``None`` where nothing is missing beyond the ruled remainder.
     """
@@ -555,9 +586,9 @@ def unexpanded_mount_disclosures(
 
     Raises:
         ValueError: if a level's reads name a read that is not one of :data:`SUBGRAPH_READS`, a
-            discovery that is no compiled-level read or one that did not run, or if a mount only
-            a discovery finds is not among what it found — an emitter's inconsistency, never a
-            property of the workflow.
+            discovery that is none of :data:`DISCOVERY_READS` (a compiled-level read or the §5 walk)
+            or one that did not run, or if a mount only a discovery finds is not among what it
+            found — an emitter's inconsistency, never a property of the workflow.
     """
     below = {} if children is None else children
     for reads in (top, *below.values()):
@@ -635,12 +666,12 @@ def _check_level_reads(reads: LevelReads) -> None:
         raise ValueError(f"no subgraph read is named {unknown}; the reads are {SUBGRAPH_READS}")
     if reads.discovered_by is None:
         if reads.discovered:
-            raise ValueError("nodes are attributed to no compiled-level read")
+            raise ValueError("nodes are attributed to no compiled-level read and to no §5 walk")
         return
-    if reads.discovered_by not in COMPILED_SUBGRAPH_READS:
+    if reads.discovered_by not in DISCOVERY_READS:
         raise ValueError(
-            f"{reads.discovered_by!r} is not a compiled-level read; those are "
-            f"{COMPILED_SUBGRAPH_READS}"
+            f"{reads.discovered_by!r} is not a compiled-level read or the §5 walk; those are "
+            f"{DISCOVERY_READS}"
         )
     if reads.discovered_by not in reads.performed:
         raise ValueError(

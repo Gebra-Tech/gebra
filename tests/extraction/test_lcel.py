@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
-from langchain_core.runnables import Runnable, RunnableLambda
+from langchain_core.runnables import Runnable, RunnableLambda, RunnablePassthrough
 
 import gebra
 from gebra.annotations.contract import NodeContract
@@ -113,35 +113,30 @@ def test_every_case_extracts_to_its_declared_ir(name: str) -> None:
     assert envelope.ir.finish == case.finish
     assert edges_of(envelope) == case.edges
     assert constructs(envelope) == case.constructs
+    assert tuple(disclosure.node for disclosure in envelope.disclosures) == case.disclosed
 
 
-#: The three §5.2 tokens the 1.2 event added (DEC-40 §3.5). The grammar admits them from
-#: IR-09, so a document may carry them; no extraction path emits them until EX-25 lands their
-#: ``FragmentKind`` members, ``FRAGMENT_CLASSES`` rows and coverage cases — the window PD-069
-#: §6 rules, in which the equality pins below relax to exactly this difference. When EX-25
-#: lands, this set empties and the three pins are equalities again.
-TOKENS_AWAITING_EXTRACTION: frozenset[str] = frozenset({"assign", "each", "leaf"})
-
-#: The tokens this build's extraction emits.
-EMITTED_KINDS: frozenset[str] = SYNTHETIC_KINDS - TOKENS_AWAITING_EXTRACTION
+#: The tokens this build's extraction emits: since EX-25 the whole closed IR-SPEC §5.2 vocabulary.
+#: IR-09 admitted ``assign``, ``each`` and ``leaf`` to the grammar ahead of their extraction — the
+#: window PD-069 §6 ruled, during which the pins below relaxed to exactly that difference — and
+#: EX-25 closed it, so the pins are equalities again.
+EMITTED_KINDS: frozenset[str] = SYNTHETIC_KINDS
 
 
 def test_the_case_table_covers_every_kind_in_the_closed_vocabulary() -> None:
-    """Every emitted §5.2 token has a case — an equality, so the table cannot shrink quietly.
+    """Every §5.2 token has a case — an equality, so the table cannot shrink quietly.
 
     IR-SPEC §5.2 fixes the vocabulary and IR-SPEC §8 makes adding a token a minor-version
     change, so "the tokens this build emits" and "the tokens the spec defines" are the same set
-    by construction — except for the window between IR-09 (the grammar admits the three 1.2
-    tokens) and EX-25 (extraction emits them), which is pinned exactly rather than left open:
-    the difference is :data:`TOKENS_AWAITING_EXTRACTION` and nothing else.
+    by construction: every token has a :class:`FragmentKind` member, a :data:`FRAGMENT_CLASSES`
+    row and a coverage case (PD-069 §6), the ten of ``ir_version`` 1.2 (DEC-40 §3.5).
     """
     covered = {kind for kind, cases in sl.KIND_COVERAGE.items() if cases}
 
-    assert covered == EMITTED_KINDS
-    assert {kind.value for kind in FragmentKind} == EMITTED_KINDS
-    assert {kind.value for kind, _ in FRAGMENT_CLASSES} == EMITTED_KINDS
-    assert SYNTHETIC_KINDS - EMITTED_KINDS == TOKENS_AWAITING_EXTRACTION
-    assert TOKENS_AWAITING_EXTRACTION <= SYNTHETIC_KINDS
+    assert covered == SYNTHETIC_KINDS
+    assert {kind.value for kind in FragmentKind} == SYNTHETIC_KINDS
+    assert {kind.value for kind, _ in FRAGMENT_CLASSES} == SYNTHETIC_KINDS
+    assert len(SYNTHETIC_KINDS) == 10
 
 
 @pytest.mark.parametrize("kind", sorted(EMITTED_KINDS))
@@ -454,21 +449,56 @@ def test_the_degenerate_one_fragment_case_is_one_node() -> None:
     assert envelope.ir.finish == "%lambda[0]"
 
 
-def test_a_runnable_no_synthetic_kind_names_is_refused_at_the_boundary() -> None:
+def test_a_bare_passthrough_extracts_as_the_one_leaf_node() -> None:
+    """The refusal pin of 1.0/1.1 output, inverted (DEC-40 §3.5; EX-25).
+
+    Until EX-25 a bare ``RunnablePassthrough`` was refused here, the closed vocabulary admitting no
+    id for it (DEC-20). From ``ir_version`` 1.2 the ``leaf`` token names it: the one-node document
+    ``%leaf[0]``, entry and finish alike, stamped ``"1.2"`` — a first document, never a pair
+    (IR-SPEC §5.3).
+    """
+    envelope = gebra.extract(RunnablePassthrough())
+
+    assert [node.id for node in envelope.ir.nodes] == ["%leaf[0]"]
+    assert envelope.ir.entry == envelope.ir.finish == "%leaf[0]"
+    assert envelope.ir.ir_version == "1.2"
+    assert envelope.disclosures == ()
+
+
+@pytest.mark.parametrize("name", sorted(sl.REFUSED_FRAGMENTS))
+def test_a_runnable_no_synthetic_kind_names_is_refused_at_the_boundary(name: str) -> None:
     """§2: "never a silent partial IR" — and no build invents a token.
 
-    A stock runnable that composes nothing and that no token this build emits names has no node
-    id here. IR-SPEC §5.2 gained ``leaf`` at 1.2 (DEC-40), which names exactly this root, but no
-    extraction path in this build emits it — the grammar admits the token, the walk does not
-    write it — so this is still §2's own boundary posture for an object with no extractable
-    content, and the refusal names the type as §2 requires.
+    A runnable that composes nothing the walk reads, that no token names and that no ``leaf``
+    category admits has no node id here: an author's own ``Runnable`` subclass of no composite
+    base, a subclass of an exact-type leaf category, a ``BaseGenerationOutputParser`` (outside
+    ``BaseOutputParser`` — the exclusion DEC-40 §3.11 records) and a configurable runnable. A
+    ``leaf`` would assert that nothing was composed, which extraction cannot say of a class it
+    does not know (DEC-40 §3.5), so this is still §2's own boundary posture, with the reason
+    ``construct-not-carried``, the family and the class named as §2 requires — and the message of
+    1.0/1.1 output.
     """
+    runnable = sl.REFUSED_FRAGMENTS[name]()
+
+    with pytest.raises(ExtractionError) as caught:
+        gebra.extract(runnable)
+
+    assert caught.value.reason is ExtractionErrorReason.CONSTRUCT_NOT_CARRIED
+    assert caught.value.family is ObjectFamily.LCEL
+    assert caught.value.object_type == f"{type(runnable).__module__.partition('.')[0]}:" + (
+        type(runnable).__qualname__
+    )
+    assert "composes nothing this build's LCEL walk can name" in str(caught.value)
+    assert "none of those names this object" in str(caught.value)
+
+
+def test_the_author_runnable_refusal_names_its_class() -> None:
+    """The pin the passthrough's refusal held, moved to a class still refused (EX-25)."""
     with pytest.raises(ExtractionError) as caught:
         gebra.extract(sl.build_unnameable())
 
     assert caught.value.reason is ExtractionErrorReason.CONSTRUCT_NOT_CARRIED
-    assert caught.value.family is ObjectFamily.LCEL
-    assert caught.value.object_type == "langchain_core:RunnablePassthrough"
+    assert caught.value.object_type == "tests:UnnameableRunnable"
 
 
 def test_such_a_runnable_is_still_extractable_as_a_fragment_child() -> None:
@@ -1033,6 +1063,7 @@ import gebra
 from gebra.extraction import ExtractionError
 from langchain_core.runnables import graph as lc_graph
 from langgraph.graph.state import StateGraph
+from tests.sample_workflows import sentinel_graph
 from tests.sample_workflows import sentinel_lcel as sl
 from tests.sample_workflows.sentinel_graph import SentinelExecutedError
 
@@ -1056,7 +1087,9 @@ lc_graph.uuid4 = _record("langchain_core.runnables.graph.uuid4")
 # `RunnablePassthrough` is in three fixtures, so an arm list built from FRAGMENT_CLASSES alone
 # would leave live implementations of `invoke` and `get_graph` untouched.
 armed = []
-for runnable in (*cases.values(), *refused.values()):
+# The builderless `Pregel` two cases hold as a fragment child is no case root, so its classes are
+# armed by name here: a compiled graph met by the walk is one node, never run (DEC-40 §3.5).
+for runnable in (*cases.values(), *refused.values(), sl.SENTINEL_PREGEL):
     for cls in type(runnable).__mro__:
         for method in ("invoke", "ainvoke", "stream", "astream", "batch", "abatch", "get_graph"):
             if method in vars(cls) and not getattr(vars(cls)[method], "_wa07", False):
@@ -1084,6 +1117,8 @@ for name, runnable in refused.items():
 
 assert (extracted, boundary) == (%d, %d), (extracted, boundary)
 assert sl.TRIPPED == [], sl.TRIPPED
+# What a body raises records here as it is built, whether or not something swallows it.
+assert sentinel_graph.TRIPPED == [], sentinel_graph.TRIPPED
 assert sl.PROBED == ["ProbedLambdaSubclass.func"], sl.PROBED
 """
 
@@ -1133,7 +1168,21 @@ def test_lcel_extraction_invokes_nothing_and_draws_nothing() -> None:
     [
         ("sl.build_sentinel_lambda().invoke('x')\n", "RunnableLambda.invoke was reached"),
         ("sl.build_sentinel_sequence().get_graph()\n", "RunnableSequence.get_graph was reached"),
-        ("sl.build_unnameable().invoke('x')\n", "RunnablePassthrough.invoke was reached"),
+        ("sl.RunnablePassthrough().invoke('x')\n", "RunnablePassthrough.invoke was reached"),
+        ("sl.build_unnameable().invoke('x')\n", "UnnameableRunnable.invoke was reached"),
+        (
+            "sl.FRAGMENT_CASES['leaf-generator'].build().invoke('x')\n",
+            "RunnableGenerator.invoke was reached",
+        ),
+        (
+            "sl.FRAGMENT_CASES['each-subclass'].build().bound.invoke('x')\n",
+            "RunnableLambda.invoke was reached",
+        ),
+        (
+            "sl.FRAGMENT_CASES['each-subclass'].build().invoke(['x'])\n",
+            "RunnableEachBase.invoke was reached",
+        ),
+        ("sl.SENTINEL_PREGEL.invoke({'question': 'x'})\n", "Pregel.invoke was reached"),
         (
             "from langchain_core.runnables.graph import Graph\nGraph().next_id()\n",
             "langchain_core.runnables.graph.uuid4 was reached",
@@ -1148,6 +1197,11 @@ def test_lcel_extraction_invokes_nothing_and_draws_nothing() -> None:
         "invoke",
         "get_graph",
         "passthrough-invoke",
+        "unnameable-invoke",
+        "generator-invoke",
+        "each-subclass-bound-invoke",
+        "each-subclass-invoke",
+        "pregel-invoke",
         "drawing-id",
         "compile",
         "socket",
@@ -1159,9 +1213,11 @@ def test_lcel_extraction_invokes_nothing_and_draws_nothing() -> None:
 def test_each_raiser_is_armed(probe: str, expected: str) -> None:
     """A tripwire nobody trips proves nothing — so every raiser gets its own control.
 
-    All eight, not a sample: this child is an independent copy of the guard prologue, so a
+    All of them, not a sample: this child is an independent copy of the guard prologue, so a
     copy-paste slip that dropped one line would leave that raiser unarmed and the claim it
-    carries silently vacuous, with everything still green. The controls run *after* the child's
+    carries silently vacuous, with everything still green — the entry points of the shapes
+    EX-25 added among them (a passthrough, an author's runnable, a generator, an each subclass
+    and what it holds, the compiled graph a fragment holds). The controls run *after* the child's
     own assertions, so each one proves the raiser was live at the end of the very run that made
     the claim.
     """
@@ -1186,6 +1242,21 @@ def test_a_swallowed_trip_is_still_visible() -> None:
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "['getaddrinfo']", result.stdout
     assert "WA07-TRIP" in result.stderr
+
+
+def test_a_generator_advanced_and_swallowed_is_on_the_childs_ledger() -> None:
+    """The same of a body. A generator's is no ``Runnable`` entry point, so no raiser stands on it:
+    what shows that the child advanced none is the ledger its error records in, which the child
+    reads after the extractions. Advanced by hand there, its error swallowed, it is on it."""
+    swallow = (
+        "\ntry:\n    next(sl.generate_fragment(iter(())))\nexcept Exception:\n    pass\n"
+        "print(sentinel_graph.TRIPPED)\n"
+    )
+
+    result = _run_guarded(swallow)
+
+    assert result.returncode == 0, result.stderr
+    assert "extraction must never run a generator" in result.stdout
 
 
 def test_the_tripwire_covers_the_shapes_this_path_handles() -> None:
@@ -1221,8 +1292,12 @@ def test_the_fragment_fixtures_are_armed() -> None:
         with pytest.raises(SentinelExecutedError):
             step("anything")
         checked += 1
+    # A generator function's body runs only when the generator is advanced (EX-25's leaf).
+    with pytest.raises(SentinelExecutedError):
+        next(sl.generate_fragment(iter(("anything",))))
+    checked += 1
 
-    assert checked == 9
+    assert checked == 10
     # `recursive_step` is armed *before* it reaches the chain it closes over, which is what
     # lets it be called here at all: invoking the chain itself would recur without bound, and
     # a fixture that can only be checked by hanging the suite is not checked.

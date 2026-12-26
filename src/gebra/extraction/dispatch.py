@@ -267,9 +267,10 @@ def extract(
     Returns:
         The :class:`~gebra.extraction.envelope.ExtractionEnvelope`: the core IR, its
         provenance, the structured warnings and the disclosures — one
-        ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read or §4.1's
+        ``subgraph-read-as-one-node`` record per node that the §3 direct-mount read, §4.1's
         discovery — ``get_subgraphs()``, or the order's own read where INTROSPECTION-SPEC §1 rule
-        3's order withholds the getter (DEC-44 §3.1) — finds mounting or reaching a compiled
+        3's order withholds the getter (DEC-44 §3.1) — or, over an LCEL ``Runnable``, the §5 walk
+        (DEC-40 §3.5) finds mounting or reaching a compiled
         subgraph the document carries as that one node, a set that is a lower bound and never a
         census (INTROSPECTION-SPEC §8; DEC-36); one
         ``recursion-limit-bound-without-justification`` record per level that binds a limit no

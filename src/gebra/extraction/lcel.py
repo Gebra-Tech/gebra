@@ -36,16 +36,34 @@ edge-inheritance rule and a child edge points at the child node whatever that ch
 extraction of the whole object as a degenerate one-fragment topology". A runnable with no
 readable children has no containing composite, so it stands as the sole member of its own
 kind's frame and takes selector ``0`` — a bare ``RunnableLambda`` extracts to the single node
-``%lambda[0]``. A runnable that no kind this build emits (:class:`FragmentKind`) names and
+``%lambda[0]``. From ``ir_version`` 1.2 (ratified — DEC-40 §3.5, which discharged DEC-20's
+register) a root that composes nothing the walk reads and is one of the seven admitted leaf
+categories — a bare ``RunnablePassthrough``, ``RunnablePick`` or ``RunnableGenerator`` (exact
+type), or a prompt template, output parser, language model or tool (a base found by identity on
+the unbound MRO of its type, :func:`gebra.extraction.stock.is_leaf`) — is the one-node document
+``%leaf[0]``. Any other runnable that no kind this build emits (:class:`FragmentKind`) names and
 that composes nothing the walk reads has no segment this build can write, and is refused at the
 object boundary rather than given an invented one: a token and the classes it admits are a
-decision record's, never the walk's improvisation (IR-SPEC §8). §2's family-3 row and error
-posture state that refusal for 1.0/1.1 output (ratified — DEC-20, 2026-08-03); DEC-40 §3.5
-discharged DEC-20's register at ``ir_version`` 1.2 with the ``assign``, ``each`` and ``leaf``
-tokens, which the node-id grammar admits and no extraction path in this build emits. This only
-ever reaches the
-whole-object case — a leaf *inside* a frame is named by its frame, so any runnable at all can be
-a fragment child.
+decision record's, never the walk's improvisation (IR-SPEC §8; §2's family-3 row and error
+posture, DEC-20 and DEC-40). This only ever reaches the whole-object case — a leaf *inside* a
+frame is named by its frame, so any runnable at all can be a fragment child, and no child id
+changes at 1.2.
+
+**The two 1.2 frames.** ``assign`` reads a ``RunnableAssign``'s ``mapper`` as a ``map`` frame
+reads its branches (source-key selectors, with the same fallback to indices), the mapper admitted
+by class identity alone (:func:`gebra.extraction.stock.is_assign_mapper`); ``each`` reads a
+``RunnableEach``'s one ``bound`` at index 0, as a binding is read. Both by exact type; a subclass
+of ``RunnableAssign`` or ``RunnableEachBase`` is named by its base kind and warned, as every
+composite subclass is (DEC-40 §3.5; INTROSPECTION-SPEC §5 rule 3).
+
+**A compiled graph met as a fragment child**, under a frame of any kind — a step of a chain, say, or
+a branch of an assign — is one node named by its frame and never expanded (the §3 (iv)
+direct-mount read is a ``StateNodeSpec.runnable`` read this walk does not perform). It is found by
+the concrete-class ``isinstance`` against ``langgraph.pregel.Pregel``, which reads the child's
+``__class__``, and nothing more of it is read for the purpose; from ``ir_version`` 1.2 it is
+disclosed ``subgraph-read-as-one-node`` with reason ``reached-from-body``, once per mount at the
+fragment child's id, the §5 walk named as the read that saw it (INTROSPECTION-SPEC §4.1, §8;
+DEC-40 §3.5) — the family-3 path's first disclosure.
 
 **Never-invokes, and the one hazard this path has.** Composition is read from attributes and
 ``isinstance`` checks (§1 rule 3); ``get_graph()`` is never called here, so the fresh
@@ -64,9 +82,10 @@ which is a fact about that object rather than about this build, so it does not o
 
 The same posture covers the composites: a kind is recognised by **exact type**, so the
 *composition* members — ``first``/``middle``/``last``, ``steps__``, ``branches``/``default``,
-``deps``, ``runnable``/``fallbacks``, ``bound`` — are read only off the stock classes, and a
-subclass that overrode one is kept opaque and warned instead. One set of subclasses is named and
-admitted: the stock langchain-core ``RunnableBinding`` subclasses A1-D21 enumerates
+``deps``, ``runnable``/``fallbacks``, ``bound``, and from 1.2 an assign's ``mapper`` — are read
+only off the stock classes (a mapper's ``steps__`` only off a mapper its class identity admits),
+and a subclass that overrode one is kept opaque and warned instead. One set of subclasses is
+named and admitted: the stock langchain-core ``RunnableBinding`` subclasses A1-D21 enumerates
 (``_ChatModelBinding`` at the pin), which INTROSPECTION §7.4 (a) as amended by DEC-21 admits *by
 exact type* so that a tool-bound chat model is reached at all —
 :mod:`gebra.extraction.stock` is that enumeration and the reasoning behind it. Everything
@@ -101,9 +120,17 @@ from langchain_core.runnables import (
     RunnableParallel,
     RunnableSequence,
 )
-from langchain_core.runnables.base import RunnableBinding, RunnableBindingBase
+from langchain_core.runnables.base import (
+    RunnableBinding,
+    RunnableBindingBase,
+    RunnableEach,
+    RunnableEachBase,
+    RunnableGenerator,
+)
 from langchain_core.runnables.fallbacks import RunnableWithFallbacks
+from langchain_core.runnables.passthrough import RunnableAssign, RunnablePassthrough
 from langchain_core.runnables.retry import RunnableRetry
+from langgraph.pregel import Pregel
 
 from gebra.annotations.inference import SourceCache, read_node_source
 from gebra.annotations.sidecar import SidecarReading
@@ -111,12 +138,21 @@ from gebra.annotations.slots import SlotGrade
 from gebra.extraction.base import ObjectFamily, stamped, type_identity
 from gebra.extraction.contracts import resolve_node, settle_projection, walk
 from gebra.extraction.digests import NodeDigests, digests_for
+from gebra.extraction.disclosures import (
+    FRAGMENT_WALK_READ,
+    FRAGMENT_WALK_UNSEEN,
+    ExtractionDisclosure,
+    LevelReads,
+    UnexpandedMount,
+    UnexpandedReason,
+    unexpanded_mount_disclosures,
+)
 from gebra.extraction.envelope import ExtractedFrom, ExtractionEnvelope
 from gebra.extraction.errors import ExtractionError, ExtractionErrorReason
 from gebra.extraction.sidecar import sidecar_warnings, unknown_node_warnings
-from gebra.extraction.stock import is_binding
+from gebra.extraction.stock import LEAF_EXACT_CLASSES, is_assign_mapper, is_binding, is_leaf
 from gebra.extraction.warnings import ExtractionWarning, ExtractionWarningCode
-from gebra.ir.identity import join_node_id, synthetic_segment
+from gebra.ir.identity import NodeIdError, join_node_id, synthetic_segment
 from gebra.ir.models import Annotations, Node, NormalEdge, WorkflowIR
 
 if TYPE_CHECKING:
@@ -137,12 +173,12 @@ __all__ = [
 class FragmentKind(str, Enum):
     """The synthetic kinds this build's LCEL walk emits, as LCEL composition classes (§5.2).
 
-    The seven tokens of the 1.0 vocabulary. IR-SPEC §5.2 has ten from ``ir_version`` 1.2 —
-    ``assign``, ``each`` and ``leaf`` were added by DEC-40, and the node-id grammar admits all ten
-    (:data:`~gebra.ir.identity.SYNTHETIC_KINDS`) — but no extraction path in this build emits the
-    three, so this enum is the emitted subset of the vocabulary, not the whole of it; adding a
-    member is still a decision-record matter (IR-SPEC §8). Each member names the *composite*
-    whose children the token indexes — :data:`FRAGMENT_CLASSES` is that correspondence, and
+    The ten tokens of the ``ir_version`` 1.2 vocabulary, which is the whole of IR-SPEC §5.2
+    (:data:`~gebra.ir.identity.SYNTHETIC_KINDS`): the seven of 1.0, and ``assign``, ``each`` and
+    ``leaf``, which DEC-40 §3.5 added and from which a document requires ``"1.2"``. Adding a
+    member is a decision-record matter (IR-SPEC §8). Nine members name the *composite* whose
+    children the token indexes; ``leaf`` names a root that composes nothing the walk reads, and
+    names nothing inside a frame — :data:`FRAGMENT_CLASSES` is the correspondence, and
     :func:`kind_of` is the lookup.
     """
 
@@ -160,6 +196,14 @@ class FragmentKind(str, Enum):
     """``RunnableWithFallbacks`` — the primary runnable, then its alternatives."""
     BIND = "bind"
     """``RunnableBinding`` — the single runnable a ``.bind()``/``.with_config()`` wraps."""
+    ASSIGN = "assign"
+    """``RunnableAssign`` — the branches of its ``mapper``, keyed by source key (ir 1.2, DEC-40)."""
+    EACH = "each"
+    """``RunnableEach`` — the single runnable it maps over, its ``bound`` (ir 1.2, DEC-40)."""
+    LEAF = "leaf"
+    """A root that composes nothing the walk reads — ``%leaf[0]``, at the root only (ir 1.2,
+    DEC-40): an exact ``RunnablePassthrough``, ``RunnablePick`` or ``RunnableGenerator``, or a
+    prompt template, output parser, language model or tool."""
 
 
 #: kind → the stock langchain-core class it names, in match order.
@@ -167,15 +211,20 @@ class FragmentKind(str, Enum):
 #: **Exact type, not ``isinstance``**, and the order matters for one pair: ``RunnableRetry`` is
 #: a ``RunnableBindingBase`` subclass, so an ``isinstance`` table would have to be read in this
 #: order anyway. Exact matching is also this path's WA-07 gate — a subclass could override
-#: ``steps``/``deps``/``bound`` with a property of its own, and reading it would run user code
-#: inside ``gebra.extract()``. A subclass is therefore kept opaque and warned (§8), which is the
-#: conservative direction: structure is under-reported and said to be, never invented.
+#: ``steps``/``deps``/``bound``/``mapper`` with a property of its own, and reading it would run
+#: user code inside ``gebra.extract()``. A subclass is therefore kept opaque and warned (§8),
+#: which is the conservative direction: structure is under-reported and said to be, never
+#: invented.
 #:
-#: The ``bind`` row has a second, *enumerated* half — :data:`gebra.extraction.stock.
-#: STOCK_BINDING_SUBCLASSES`, which §7.4 (a) as amended by DEC-21 admits by exact type. It is
-#: kept out of this table because this one is the kind → **stock class** correspondence the
-#: ``%kind[selector]`` grammar is written against, one class per token; the admission is a
-#: widening of the gate, not a second class for the token.
+#: One class per composing token. ``leaf`` has three exact-type rows — the three runnables
+#: DEC-40 §3.5 admits by exact type — and a second, *class-membership* half,
+#: :data:`gebra.extraction.stock.LEAF_BASE_CLASSES` (a prompt template, output parser, language
+#: model or tool), which :func:`gebra.extraction.stock.is_leaf` finds on the unbound MRO of the
+#: object's type. The ``bind`` row has a second, *enumerated* half —
+#: :data:`gebra.extraction.stock.STOCK_BINDING_SUBCLASSES`, which §7.4 (a) as amended by DEC-21
+#: admits by exact type. Both are kept out of this table because this one is the kind → **stock
+#: class** correspondence the ``%kind[selector]`` grammar is written against; each admission is a
+#: widening of a gate, not a further class for a token.
 FRAGMENT_CLASSES: Final[tuple[tuple[FragmentKind, type], ...]] = (
     (FragmentKind.SEQ, RunnableSequence),
     (FragmentKind.MAP, RunnableParallel),
@@ -184,6 +233,9 @@ FRAGMENT_CLASSES: Final[tuple[tuple[FragmentKind, type], ...]] = (
     (FragmentKind.RETRY, RunnableRetry),
     (FragmentKind.FALLBACK, RunnableWithFallbacks),
     (FragmentKind.BIND, RunnableBinding),
+    (FragmentKind.ASSIGN, RunnableAssign),
+    (FragmentKind.EACH, RunnableEach),
+    *((FragmentKind.LEAF, stock) for stock in LEAF_EXACT_CLASSES),
 )
 
 #: The base classes that really do hold composition, for the one warning :func:`kind_of`'s
@@ -191,7 +243,9 @@ FRAGMENT_CLASSES: Final[tuple[tuple[FragmentKind, type], ...]] = (
 #: children this path declines to read, and saying so is the difference between "no
 #: composition" and "composition not read". ``RunnableBindingBase`` rather than
 #: ``RunnableBinding`` because it is the base every wrapper of that family shares — a
-#: ``RunnableWithMessageHistory`` holds a ``bound`` exactly as a ``.bind()`` result does.
+#: ``RunnableWithMessageHistory`` holds a ``bound`` exactly as a ``.bind()`` result does — and
+#: ``RunnableEachBase`` rather than ``RunnableEach`` for the same reason (DEC-40 §3.5's two
+#: composite-base rows; INTROSPECTION-SPEC §5 rule 3).
 _COMPOSITE_BASES: Final[tuple[tuple[FragmentKind, type], ...]] = (
     (FragmentKind.SEQ, RunnableSequence),
     (FragmentKind.MAP, RunnableParallel),
@@ -200,7 +254,13 @@ _COMPOSITE_BASES: Final[tuple[tuple[FragmentKind, type], ...]] = (
     (FragmentKind.RETRY, RunnableRetry),
     (FragmentKind.FALLBACK, RunnableWithFallbacks),
     (FragmentKind.BIND, RunnableBindingBase),
+    (FragmentKind.ASSIGN, RunnableAssign),
+    (FragmentKind.EACH, RunnableEachBase),
 )
+
+#: The two composing kinds ``ir_version`` 1.2 adds, whose base an object answers to only by its
+#: own type — see :func:`_is_a_subclass`.
+_BASES_BY_TYPE_ALONE: Final = frozenset({FragmentKind.ASSIGN, FragmentKind.EACH})
 
 #: How deep the §5 walk descends before it stops and says so. A bound rather than a policy: a
 #: composition this deep is either generated or cyclic in a way the identity guard of §2's
@@ -218,21 +278,52 @@ _STOCK_ROOTS: Final[frozenset[str]] = frozenset({"langchain_core", "langgraph", 
 def kind_of(runnable: object) -> FragmentKind | None:
     """The §5.2 kind ``runnable`` names, or ``None`` when no kind this build emits does.
 
-    "This build emits" is :class:`FragmentKind` — seven of the ten §5.2 tokens; an exact
-    ``RunnableAssign``, an exact ``RunnableEach`` and a bare ``RunnablePassthrough``, which the 1.2
-    tokens ``assign``, ``each`` and ``leaf`` name (DEC-40 §3.5), answer ``None`` here.
-
     Exact-type matching — see :data:`FRAGMENT_CLASSES` for why that is the never-invokes gate
-    and not merely a lookup strategy — over the seven stock classes **and** the enumerated stock
-    ``RunnableBinding`` subclasses of :mod:`gebra.extraction.stock`, which §7.4 (a) as amended by
-    DEC-21 admits by exact type so that a model inside ``model.bind(tools=…)`` is reached.
-    ``is`` throughout: a subclass of an admitted class is not admitted.
+    and not merely a lookup strategy — over the stock classes of the nine composing kinds and the
+    three exact-type ``leaf`` categories, **and** the enumerated stock ``RunnableBinding``
+    subclasses of :mod:`gebra.extraction.stock`, which §7.4 (a) as amended by DEC-21 admits by
+    exact type so that a model inside ``model.bind(tools=…)`` is reached; then the four
+    class-membership ``leaf`` categories, a prompt template, output parser, language model or tool
+    found by identity on the unbound MRO of the object's type (DEC-40 §3.5;
+    :func:`gebra.extraction.stock.is_leaf`). ``is`` throughout, and the object is read only
+    through the built-in ``type(runnable)``: a subclass of an exact-type class is not admitted,
+    and an object whose ``__class__`` claims a class its type does not have is not either.
+
+    ``leaf`` names a root alone (``%leaf[0]``); a leaf inside a frame is named by its frame, and
+    this answer only tells the walk that there is nothing beneath it to read. A class with a
+    composite base on its MRO answers ``None`` whatever leaf base it also has: it holds
+    composition this path declines to read, so it is named by its base kind and warned, as every
+    composite subclass is (DEC-40 §3.5: "as today").
     """
     holder = type(runnable)
     for kind, stock in FRAGMENT_CLASSES:
         if holder is stock:
             return kind
-    return FragmentKind.BIND if is_binding(holder) else None
+    if is_binding(holder):
+        return FragmentKind.BIND
+    if is_leaf(holder) and not _on_a_composite_base(holder):
+        return FragmentKind.LEAF
+    return None
+
+
+#: ``type``'s own ``__mro__`` descriptor — the unbound read :func:`gebra.extraction.stock.is_leaf`
+#: takes, here for the composite bases.
+_MRO: Final = type.__dict__["__mro__"]
+
+
+def _on_a_composite_base(holder: type) -> bool:
+    """Whether a composite base of :data:`_COMPOSITE_BASES` is on ``holder``'s unbound MRO.
+
+    By identity over the tuple the interpreter keeps, so — like the leaf admission it stands
+    beside — it reads nothing of an instance and runs no metaclass hook.
+    """
+    return any(_derives_from(holder, base) for _, base in _COMPOSITE_BASES)
+
+
+def _derives_from(holder: type, base: type) -> bool:
+    """Whether ``base`` is on ``holder``'s unbound MRO, by identity (INTROSPECTION-SPEC §2)."""
+    mro: tuple[type, ...] = _MRO.__get__(holder)
+    return any(klass is base for klass in mro)
 
 
 def extract_lcel_fragment(
@@ -256,12 +347,14 @@ def extract_lcel_fragment(
     Returns:
         The envelope: the core IR, its provenance, and the structured warnings, in source
         order — the sidecar's own file-level findings, then the §5 reading's, then the
-        unmatched-key findings.
+        unmatched-key findings; and the disclosures, one ``subgraph-read-as-one-node`` per
+        compiled graph the walk met as a fragment child (INTROSPECTION-SPEC §4.1, §8; DEC-40
+        §3.5).
 
     Raises:
-        ExtractionError: at the object boundary only (§2) — a runnable that composes nothing
-            and that no ir 1.0 synthetic kind names, or a fragment whose children collide on
-            one node id.
+        ExtractionError: at the object boundary only (§2) — a runnable that composes nothing,
+            that no synthetic kind names and that is none of the seven admitted ``leaf``
+            categories, or a fragment whose children collide on one node id.
     """
     annotations = SidecarReading() if sidecar is None else sidecar
     reading = stitch_fragment(dispatch.workflow, sidecar=annotations)
@@ -278,6 +371,7 @@ def extract_lcel_fragment(
             *reading.warnings,
             *unknown_node_warnings(annotations, (node.id for node in ir.nodes)),
         ),
+        disclosures=reading.disclosures(),
     )
 
 
@@ -316,8 +410,12 @@ def stitch_fragment(
         reading.finish = _tails(runnable, heads)
         _warn_uncarried_root_contract(runnable, reading)
     else:
-        node_id = _degenerate_id(runnable, reading)
-        reading.add(node_id, runnable)
+        node_id, kind = _degenerate_id(runnable, reading)
+        reading.add(
+            node_id,
+            runnable,
+            opaque_body=_opaque_leaf_body(runnable) if kind is FragmentKind.LEAF else None,
+        )
         reading.entry = (node_id,)
         reading.finish = (node_id,)
     return reading
@@ -345,6 +443,8 @@ class FragmentReading:
         edges: The fragment-internal ``normal`` edges — only a sequence frame produces any.
         entry: The frame's head ids; ``finish`` its tail ids (see :func:`_heads`).
         warnings: The §8 records, in emission order.
+        mounts: The ids of the fragment children whose object is a compiled graph — each one
+            node, never expanded, and disclosed (INTROSPECTION-SPEC §4.1, §8; DEC-40 §3.5).
     """
 
     workflow: object
@@ -357,8 +457,16 @@ class FragmentReading:
     finish: tuple[str, ...] = ()
     warnings: list[ExtractionWarning] = field(default_factory=list)
     cache: SourceCache = field(default_factory=SourceCache)
+    mounts: list[str] = field(default_factory=list)
 
-    def add(self, node_id: str, runnable: object, bindings: tuple[object, ...] = ()) -> None:
+    def add(
+        self,
+        node_id: str,
+        runnable: object,
+        bindings: tuple[object, ...] = (),
+        *,
+        opaque_body: _OpaqueBody | None = None,
+    ) -> None:
         """Emit one stitched node: its §3-resolved contract, its §5 rule-5 warning, its digests.
 
         Two ids that collide would silently merge two fragment children into one node — and
@@ -370,6 +478,10 @@ class FragmentReading:
         member out of the wrappers between that node and the composition around it. Every other
         node passes ``()`` and every non-carrier gets no entry at all, so this is where §7.4's
         "computed for exactly the nodes whose own bound object is …" is applied, once.
+
+        ``opaque_body`` is the opaque body a ``%leaf[0]`` root holds — a passthrough's function
+        or a generator's — for the ``opaque-lambda`` record :meth:`_contract` owes it (DEC-40
+        §3.5, §3.11: the root case only); ``None`` for every other node.
         """
         if node_id in self.nodes:
             raise ExtractionError.for_object(
@@ -380,7 +492,7 @@ class FragmentReading:
                 reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
                 family=ObjectFamily.LCEL,
             )
-        self.nodes[node_id] = self._contract(node_id, runnable)
+        self.nodes[node_id] = self._contract(node_id, runnable, opaque_body)
         digests = digests_for(node_id, runnable, bindings=bindings)
         self.warnings.extend(digests.warnings)
         if digests:
@@ -442,7 +554,29 @@ class FragmentReading:
             )
         )
 
-    def _contract(self, node_id: str, runnable: object) -> NodeContract | None:
+    def disclosures(self) -> tuple[ExtractionDisclosure, ...]:
+        """One ``subgraph-read-as-one-node`` record per compiled graph met as a fragment child.
+
+        INTROSPECTION-SPEC §4.1 and §8 (DEC-40 §3.5): such a child is ``reached-from-body`` —
+        the §3 (iv) direct-mount read is a ``StateNodeSpec.runnable`` read this walk does not
+        perform, so the mount has no Full-knowable boundary on this path — once per mount, at the
+        fragment child's id, the §5 walk named as the read that saw it and the read this path
+        made. On this path it is the only read, so the record also says that a graph reached only
+        from inside an opaque body is not seen (:data:`FRAGMENT_WALK_UNSEEN`).
+        """
+        return unexpanded_mount_disclosures(
+            (UnexpandedMount(node, UnexpandedReason.REACHED_FROM_BODY) for node in self.mounts),
+            top=LevelReads(
+                performed=(FRAGMENT_WALK_READ,),
+                discovered=frozenset(self.mounts),
+                discovered_by=FRAGMENT_WALK_READ,
+                unseen=FRAGMENT_WALK_UNSEEN,
+            ),
+        )
+
+    def _contract(
+        self, node_id: str, runnable: object, opaque_body: _OpaqueBody | None = None
+    ) -> NodeContract | None:
         """The node's contract through the §3 chain, plus §5 rule 5's ``opaque-lambda``.
 
         §5 rule 5: "A stitched lambda node MUST carry a decorator or sidecar contract, or
@@ -464,6 +598,14 @@ class FragmentReading:
         §8's "instead" with "**in addition**" and states the reason in terms: both codes name
         the (node, slot) pair, so ANNOTATION §5's declared-grade *iff* stays sound. What was
         the conservative branch is now the conforming one.
+
+        **The root leaf's opaque body** (``opaque_body``; DEC-40 §3.5, §3.11). A ``%leaf[0]``
+        whose object is a passthrough carrying a function or a generator holds an opaque body that
+        is no ``RunnableLambda``, and §8's row reads "a stitched ``RunnableLambda`` (or any node
+        whose write set cannot be inferred)". So the same record is owed there, on the same
+        condition — a slot fell to a default — for the root case only: the same object as a
+        fragment child stays as it is (an unknown leaf child is a later record's).
+        Nothing more is read for it; the contract chain is the one every node gets.
         """
         resolved = resolve_node(
             node_id,
@@ -491,29 +633,62 @@ class FragmentReading:
                 if finding.grade is SlotGrade.DEFAULTED
             )
         )
-        if defaulted and resolved.opaque:
+        if defaulted and (resolved.opaque or opaque_body is not None):
             slots = sorted({slot for finding in defaulted for slot in finding.slots})
+            undeclared, options = _undeclared(node_id, None if resolved.opaque else opaque_body)
             self.warnings.append(
                 ExtractionWarning(
                     code=ExtractionWarningCode.OPAQUE_LAMBDA,
-                    message=(
-                        f"the stitched lambda {node_id!r} declares no contract, so the "
-                        f"conservative D-011 default applies to {slots}"
-                    ),
+                    message=(f"{undeclared}, so the conservative D-011 default applies to {slots}"),
                     node=node_id,
                     detail={
                         "defaults": {
                             slot: finding.message for finding in defaulted for slot in finding.slots
                         },
-                        "attachment_options": (
-                            "declare the contract with @gebra.contract on the wrapped function, "
-                            "or key a gebra.toml [nodes.…] entry by this node id "
-                            "(ANNOTATION-API-SPEC §1/§2)"
-                        ),
+                        "attachment_options": options,
                     },
                 )
             )
         return contract
+
+
+class _OpaqueBody(Enum):
+    """The opaque body a ``%leaf[0]`` root holds (DEC-40 §3.5, §3.11)."""
+
+    PASSTHROUGH = "passthrough"
+    """A ``RunnablePassthrough``'s ``func`` or ``afunc``."""
+    GENERATOR = "generator"
+    """The function a ``RunnableGenerator`` was built over."""
+
+
+def _undeclared(node_id: str, body: _OpaqueBody | None) -> tuple[str, str]:
+    """What an ``opaque-lambda`` record says of its node, and the surfaces it points to (§8).
+
+    §6's walk asks an object for ``func`` and ``afunc``, so a contract declared on a lambda's
+    function or a passthrough's is found, and either surface serves. A generator holds its
+    function in members that walk does not ask for: a contract declared there is not read, at the
+    root or beneath a frame, so the record says that and names the sidecar alone.
+    """
+    if body is _OpaqueBody.GENERATOR:
+        return (
+            f"the node {node_id!r} holds a generator's function, which is not asked for a contract",
+            (
+                "key a gebra.toml [nodes.…] entry by this node id (ANNOTATION-API-SPEC §2); a "
+                "contract declared on a generator's function is not read"
+            ),
+        )
+    subject = (
+        f"the stitched lambda {node_id!r}"
+        if body is None
+        else f"the node {node_id!r}, which holds a passthrough's function,"
+    )
+    return (
+        f"{subject} declares no contract",
+        (
+            "declare the contract with @gebra.contract on the wrapped function, or key a "
+            "gebra.toml [nodes.…] entry by this node id (ANNOTATION-API-SPEC §1/§2)"
+        ),
+    )
 
 
 def _annotations(contract: NodeContract | None, digests: NodeDigests | None) -> Annotations | None:
@@ -581,11 +756,17 @@ def _emit_frame(
     the way down because a model node's ``config_digest`` needs the wrappers *above* it and a
     child never sees its ancestors otherwise. A frame of any other kind resets the chain to
     empty: (c) reads the overlay an invocation would pass straight into the model, and an
-    intervening sequence or parallel is not that.
+    intervening sequence or parallel is not that. An ``each`` resets it by §5 rule 3's own words —
+    it is no ``RunnableBindingBase`` and "contributes nothing to §7.4 (c)'s overlay" — whatever
+    the substrate passes on to the runnable it maps.
     """
     kind = kind_of(runnable)
     if kind is None:
         _warn_foreign_composite(runnable, carrier, reading)
+        return ()
+    if kind is FragmentKind.LEAF:
+        # A leaf composes nothing the walk reads (DEC-40 §3.5): no children, and nothing to say —
+        # the root's own node is the caller's, and a leaf child is named by its frame.
         return ()
     if depth >= _MAX_DEPTH:
         reading.warn_unsupported(
@@ -628,6 +809,14 @@ def _emit_frame(
                 path=(*path, id(child)),
                 bindings=inherited,
             )
+        if isinstance(child, Pregel):
+            # INTROSPECTION-SPEC §4.1, §8 (DEC-40 §3.5): a compiled graph met as a fragment child
+            # is this one node, never expanded — read for what every fragment child is read for
+            # (its contract chain and its digests, in `add`, and its kind) and for no composition
+            # member, its `builder` never — and is disclosed once, at this child's id. The
+            # concrete-class check reads the child's `__class__`, as every `isinstance` on a bound
+            # object does.
+            reading.mounts.append(node_id)
         ids.append(node_id)
 
     if kind is FragmentKind.SEQ:
@@ -657,7 +846,18 @@ def _children(
     A ``RunnableBranch``'s *conditions* are not children: §6 makes a guard "an opaque
     reference", never evaluated and never persisted, and a condition callable is not part of
     the composition the ``%branch[…]`` tokens index.
+
+    From ``ir_version`` 1.2 (DEC-40 §3.5): an ``assign``'s children are its ``mapper``'s branches
+    by the ``map`` rule, the mapper read only when its class identity admits it (the identity half
+    of an assign — its input passed through — is the frame's semantics and no child); an
+    ``each``'s one child is its ``bound``, at index 0, as a binding's is.
     """
+    if kind is FragmentKind.ASSIGN:
+        mapper = getattr(runnable, "mapper", None)
+        if not is_assign_mapper(mapper):
+            _warn_declined_mapper(mapper, carrier, reading)
+            return ()
+        return _map_children(mapper, carrier, reading)
     if kind is FragmentKind.SEQ:
         middle = getattr(runnable, "middle", None)
         steps = (
@@ -682,6 +882,7 @@ def _children(
         primary = getattr(runnable, "runnable", None)
         alternatives = tuple(fallbacks) if isinstance(fallbacks, (list, tuple)) else ()
         return tuple(enumerate((*(() if primary is None else (primary,)), *alternatives)))
+    # `retry`, `bind` and `each`: the one runnable the frame wraps or maps over.
     bound = getattr(runnable, "bound", None)
     return () if bound is None else ((0, bound),)
 
@@ -691,7 +892,7 @@ def _map_children(
     carrier: tuple[str, ...],
     reading: FragmentReading,
 ) -> tuple[tuple[str | int, object], ...]:
-    """``RunnableParallel`` children, keyed by source key where the keys can carry it (§5 r3).
+    """A parallel's children, or an assign mapper's, keyed by source key where the keys can (§5 r3).
 
     Rule 3: children come "in the dict insertion order of its ``.steps`` mapping (the
     source-key selector is **preferred** when keys exist; the same order still fixes indices
@@ -699,31 +900,47 @@ def _map_children(
     carry sends the *whole frame* to indices rather than producing a half-keyed one, which
     keeps a frame's selectors one kind of thing and keeps the choice deterministic.
 
-    Two keys can fail that test. A non-``str`` key has no specified spelling and is never
+    Three keys can fail that test. A non-``str`` key has no specified spelling and is never
     ``str()``-ed here, for the reason ``builder.py`` gives for a ``path_map`` label: the value
     lands inside ``graph_version``, and calling ``__str__`` would run the key's own code (§1).
-    And two keys that differ only below NFC normalize to one segment (IR-SPEC §5.1), which
-    would collide.
+    An empty key, and one that holds a lone surrogate, have no spelling as a selector
+    (:func:`_names_a_segment`). And two keys that differ only below NFC normalize to one segment
+    (IR-SPEC §5.1), which would collide.
     """
     steps = getattr(runnable, "steps__", None)
     if not isinstance(steps, dict):
         return ()
     keys = tuple(steps)
-    usable = all(isinstance(key, str) for key in keys)
+    usable = all(isinstance(key, str) and _names_a_segment(key) for key in keys)
     if usable:
         normalized = [unicodedata.normalize("NFC", key) for key in keys]
         usable = len(set(normalized)) == len(normalized)
     if not usable:
         reading.warn_unsupported(
             "lcel-map-key-not-carried",
-            "a parallel branch key is not a string or collides with another under NFC "
-            "normalization, so this frame's children are keyed by structural index instead "
-            "of by source key",
+            "a branch key is not a string, has no spelling in a node id (it is empty, or holds "
+            "a lone surrogate) or collides with another under NFC normalization, so this frame's "
+            "children are keyed by structural index instead of by source key",
             location={"parent": _location(carrier)},
             ir_partial=False,
         )
         return tuple(enumerate(steps.values()))
     return tuple((key, steps[key]) for key in keys)
+
+
+def _names_a_segment(key: str) -> bool:
+    """Whether IR-SPEC §5.2's grammar can spell ``key`` as a selector.
+
+    Asked of the grammar's own functions rather than listed here. What it refuses is an empty key
+    — a selector is never empty — and one holding a surrogate code point, which is no Unicode
+    scalar value (§5.1); the kind of the segment tried makes no difference to either. A ``str``
+    subclass is escaped through an exact copy of the text it stores, so nothing of its own runs.
+    """
+    try:
+        join_node_id((synthetic_segment(FragmentKind.MAP.value, key),))
+    except NodeIdError:
+        return False
+    return True
 
 
 def _deps(
@@ -799,25 +1016,31 @@ def _tails(runnable: object, children: tuple[str, ...]) -> tuple[str, ...]:
     return children
 
 
-def _degenerate_id(runnable: object, reading: FragmentReading) -> str:
-    """The node id for §2's degenerate one-fragment case.
+def _degenerate_id(runnable: object, reading: FragmentReading) -> tuple[str, FragmentKind]:
+    """The node id for §2's degenerate one-fragment case, and the kind that names it.
 
     §2 dispatches any other ``Runnable`` to "§5: fragment extraction of the whole object as a
     degenerate **one-fragment** topology". With nothing composed there is no containing frame
     to name the object, so it stands as the sole member of its own kind's frame and takes the
     zero-based structural index rule 3 gives an unkeyed sibling: a bare ``RunnableLambda``
-    extracts to ``%lambda[0]``.
+    extracts to ``%lambda[0]``. A root that composes nothing the walk reads and is one of the
+    seven admitted leaf categories is ``%leaf[0]`` (DEC-40 §3.5; INTROSPECTION-SPEC §2 row 3,
+    §5 rule 3) — named by :func:`kind_of`, whose leaf admission reads nothing of the object, and
+    at the family-3 root only: under a rule-4 ``carrier`` the object is no whole-object root.
 
     Raises:
         ExtractionError: when no token this build emits (:class:`FragmentKind`) names the
             object. That is §2's boundary posture applied to the shape it was written for — an
             object with "no extractable content [that] cannot satisfy the IR's ``nodes``
             minItems 1" — and naming it otherwise is not this function's to improvise: a token
-            and the classes it admits are a decision record's (IR-SPEC §8; the 1.2 ``leaf``
-            token of DEC-40 is admitted by the grammar and emitted by no extraction path in this
-            build).
+            and the classes it admits are a decision record's (IR-SPEC §8; DEC-20, and DEC-40,
+            whose ``leaf`` admits seven categories and leaves every other bare runnable — a user
+            ``Runnable`` subclass of no composite base, the configurable family — refused).
     """
-    kind = kind_of(runnable) or _base_kind(runnable)
+    kind = kind_of(runnable)
+    if kind is FragmentKind.LEAF and reading.carrier:
+        kind = None
+    kind = kind or _base_kind(runnable)
     if kind is None:
         raise ExtractionError.for_object(
             reading.workflow,
@@ -828,7 +1051,26 @@ def _degenerate_id(runnable: object, reading: FragmentReading) -> str:
             reason=ExtractionErrorReason.CONSTRUCT_NOT_CARRIED,
             family=ObjectFamily.LCEL,
         )
-    return join_node_id((*reading.carrier, synthetic_segment(kind.value, 0)))
+    return join_node_id((*reading.carrier, synthetic_segment(kind.value, 0))), kind
+
+
+def _opaque_leaf_body(runnable: object) -> _OpaqueBody | None:
+    """The opaque body a ``%leaf[0]`` root holds, or ``None`` (DEC-40 §3.5, §3.11).
+
+    A generator's function always, and a passthrough's ``func`` or ``afunc`` where one is set —
+    each an opaque body, not composition. The two members are asked for on an exact
+    ``RunnablePassthrough`` only (the type by the built-in ``type``), which declares both as
+    pydantic fields, and the contract chain asks every node for the same two. Nothing is read of a
+    generator but its type, and any other leaf holds no such body.
+    """
+    holder = type(runnable)
+    if holder is RunnableGenerator:
+        return _OpaqueBody.GENERATOR
+    if holder is RunnablePassthrough and (
+        getattr(runnable, "func", None) is not None or getattr(runnable, "afunc", None) is not None
+    ):
+        return _OpaqueBody.PASSTHROUGH
+    return None
 
 
 def _base_kind(runnable: object) -> FragmentKind | None:
@@ -841,9 +1083,22 @@ def _base_kind(runnable: object) -> FragmentKind | None:
     already emitted.
     """
     for kind, stock in _COMPOSITE_BASES:
-        if isinstance(runnable, stock):
+        if isinstance(runnable, stock) and _is_a_subclass(runnable, kind, stock):
             return kind
     return None
+
+
+def _is_a_subclass(runnable: object, kind: FragmentKind, stock: type) -> bool:
+    """Whether an ``isinstance`` that named ``stock`` names ``runnable`` by its ``kind``.
+
+    ``isinstance`` takes an object at its ``__class__``'s word, and so an object that claims one of
+    the seven bases ``ir_version`` 1.0 named is named by it, as it was before 1.2. For the two bases
+    1.2 adds the answer stands only where the base is on the unbound MRO of the object's type:
+    INTROSPECTION-SPEC §2 row 3 names a *subclass* of one by its base kind and has every other bare
+    runnable keep the refusal — and what ``isinstance`` makes of a claim is not the same on every
+    pydantic line the package admits.
+    """
+    return kind not in _BASES_BY_TYPE_ALONE or _derives_from(type(runnable), stock)
 
 
 def _warn_uncarried_root_contract(runnable: object, reading: FragmentReading) -> None:
@@ -882,9 +1137,10 @@ def _warn_foreign_composite(
 
     Only a genuine *subclass* is warned. A stock runnable that composes nothing —
     ``RunnablePassthrough``, a chat model, a tool — is a leaf and there is nothing to report
-    about it; a subclass of one of the seven kinds, on the other hand, really does hold
+    about it; a subclass of one of the composite kinds, on the other hand, really does hold
     composition this path declines to read, because reading it would call whatever the subclass
-    put in ``steps``/``deps``/``bound`` (§1 rule 3's list admits no such call).
+    put in ``steps``/``deps``/``bound``/``mapper`` (§1 rule 3's list admits no such call) — from
+    1.2 a subclass of ``RunnableAssign`` or ``RunnableEachBase`` too (DEC-40 §3.5).
 
     The enumerated stock binding subclasses never reach here: :func:`kind_of` admits them, so
     their composition *is* read and there is nothing unread to report (§7.4 (a) as amended by
@@ -892,17 +1148,47 @@ def _warn_foreign_composite(
     discipline intact.
     """
     for kind, stock in _COMPOSITE_BASES:
-        if isinstance(runnable, stock):
+        if isinstance(runnable, stock) and _is_a_subclass(runnable, kind, stock):
+            # What the `each` token admits is `RunnableEach`; its subclasses are found by the base.
+            named = RunnableEach if kind is FragmentKind.EACH else stock
             reading.warn_unsupported(
                 "lcel-composition-not-stock",
                 f"this object is a {type_identity(runnable)} rather than the stock "
-                f"{stock.__qualname__} the {kind.value!r} token names, so its composition is "
-                "not read — a subclass can answer the composition members with code of its "
-                "own, which extraction never runs",
+                f"{named.__qualname__} the {kind.value!r} token names, so its composition is "
+                "not read: the fragment walk reads none of its composition members, which a "
+                "subclass can answer with code of its own (its contract chain still reads its "
+                "wrapper members, such as `bound`, through its own attribute access)",
                 location={"parent": _location(carrier)},
                 ir_partial=True,
             )
             return
+
+
+def _warn_declined_mapper(
+    mapper: object, carrier: tuple[str, ...], reading: FragmentReading
+) -> None:
+    """An ``assign`` whose mapper its class identity does not admit: no children, and said (§8).
+
+    INTROSPECTION-SPEC §5 rule 3 and §8 (DEC-40 §3.5): a mapper that is neither
+    ``RunnableParallel`` nor its stock parametrization ``RunnableParallel[dict[str, Any]]`` — a
+    subclass of either included — is declined and warned ``unsupported-construct``
+    (``lcel-composition-not-stock``): its branches are not read, so the frame has no children.
+    The class is named through :func:`type_identity`, which reads a type through ``type``'s own
+    descriptors; nothing of the mapper is read. The name can be the stock one's: a class is
+    admitted by identity, and a pydantic that keeps one parametrization per context gives a mapper
+    built in another the same name and another class (:func:`is_assign_mapper`).
+    """
+    reading.warn_unsupported(
+        "lcel-composition-not-stock",
+        f"this assign's mapper is a {type_identity(mapper)}, and its class is neither the stock "
+        "RunnableParallel nor the one RunnableParallel[dict[str, Any]] gives where the extraction "
+        "runs — the parametrization RunnablePassthrough.assign() and Runnable.assign() build, "
+        "which pydantic 2.11 and 2.12 keep per thread and context — so its branches are not read: "
+        "a subclass can answer the composition members with code of its own, which extraction "
+        "never runs",
+        location={"parent": _location(carrier)},
+        ir_partial=True,
+    )
 
 
 def _location(carrier: tuple[str, ...]) -> str:

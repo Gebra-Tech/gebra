@@ -179,8 +179,10 @@ which a re-snapshot records once, and where the workflow also holds one of the c
 the F residual of that format migration (the CHANGELOG entry names the documents). `ir_version`
 1.2 is the other kind: a graph mounted as a node, an all-of
 barrier carried on its target node's `barriers`, a managed value (a prebuilt agent's
-`remaining_steps`, for one) carried as a state entry, and a router's `Literal` hint that differs
-from its `path_map`, carried as the edge's `codomain`, are written by this release and by no
+`remaining_steps`, for one) carried as a state entry, a router's `Literal` hint that differs
+from its `path_map`, carried as the edge's `codomain`, and the runnables inside a
+`RunnablePassthrough.assign(…)` or a `.map()` of a chain handed to `gebra.extract()` itself, are
+written by this release and by no
 earlier one, so an unedited workflow holding one re-extracts to a different document. Beside an
 earlier release's snapshot that pair is a **format migration**, and those constructs move no
 counter: where nothing else differs, no counter moves and the re-snapshot is recorded as one (the
@@ -1028,8 +1030,9 @@ records the two `ir_version`s. `gebra diff` between the two names the pair in th
 and exits `0`, with or without `--exit-code`.
 
 What makes that the answer is how such a pair is compared: the newer document is read at the
-older one's `ir_version` first — the mounted graph's level, a barrier, a router's `codomain` and
-a managed state entry are removed, since the older format carried none of them — and only what
+older one's `ir_version` first — the mounted graph's level, a barrier, a router's `codomain`, a
+managed state entry and the nodes whose id carries an `assign` or `each` segment are removed,
+since the older format carried none of them — and only what
 is left is counted. An edit made at a level the older document carried, beside the migration,
 is counted as it always is and the migration is named beside it. An edit made *inside* the
 mounted graph since that earlier snapshot is not reported, because the older document carried

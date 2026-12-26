@@ -33,12 +33,16 @@ from __future__ import annotations
 
 import functools
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core import runnables as lc_runnables
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.output_parsers.base import BaseGenerationOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import (
+    ConfigurableField,
     Runnable,
     RunnableBranch,
     RunnableLambda,
@@ -46,6 +50,9 @@ from langchain_core.runnables import (
     RunnablePassthrough,
     RunnableSequence,
 )
+from langchain_core.runnables.base import RunnableEach, RunnableGenerator
+from langchain_core.runnables.passthrough import RunnableAssign, RunnablePick
+from langchain_core.tools import StructuredTool
 from langgraph.channels.last_value import LastValue
 from langgraph.pregel import NodeBuilder, Pregel
 from langgraph.pregel.protocol import PregelProtocol
@@ -527,13 +534,104 @@ def build_self_referential() -> Runnable[Any, Any]:
     return SELF_REFERENTIAL
 
 
-def build_unnameable() -> Runnable[Any, Any]:
-    """A stock runnable that composes nothing and that no token this build emits names.
+class UnnameableRunnable(Runnable[Any, Any]):
+    """An author's own ``Runnable`` subclass of no composite base — one ``leaf`` does not name.
 
-    IR-SPEC §5.2's 1.2 ``leaf`` token (DEC-40) names it; no extraction path in this build emits
-    that token, so this build refuses it at the root.
+    DEC-40 §3.5: "a token would assert that nothing was composed, which extraction cannot say of a
+    class it does not know", so a whole-object extraction of it keeps the typed refusal.
     """
-    return RunnablePassthrough()
+
+    def invoke(
+        self,
+        input: Any,
+        config: lc_runnables.RunnableConfig | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        raise SentinelExecutedError(
+            "UnnameableRunnable.invoke was called — extraction must never invoke runnables"
+        )
+
+
+def build_unnameable() -> Runnable[Any, Any]:
+    """A runnable that composes nothing, that no token names and that no leaf category admits.
+
+    Since EX-25 a bare ``RunnablePassthrough`` is the ``%leaf[0]`` root DEC-40 §3.5 rules; an
+    author's own ``Runnable`` subclass of no composite base is still refused at the root.
+    """
+    return UnnameableRunnable()
+
+
+def generate_fragment(chunks: Iterator[Any]) -> Iterator[Any]:
+    """A ``RunnableGenerator``'s function — an opaque body, and armed: it raises when run.
+
+    The empty ``yield from`` makes it a generator function (``RunnableGenerator`` takes no other
+    kind) whose first step raises.
+    """
+    yield from ()
+    raise SentinelExecutedError(
+        "LCEL generator 'generate_fragment' was run — extraction must never run a generator"
+    )
+
+
+class GenerationParser(BaseGenerationOutputParser[str]):
+    """A ``BaseGenerationOutputParser`` subclass — outside ``BaseOutputParser``, so no ``leaf``
+    (DEC-40 §3.11: the recorded exclusion EX-25 pins)."""
+
+    def parse_result(self, result: Any, *, partial: bool = False) -> str:
+        raise SentinelExecutedError("GenerationParser.parse_result was called")
+
+
+class PassthroughSubclass(RunnablePassthrough[Any]):
+    """A subclass of an exact-type leaf category — not admitted (DEC-40 §3.5: exact type)."""
+
+
+class AssignSubclass(RunnableAssign):
+    """A ``RunnableAssign`` subclass — a composite base: named ``assign`` by base kind, warned."""
+
+
+class EachSubclass(RunnableEach):  # type: ignore[type-arg]
+    """A ``RunnableEach`` subclass — a composite base: named ``each`` by base kind, warned.
+
+    The two cases that hold one are DEC-40 §4's each tripwire as DEC-51 §3.2 reads it: ``bound`` is
+    a runnable whose body raises if it is ever run. The wrapper walk of ANNOTATION-API-SPEC §6 reads
+    ``bound`` for a contract, as it does of every node; the §5 walk reads no composition of it.
+    """
+
+
+def sentinel_tool() -> StructuredTool:
+    """A tool whose implementation raises — a tool is read, never invoked (§1).
+
+    Not in :data:`FRAGMENT_CASES`: a tool node's ``args_schema`` loads back holding a ``list``
+    where extraction wrote a ``tuple``, so the table's model-equality round trip would fail on it
+    while the canonical bytes agree — measured on the tree as EX-25 found it, with the same tool
+    as a fragment child; the ``leaf`` tests hold it to byte equality instead.
+    """
+    return StructuredTool.from_function(
+        func=render_fragment, name="render_tool", description="Never invoked."
+    )
+
+
+def _sentinel_prompt() -> ChatPromptTemplate:
+    """A prompt template — the ``leaf`` category with a ``prompt_digest`` (§7.4 (a))."""
+    return ChatPromptTemplate.from_messages(
+        [("system", "Summarize {topic}."), ("human", "{topic}")]
+    )
+
+
+def _leaves_inside_a_frame() -> Runnable[Any, Any]:
+    """A passthrough, a parser and a pick as steps of a chain — leaves named by their frame."""
+    steps: list[Runnable[Any, Any]] = [
+        RunnableLambda(summarize_fragment),
+        RunnablePassthrough(),
+        StrOutputParser(),
+        RunnablePick("docs"),
+    ]
+    return RunnableSequence(*steps)
+
+
+def _configurable_passthrough() -> Runnable[Any, Any]:
+    """A configurable runnable — the ``DynamicRunnable`` family, which ``leaf`` does not name."""
+    return RunnablePassthrough().configurable_fields(func=ConfigurableField(id="passthrough_func"))
 
 
 # ── the case table ───────────────────────────────────────────────────────────────────────
@@ -554,6 +652,8 @@ class FragmentCase:
         finish: The expected ``finish``, likewise.
         edges: The expected fragment-internal edges as ``(from, to)`` pairs.
         constructs: The ``unsupported-construct`` slugs this shape must produce.
+        disclosed: The node ids disclosed ``subgraph-read-as-one-node`` — a compiled graph met as
+            a fragment child (INTROSPECTION-SPEC §4.1, §8; DEC-40 §3.5).
     """
 
     kind: str | None
@@ -563,6 +663,7 @@ class FragmentCase:
     finish: str | tuple[str, ...]
     edges: tuple[tuple[str, str], ...] = ()
     constructs: tuple[str, ...] = field(default_factory=tuple)
+    disclosed: tuple[str, ...] = ()
 
 
 #: Every §5 shape this build extracts, each declaring its own expected IR.
@@ -839,18 +940,204 @@ FRAGMENT_CASES: dict[str, FragmentCase] = {
         edges=(("%seq[0]", "%seq[1]"),),
         constructs=("self-referential-composition",),
     ),
+    # ── ir_version 1.2: the `assign`, `each` and `leaf` tokens (DEC-40 §3.5; EX-25) ──────────
+    "assign": FragmentCase(
+        # The root assign is the frame: its mapper's branches are its children by the `map`
+        # rule, source keys as selectors; the identity half is the frame's and no child.
+        kind="assign",
+        build=lambda: RunnablePassthrough.assign(
+            ctx=RunnableLambda(summarize_fragment) | RunnableLambda(render_fragment),
+            raw=RunnableLambda(format_fragment),
+        ),
+        nodes=("%assign[ctx]", "%assign[ctx]/%seq[0]", "%assign[ctx]/%seq[1]", "%assign[raw]"),
+        entry=("%assign[ctx]", "%assign[raw]"),
+        finish=("%assign[ctx]", "%assign[raw]"),
+        edges=(("%assign[ctx]/%seq[0]", "%assign[ctx]/%seq[1]"),),
+    ),
+    "assign-in-chain": FragmentCase(
+        # `Runnable.assign()` returns a sequence whose last step is the assign; the frame's
+        # child keeps the id the 1.1 emitter gave it, and the ids beneath it are new.
+        kind="assign",
+        build=lambda: RunnableLambda(summarize_fragment).assign(
+            extra=RunnableLambda(format_fragment)
+        ),
+        nodes=("%seq[0]", "%seq[1]", "%seq[1]/%assign[extra]"),
+        entry="%seq[0]",
+        finish="%seq[1]",
+        edges=(("%seq[0]", "%seq[1]"),),
+    ),
+    "assign-bare-mapper": FragmentCase(
+        # A mapper of the bare class, which `RunnableAssign(RunnableParallel(...))` builds.
+        kind="assign",
+        build=lambda: RunnableAssign(RunnableParallel(only=RunnableLambda(render_fragment))),
+        nodes=("%assign[only]",),
+        entry="%assign[only]",
+        finish="%assign[only]",
+    ),
+    "assign-colliding-keys": FragmentCase(
+        # PD-025 D5's per-frame fallback, as the `map` rule has it: two keys of one NFC form.
+        kind="assign",
+        build=lambda: RunnablePassthrough.assign(
+            **{
+                "é": RunnableLambda(summarize_fragment),
+                unicodedata.normalize("NFD", "é"): RunnableLambda(render_fragment),
+            }
+        ),
+        nodes=("%assign[0]", "%assign[1]"),
+        entry=("%assign[0]", "%assign[1]"),
+        finish=("%assign[0]", "%assign[1]"),
+        constructs=("lcel-map-key-not-carried",),
+    ),
+    "assign-subclass": FragmentCase(
+        # A `RunnableAssign` subclass: named by its base kind and warned, its mapper unread.
+        kind=None,
+        build=lambda: AssignSubclass(mapper=RunnableParallel(only=RunnableLambda(render_fragment))),
+        nodes=("%assign[0]",),
+        entry="%assign[0]",
+        finish="%assign[0]",
+        constructs=("lcel-composition-not-stock",),
+    ),
+    "each": FragmentCase(
+        kind="each",
+        build=lambda: RunnableLambda(summarize_fragment).map(),
+        nodes=("%each[0]",),
+        entry="%each[0]",
+        finish="%each[0]",
+    ),
+    "each-binding": FragmentCase(
+        # `.bind()` on an each sits inside its child: the binding is `%each[0]`.
+        kind="each",
+        build=lambda: RunnableLambda(summarize_fragment).map().bind(stop=["\n"]),
+        nodes=("%each[0]", "%each[0]/%bind[0]"),
+        entry="%each[0]",
+        finish="%each[0]",
+    ),
+    "each-in-chain": FragmentCase(
+        kind="each",
+        build=lambda: RunnableLambda(summarize_fragment) | RunnableLambda(render_fragment).map(),
+        nodes=("%seq[0]", "%seq[1]", "%seq[1]/%each[0]"),
+        entry="%seq[0]",
+        finish="%seq[1]",
+        edges=(("%seq[0]", "%seq[1]"),),
+    ),
+    "each-subclass": FragmentCase(
+        # DEC-40 §4's each tripwire, as DEC-51 §3.2 reads it: a `bound` that raises if it is run.
+        kind=None,
+        build=lambda: EachSubclass(bound=RunnableLambda(summarize_fragment)),
+        nodes=("%each[0]",),
+        entry="%each[0]",
+        finish="%each[0]",
+        constructs=("lcel-composition-not-stock",),
+    ),
+    "each-subclass-in-chain": FragmentCase(
+        # The same as a step: the frame names it, and nothing beneath it is read as a child.
+        kind=None,
+        build=lambda: (
+            RunnableLambda(render_fragment) | EachSubclass(bound=RunnableLambda(summarize_fragment))
+        ),
+        nodes=("%seq[0]", "%seq[1]"),
+        entry="%seq[0]",
+        finish="%seq[1]",
+        edges=(("%seq[0]", "%seq[1]"),),
+        constructs=("lcel-composition-not-stock",),
+    ),
+    "leaf-passthrough": FragmentCase(
+        kind="leaf",
+        build=lambda: RunnablePassthrough(),
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaf-passthrough-func": FragmentCase(
+        kind="leaf",
+        build=lambda: RunnablePassthrough(summarize_fragment),
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaf-pick": FragmentCase(
+        kind="leaf",
+        build=lambda: RunnablePick("docs"),
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaf-generator": FragmentCase(
+        kind="leaf",
+        build=lambda: RunnableGenerator(generate_fragment),
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaf-prompt": FragmentCase(
+        kind="leaf",
+        build=_sentinel_prompt,
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaf-parser": FragmentCase(
+        kind="leaf",
+        build=lambda: StrOutputParser(),
+        nodes=("%leaf[0]",),
+        entry="%leaf[0]",
+        finish="%leaf[0]",
+    ),
+    "leaves-inside-a-frame": FragmentCase(
+        # Inside a frame a leaf is named by its frame, as before 1.2: no child id changes.
+        kind="seq",
+        build=_leaves_inside_a_frame,
+        nodes=("%seq[0]", "%seq[1]", "%seq[2]", "%seq[3]"),
+        entry="%seq[0]",
+        finish="%seq[3]",
+        edges=(("%seq[0]", "%seq[1]"), ("%seq[1]", "%seq[2]"), ("%seq[2]", "%seq[3]")),
+    ),
+    "pregel-step": FragmentCase(
+        # A compiled graph as a sequence step: one node, never expanded, disclosed once.
+        kind="seq",
+        build=lambda: RunnableLambda(summarize_fragment) | SENTINEL_PREGEL,
+        nodes=("%seq[0]", "%seq[1]"),
+        entry="%seq[0]",
+        finish="%seq[1]",
+        edges=(("%seq[0]", "%seq[1]"),),
+        disclosed=("%seq[1]",),
+    ),
+    "pregel-in-assign": FragmentCase(
+        kind="assign",
+        build=lambda: RunnablePassthrough.assign(graph=SENTINEL_PREGEL),
+        nodes=("%assign[graph]",),
+        entry="%assign[graph]",
+        finish="%assign[graph]",
+        disclosed=("%assign[graph]",),
+    ),
 }
 
-#: The §5 shapes this build refuses at the object boundary (§2's error posture).
+#: The §5 shapes this build refuses at the object boundary (§2's error posture) — none of them
+#: composes anything the walk reads, no token names it, and no ``leaf`` category admits it
+#: (DEC-40 §3.5, §3.11).
 REFUSED_FRAGMENTS: dict[str, Callable[[], Runnable[Any, Any]]] = {
     "unnameable": build_unnameable,
+    "passthrough-subclass": lambda: PassthroughSubclass(),
+    "generation-parser": lambda: GenerationParser(),
+    "configurable": _configurable_passthrough,
 }
 
 #: kind → the cases that exercise it. An equality against the closed IR-SPEC §5.2 vocabulary
 #: is what keeps the table from shrinking silently.
 KIND_COVERAGE: dict[str, tuple[str, ...]] = {
     kind: tuple(name for name, case in FRAGMENT_CASES.items() if case.kind == kind)
-    for kind in ("seq", "map", "branch", "lambda", "retry", "fallback", "bind")
+    for kind in (
+        "seq",
+        "map",
+        "branch",
+        "lambda",
+        "retry",
+        "fallback",
+        "bind",
+        "assign",
+        "each",
+        "leaf",
+    )
 }
 
 

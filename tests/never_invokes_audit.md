@@ -35,16 +35,17 @@ nothing.
 | `contracts.py` — §3/§6 precedence + §6 wrapper walk | §3/§6 | `tests/extraction/test_contracts.py` | `StateNodeSpec.runnable` wrapper-chain reads armed (`TRIPPED`/`PROBED`) |
 | `inference.py` — §4 engine-side warning records | §4 | `tests/extraction/test_contracts.py` (shares) | reaches no substrate of its own; shares the contract path's guard |
 | `compiled.py` — `CompiledStateGraph`/`Pregel` (§4) + `get_graph()` gate | §4 | `tests/extraction/test_compiled.py`; the subgraph disclosure's union and getter also `tests/extraction/test_disclosures.py` | six drawing routes armed (table 2), and the routing labels a drawing would hash recorded with the module that read them (§4's EX-28 entry); `Runnable.invoke` armed with a counted `ChannelWrite` allow-list |
-| `lcel.py` — LCEL fragment (§5) stitching | §5 | `tests/extraction/test_lcel.py` | every `Runnable` execution entry point + `get_graph` + `uuid4` armed |
+| `lcel.py` — LCEL fragment (§5) stitching; from 1.2 the `assign` and `each` frames, the `leaf` root and a compiled graph met as a fragment child (EX-25) | §5 | `tests/extraction/test_lcel.py`; the 1.2 tokens' admissions, the declined mapper, the liars and the fragment child also `tests/extraction/test_lcel_tokens.py`; what is newly read beneath them, and what a read that raises gives, `tests/extraction/test_lcel_reads.py` and `tests/extraction/test_class_hooks.py` | `invoke`/`ainvoke`/`stream`/`astream`/`batch`/`abatch` + `get_graph` + `uuid4` armed, the fragment child's `Pregel` among them; recording reads armed after construction, and class hooks in an interpreter of their own, each with its control (§4's EX-25 entry) |
 | `digests.py` — §7.4 prompt/config digests | §7.4 | `tests/extraction/test_digests.py`; Coercion K's dispatch, its member test and its `Enum` read (EX-29) also `tests/extraction/test_coercion_dispatch.py` and `tests/extraction/test_enum_member_values.py` | `repr`/`__str__`/config-source reads armed (`TRIPPED`); from EX-29 the values K reads log every read of theirs once the child's fixtures are built, each hook with its control (§4's EX-29 entry) |
-| `stock.py` — §7.4(a) stock binding-wrapper enumeration | §7.4(a) | `tests/extraction/test_digests.py` (`NonStockBinding`) | non-stock `kwargs` records and raises; `tests/extraction/test_stock.py` re-derives the enumeration from the installed substrate |
+| `stock.py` — §7.4(a) stock binding-wrapper enumeration; from 1.2 the `leaf` and `assign`-mapper admissions (EX-25) | §7.4(a), §2 row 3, §5 rule 3 | `tests/extraction/test_digests.py` (`NonStockBinding`); the two admissions `tests/extraction/test_lcel_tokens.py` | non-stock `kwargs` records and raises; `tests/extraction/test_stock.py` re-derives the enumeration from the installed substrate; the admissions read a recording object's type only, the control its `isinstance` miss |
 | `compat.py` — first-extract version check (VERSION-COMPAT §4) | §1 | `tests/extraction/test_compat.py` | every network primitive armed; reads `importlib.metadata`, never the packages |
 | `runtime.py` — `runtime.recursion_limit`: the declaration tiers and the `with_config` binding (DEC-36) | §3/§4.1 | `tests/extraction/test_runtime.py` | `compile`, `Pregel.invoke`/`stream`/`with_config` raisers; `Runnable.invoke` armed with the counted `ChannelWrite` allow-list; an armed `__gebra_runtime__` property and a `config` property that refuses gebra's own frames, each with its control |
 
 **Data-only modules (read no live workflow object; nothing to invoke).** `base.py` (object-family
 enum + `type_identity`), `envelope.py` (envelope models), `errors.py` (`ExtractionError` types),
 `warnings.py` (the §8 warning taxonomy), `disclosures.py` (the §8 disclosure vocabulary — it builds
-records from node ids the builder and compiled paths hand it; see §4's EX-20 entry), and `sidecar.py`
+records from node ids the builder, compiled and fragment paths hand it; see §4's EX-20 and EX-25
+entries), and `sidecar.py`
 (the loader→extraction seam — it builds records from a parsed reading; the `gebra.toml` loader
 itself is `tests/annotations/test_sidecar.py`).
 These hold and serialize IR/envelope/warning data; they read no channel, node, router, model, or
@@ -4359,6 +4360,270 @@ and the guarded child, which ends at the first dump, in the encoder's `TypeError
 is what the change leaves as it was: the premises, plain JSON data, a key that is a string or of an
 exact built-in type, a `dict` subclass as the decorator's schema, a proxy standing for a model class
 and the three boolean slots.
+
+### EX-25 — the `assign`, `each` and `leaf` tokens, a compiled graph met as a fragment child, and what is read beneath them
+
+No extraction module is added. The §5 walk (`lcel.py`) reads three more shapes, and discloses a
+fourth (DEC-40 §3.5; INTROSPECTION-SPEC §2 row 3, §4.1, §5 rule 3); what stands beneath the new
+tokens then comes to the reads every fragment node gets. What an exception out of one of those reads
+gives is DEC-51's.
+
+**The admissions**, and what each reads:
+
+- *`leaf`* (`stock.is_leaf`, through `lcel.kind_of`): the object's type by the built-in one-argument
+  `type`, compared by identity with three exact classes, and that type's MRO read through `type`'s
+  own `__mro__` descriptor, each class compared by identity with four base classes — no
+  `isinstance`, no `issubclass`, no attribute read of the object, so a `__class__` liar is not
+  admitted and keeps the refusal of 1.0/1.1 output. A class with a composite base on the same MRO
+  answers no `leaf` (`lcel._on_a_composite_base`), and is named by its base kind and warned as
+  before. For the `opaque-lambda` record (DEC-40 §3.11, the root case only) `func` and `afunc` of an
+  exact `RunnablePassthrough` are read, its own pydantic fields, which §6's wrapper walk reads too;
+  a generator is told by its exact type, and nothing of it is read for the record.
+- *The `assign` frame* (`lcel._children`): an exact `RunnableAssign`'s `mapper`, a pydantic field
+  read through the stock class's attribute access, then the mapper tested by `type(mapper)` alone
+  against `RunnableParallel` and against `RunnableParallel[dict[str, Any]]`. The subscription is
+  evaluated while the mapper is held, in `stock._stock_parametrization`, a function of no argument,
+  and never remembered. It is pydantic's own `__class_getitem__` over two stock objects; where no
+  mapper holds the parametrization alive, pydantic builds it again there, through its own machinery
+  and the stock classes' hooks, with none of a mapper's names or classes (DEC-51 §5 row 22; arranged
+  in an interpreter of its own). Only an admitted mapper's `steps__` is read, by the `map` rule; a
+  declined one is named through `type_identity`, its type only, and warned
+  `lcel-composition-not-stock`. On pydantic 2.11 and 2.12 the class is one to a thread, and to a
+  context that does not share pydantic's cache, and a stock mapper built in another is declined so
+  (open note PD-150): less is read, never more.
+- *The `map` rule's keys* (`lcel._map_children`, `_names_a_segment`): a key no node id can spell —
+  an empty one, or one holding a lone surrogate — sends the frame to indices. The grammar is asked
+  through an exact copy of the text a `str` subclass stores, and runs nothing of the key. What the
+  rule does run of a planted key and container is listed with the reads below.
+- *The `each` frame*: an exact `RunnableEach`'s `bound`, as a binding's is read.
+- *A subclass of either*, found by `isinstance` against `RunnableAssign` and `RunnableEachBase` and
+  then by the base standing on the unbound MRO of the object's type (`lcel._is_a_subclass`): what
+  `__class__` claims, or a hook answers, names no object by these two kinds, and it keeps the
+  refusal of 1.0/1.1 output.
+- *A compiled graph met as a fragment child*: `isinstance(child, langgraph.pregel.Pregel)`, the
+  concrete-class check, which reads the child's `__class__` through its own attribute access and,
+  where the type itself is no answer, asks `abc` — and so the `__subclasshook__` of an author's
+  `Pregel` subclass, or the `__subclasscheck__` of its metaclass — about the child's type, as the
+  direct-mount read's `isinstance` does (§4's EX-20 entry). Nothing more of the child is read for
+  it, its `builder` never; it stays one node and is disclosed once, at its id. The check takes the
+  answer it is given: a child such a hook answers for is disclosed too, and no byte of the document
+  moves (DEC-51 §3.5).
+
+**The reads that are newly made.** All but the last two are reads other fragment nodes already got,
+now reaching an author's object at a root every release refused or beneath a frame it read as one
+node; the last two reach every chain handed to `gebra.extract()`, one that holds none of the three
+tokens included:
+
+- §6's wrapper walk (`contracts.walk`, `_followable`, `_inward`;
+  `annotations/contract.read_contract`): the `__class__`, the wrapper members (`__wrapped__`,
+  `func`, `afunc`, `coroutine`, `bound`) and the `__dict__` of a root named `%leaf[0]`, `%assign[0]`
+  or `%each[0]` and of what its wrapper members hold (of a callable object a passthrough or a stock
+  tool holds, the `__class__` alone), of an `assign`'s branches, and of what an `each` at the root
+  maps over (as a chain step an `each` had its `bound` followed before). Its class checks ask `abc`
+  about each of those types, and so the hooks of an author's `RunnableLambda` subclass, and of a
+  `Runnable` subclass about a callable object held; `abc`'s caches compare and hash the class of a
+  callable object held — and, under a fallback, a class its function names as its return annotation,
+  which langchain-core hands to `issubclass` — and so run that class's metaclass's own `__eq__` and
+  `__hash__` where an author's metaclass defines them, as at a chain's step before (whether they run
+  depends on what the process checked before); on pydantic 2.11, of a `BaseTool` subclass too;
+- what langchain-core reads of an author's object to answer that walk's read of a wrapper of its
+  own, each through the object's own attribute access (below). Of a callable object its runnable
+  holds, or that a `functools.partial` there wraps, a binding has `inspect.signature()` read the
+  `__class__`, `__code__`, `__defaults__`, `__kwdefaults__`, `__name__`, `__signature__` and
+  `__wrapped__`, call a `__signature__` that is a function on CPython 3.12 and 3.13, and run the
+  `__get__` of a descriptor that stands as the class's `__call__` — and, measured, read the
+  `__annotations__` on CPython 3.10 to 3.13, run the object's own `__eq__` on 3.10 and 3.11, and on
+  3.10 its metaclass's `__getattribute__` for `__call__`; a fallback has `typing.get_type_hints()`
+  read the `__annotations__`, `__class__`, `__globals__`, `__no_type_check__` and `__wrapped__`, and
+  run the `__repr__` before CPython 3.14, as it does of what a partial or an `itemgetter` holds; a
+  configurable runnable has `functools.wraps()` read the `__dict__`, `__doc__`, `__module__`,
+  `__name__` and `__qualname__`. Every interpreter tested reads these, and each a few members more.
+  Of a tool a configurable runnable holds, the wrapper members themselves are read;
+- at the same places the contract resolution (`contracts._declared_slots`, `_elected_carrier`,
+  `_declares_writes`, `annotations/resolve._elect`, `_normalized`): the methods of a contract of an
+  author's own class (`declared_slots`, `slot_value`, `__ne__`), and the items and the truth of a
+  value set by hand in one; under `read_contract`, the `__class__` of what stands where a contract
+  is kept, and the `__eq__` of a key planted there; and what §4's inference asks of an annotation
+  object of a function a passthrough holds (`annotations/inference._annotation_keys`), its
+  `__class__`;
+- at the same places a tool's `args_schema`, the `__class__` of what it answers, and the
+  `model_json_schema()` of a model class (`contracts._tool_contribution`);
+- §7.4's digests (`digests.digests_for`, `_config_input`): the `__class__`, the model fields and the
+  type's `model_fields` of the same objects, and of what an `each` maps over as a chain step; and
+  the `__class__` of what a stock prompt's `template` or `messages`, a message template's `prompt`
+  or a binding's `kwargs` holds where it was set to an object of another class
+  (`_string_template_bytes`, `_chat_template_bytes`, `_inner_template_form`, `_bound_overlay`). On
+  pydantic 2.11 the two class checks of `digests_for` ask the hooks of an author's
+  `BasePromptTemplate` and `BaseLanguageModel` subclasses;
+- §5's walk (`lcel._closure_source`, `_closure_candidates`, `consider`, `_is_stock`,
+  `_read_attribute`, `_children`): what a lambda in a branch, or mapped over, wraps, its function's
+  globals — `__contains__` and `__getitem__`, where they are a mapping of an author's — the objects
+  its body names, the `__module__` a class it names answers through its metaclass, and the member
+  the body names of an author's object that a stock binding wraps; the list a sequence, a
+  `RunnableBranch` or a fallback there holds its runnables in, and a pair of such a branch
+  (`__len__`, `__getitem__`), where it is an author's; and an admitted mapper's keys and the
+  container that holds them (`lcel._map_children`), whose own `__hash__`, `__iter__` and
+  `__getitem__` run where a mapper was planted with a `str`-subclass key in a `dict` subclass (and
+  `__len__`, up to CPython 3.13); a key's `__eq__` too where two hash alike and, up to CPython
+  3.13, where two are one text under NFC; the container's `values` in place of its `__getitem__`
+  where the keys cannot name the branches; and the `__class__` of a key that is no `str`, or of
+  what stands in the mapping's place and is no `dict`;
+- the concrete `Pregel` check, of every child of every frame;
+- two class checks of an object no kind's admission names, against `RunnableAssign` and
+  `RunnableEachBase` (`lcel._warn_foreign_composite`), beside the seven it had. On pydantic 2.12 and
+  later each reads the object's `__class__` and asks no hook. On 2.11 each reads its
+  `__pydantic_decorators__`, and of an object that has one — a pydantic model — reads the
+  `__class__` too and asks `abc`, and so the hooks of the named class's subclasses.
+
+**What one of them gives when it raises** (DEC-51 §3.1, §3.3): the exception as it was raised, out
+of `gebra.extract()`, after that one read — no document, no typed refusal, and no further read of
+the author's objects. What a `__class__` gives that answers no class, or raises `AttributeError`, is
+told below. Three outcomes another sentence gives stand: an `AttributeError` out of a member read
+made with a default is the member's absence — of the `__dict__` no attached contract (of a pydantic
+model, pydantic's `__getattr__` then answers with the model's own dictionary, and a contract there
+is found), of a type's `model_fields` a digest that takes in no field; one out of a model field's
+read is the absent digest, warned `model-field-unreadable` (INTROSPECTION-SPEC §7.4 (e)); and a
+tool's `args_schema` that raises an `Exception` is `tool-schema-unreadable`, as is, by the build's
+own catch, a `model_json_schema()` that does (DEC-51 §3.1). The same chain bound to a graph's node
+is one node, and none of the reads above is made of what it holds.
+
+**A read that runs an author's annotations.** Asked for a wrapper member it lacks, langchain-core's
+`RunnableWithFallbacks` answers from the runnable it wraps, and calls `typing.get_type_hints()` on a
+callable it finds so. §6's walk therefore has the annotations of a function a fallback wraps
+evaluated wherever it reads the fallback — a chain's step, a root, a graph's node, on the library
+before this entry too — and now in an `assign`'s branch, and beneath a bare `each`: a call in an
+annotation runs, and what the evaluation of one raises leaves `gebra.extract()` — `NameError` for a
+name that is imported for typing alone, `SyntaxError` for quoted text that is no expression,
+`TypeError` for a union with a quoted name, and, on CPython 3.10, `TypeError` for a return
+annotation that is a subscripted built-in (`dict[str, Any]`, `list[str]`, an `Optional` of one; as
+an object or as text), which langchain-core hands to `issubclass`. One that names a missing
+attribute reads as a member the fallback lacks, and the contract of the function is not found for
+the fallback's node. A `RunnableBinding` calls `inspect.signature()` on it instead, which evaluates
+the annotations CPython 3.14 defers in the annotation's own scope, as a fallback's
+`typing.get_type_hints()` does: a name of the enclosing function resolves and a call written there
+runs, on all four langchain-core lines tested, at an `assign`'s branch, a chain's step and a graph's
+node alike (DEC-51 §3.7: an evaluation in a deferred annotation's own scope does not conform); and
+on two of them (1.1.3 and 1.3.3, not 1.8.0 or 1.9.2) a name it cannot resolve ends it, with the same
+`NameError` at the same places. Of a callable that is no function of Python's, a fallback has the
+`__annotations__` evaluated where it answers them: a class does, and an object whose class annotates
+a field (from CPython 3.14 on, one whose module has `from __future__ import annotations`); for such
+an object `typing` evaluates in the namespace the object's own `__globals__` answers, read through
+its attribute access — a mapping of the author's, where a call written in the annotation runs
+(measured on all 23 environments) — and in none where it answers none; so, where it answers none, an
+annotation held as text, quoted or under that import, that names anything but a built-in ends in
+`NameError`. Either call can fail over another one, and what it raises leaves `gebra.extract()` too:
+`TypeError` under a fallback, before CPython 3.14, for a `functools.partial`, an
+`operator.itemgetter` or another callable object that is no function, method or class and answers no
+`__annotations__`; `ValueError` under a binding for a built-in whose signature Python cannot give
+(`dict`, `int`, `str`, `max`), and for an `itemgetter` on CPython 3.10. Nothing of an author's runs
+on the way where neither the callable nor what it holds is an author's; where one is, its members
+can be read and its `__repr__` run. No body runs. Pinned as the tree gives it; whether
+INTROSPECTION-SPEC §1 rule 3 reaches an evaluation a library makes inside a read of its own object
+is open note PD-151.
+
+Held by, each recorder armed only after its object is built and each with an armed control:
+
+- `tests/extraction/test_lcel.py`'s guarded child (`_TRIPWIRE`): every table case — the passthrough,
+  pick, generator, prompt and parser leaves, the assign and each frames, a `RunnableEach` subclass
+  whose `bound` is a runnable armed to raise if it is run, at the root and as a chain step
+  (`%each[0]` and `%seq[1]`, warned; DEC-51 §3.2), and the compiled-graph children — extracted with
+  `invoke`, `ainvoke`, `stream`, `astream`, `batch`, `abatch` and `get_graph` armed on every class
+  of every case's root and of the fragment child's `Pregel`, and with `uuid4`, `compile` and the
+  sockets armed; its controls fire a passthrough's, an author's runnable's, a generator's, the each
+  subclass's, its `bound`'s and the `Pregel`'s `invoke`. It arms no `transform`, which runs a
+  generator's body: the table's generator body records in `sentinel_graph.TRIPPED` when it is
+  advanced, the child reads that ledger after the extractions, and a control advances the body by
+  hand there, its error swallowed. The chat-model leaf is held in the main test process by
+  `ArmedChatModel`'s recording bodies, and the tool leaf by its implementation, which raises;
+- `tests/extraction/test_lcel_tokens.py`: the leaf admission over a `BaseTool` subclass recording
+  every attribute read, with nothing recorded, and the functions that decide a `leaf` naming no
+  `isinstance`, `issubclass`, `getattr` or `hasattr` (read off their code objects, nested ones
+  included), with both modules' `isinstance` replaced by a recorder; ten `__class__` claims at the
+  root, each refused with nothing read but the `__class__` (and, on pydantic 2.11,
+  `__pydantic_decorators__`), and those of an assign or an each in a chain, a plain step; the
+  spoofing mapper, a subclass of the stock parametrization with its generic metadata reassigned to
+  the parametrization's own and every attribute read raising once armed, at the root and as a chain
+  step; two stock assigns in a fresh interpreter, the first dropped and its class collected; a
+  mapper of an author's own class with no stock one alive, and a stock one built in another thread;
+  the two keys no node id can spell; a `RunnableEach` subclass whose `bound` is read once, by the
+  wrapper walk, never by the §5 walk; a contract on a generator's function, not read; a tool whose
+  `args_schema` raises; and a `__class__` liar claiming `CompiledStateGraph`, whose `builder` raises
+  and is not read;
+- `tests/extraction/test_lcel_reads.py` over `tests/sample_workflows/sentinel_reads.py`: 134 newly
+  read positions and 25 the library read before, each with one watched read (131 and 24 on pydantic
+  2.11, which asks nothing of an object set where a contract is kept). Armed, the very
+  instance made before the extraction leaves it, of a class of its own, after one read by the
+  function the position names, the ledgers read afterwards; answering, the twin's document and its
+  readers. Where a tool stands the instance is a `BaseException` that is no `Exception`, since the
+  tool-carried tier catches `Exception` around a schema's own calls. Beside them: a later object not
+  read after a raise, and read in the twin; the chain bound to a graph's node; a `__class__` that is
+  no class (`abc`'s own `TypeError`), and one that raises `AttributeError` — on a tool a
+  `RecursionError`, through pydantic's own fallback, and on a plain object what the interpreter's
+  own `isinstance` gives, asked of the standard library in the same test, since CPython 3.13.18
+  takes it for no answer and the others tested do not; a tool's schema that answers, one that raises
+  an `Exception`, warned, and one that raises no `Exception`, leaving, at the read and at the
+  rendering; one that claims to be a class; a model's field, a type's `model_fields` and a
+  `__dict__` that raise `AttributeError`, the last of a pydantic model and of an author's own
+  `Runnable`; the annotations of a function a fallback wraps, three that no evaluation takes and
+  one naming a missing attribute among them, and on CPython 3.14 a binding; a callable neither can
+  take, the built-ins a fallback takes, a callable that answers `__annotations__` itself, and a
+  refused partial and `itemgetter`, whose text runs the `__repr__` of what they hold; every member a
+  library reads of a callable object under a binding, a fallback and a configurable runnable, and of
+  one a partial wraps under a binding, each armed alone, a `__signature__` it calls and a `__call__`
+  descriptor's `__get__`;
+  and an assign mapper's planted keys and container, each hook alone, with keys that hash alike, are
+  one under NFC or are no `str`, and a container that is no `dict`. Its two tests of an annotation
+  CPython 3.14 defers — one no evaluation takes, under a binding, and a call in one, evaluated in
+  the annotation's own scope under a fallback and under a binding, one interpreter to a case
+  (`tests/sample_workflows/wrapper_looks.py`) — are run on the four CPython 3.14 environments beside
+  the suite, not in CI;
+- `tests/extraction/test_class_hooks.py`, one interpreter to a case, since `abc` keeps each answer
+  for the process: both forms of hook on an author's `Pregel` subclass that raise for a child's type
+  alone, in each of the nine kinds of frame, with the control that a hook raising for every type is
+  met at the dispatch (`dispatch.classify`); a hook on an author's `RunnableLambda` subclass, asked
+  by the contract walk of what an `assign` or an `each` holds, and of a leaf at the root, whose
+  admission asks none; one on a `Runnable` subclass, asked of a callable object a passthrough holds
+  and of an object a lambda's body names; hooks that answer for a prompt's type, and for a chain's
+  and an assign's, whose children are nodes all the same; and the two
+  composite bases' checks, of a hook that raises and of one that answers, with those of a tool's, a
+  prompt template's and a language model's base. The last two ask a hook on pydantic 2.11 alone,
+  which is no part of the matrix: the module states what each line gives and was run on 2.11.0 and
+  2.11.10 beside the suite, so CI holds only the later lines' half. A hook that a case shows was
+  asked nothing is called by itself afterwards, and records.
+
+Three outcomes at the newly read positions are pinned as the tree gives them, there and wherever the
+digests or the resolution read, and settled by none of these tests. A value of an author's class in
+a model's field or a static message's content, at five positions: an `Enum` member is written by
+what its own dictionary stores, with no read recorded across `gebra.extract()` and
+`graph_version()`; one that stores nothing as the marker naming its class (DEC-52); one that stores
+`None` as `None`, and a `SecretStr` as the marker `secret` (open note PD-141); a value whose class
+lists `bool` as the number it is, or its marker out of range (open note PD-144). A contract set by
+hand around an object no serializer knows ends in pydantic's error, which asks the object for its
+attributes, and one with a number for a key has that key's own `str()` in its warning (open note
+PD-147); one whose value the resolution cannot take — a `join_key` or an `input` of numbers, a
+`projection` that is a `dict`, a text of an author's string class with no UTF-8 form — ends in
+pydantic's `ValidationError` or in `UnicodeEncodeError` (cards EX-49, EX-51), and one that holds
+bytes or a `bytearray` that are no UTF-8, or a schema that holds itself or is nested 5,000 levels
+deep, in `UnicodeDecodeError` or `RecursionError` (PD-149). And the check of a child against
+`Pregel` is made of children a kind names too, so a hook that answers for a chain's or an assign's
+own type has a frame both expanded and disclosed as one node (open note PD-129).
+
+**What moved with it.** A bare `RunnablePassthrough`, `RunnablePick`, `RunnableGenerator`, prompt
+template, output parser, language model or tool, a bare `RunnableAssign` or `RunnableEach` and a
+subclass of either were refused at the root before, with nothing of theirs read but the `__class__`
+(and, on pydantic 2.11, `__pydantic_decorators__`); each is now extracted, or ends in what one of
+its reads raised. `test_lcel.py`'s refusal pin moved to an author's own `Runnable`, a passthrough
+subclass, a `BaseGenerationOutputParser` subclass and a configurable runnable, still refused. A
+chain handed over that holds an `assign` with a branch, or an `each`, re-extracts with new ids
+beneath the frame's node, a format migration (DEC-40 §3.7), or ends in what a read beneath the frame
+raised, where the library before it completed with the frame as one node (a subclass of either, or
+an `assign` whose mapper is declined, gains only the warning); a chain that holds a compiled graph
+gains only the disclosure; a `RunnableParallel` under a key no node id can spell, which ended in
+`NodeIdError`, is extracted; and a source holding none of these keeps its document, or ends in what
+a hook its child's type meets raised, the `lcel-composite`, `lcel-tool-bound` and drift
+`lcel-fragment` bytes among those kept. `test_cross_check_on_request.py`'s bare assign now extracts
+alike in both arms, and the census of sample factories says that one of its LangChain runnables, not
+two, is refused at the boundary (a bare chat model is a `leaf`).
 
 ## 5. Boundary of the provenance gate (stated, not overstated — WA-06)
 

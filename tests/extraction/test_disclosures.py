@@ -699,8 +699,9 @@ def test_the_record_builder_refuses_an_inconsistent_emitter() -> None:
 def test_the_three_reads_are_spelled_as_ruled() -> None:
     """DEC-44 §3.1 rules the order's read's spelling, ``node-subgraphs``, beside the getter's
     ``get-subgraphs`` and the direct-mount read's ``direct-mount`` — the order INTROSPECTION-SPEC
-    §8's row names them in — and the record names it, never as the getter."""
-    assert SUBGRAPH_READS == ("direct-mount", "get-subgraphs", "node-subgraphs")
+    §8's row names them in — and the record names it, never as the getter. The fourth, the §5
+    walk's ``fragment-walk``, is the read §8's row gains from 1.2 (DEC-40 §3.5; EX-25), last."""
+    assert SUBGRAPH_READS == ("direct-mount", "get-subgraphs", "node-subgraphs", "fragment-walk")
     (record,) = unexpanded_mount_disclosures(
         (UnexpandedMount("legs", UnexpandedReason.NO_BUILDER),),
         top=_reads((DIRECT_MOUNT_READ, NODE_SUBGRAPHS_READ), ("legs",), NODE_SUBGRAPHS_READ),

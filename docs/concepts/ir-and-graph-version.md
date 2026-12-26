@@ -97,7 +97,10 @@ Two rules make an id safe to split and safe to compare. A source name containing
 is percent-escaped — `/` becomes `%2F` and `%` becomes `%25`, and nothing else is escaped —
 so `node_id.split("/")` is always right with no context to consult. And an unnamed LCEL
 fragment, which has no source name to use, gets a **synthetic segment** instead:
-`%seq[0]`, `%map[docs]`, `%branch[…]` and four more kinds, a closed vocabulary in 1.0 (§5.2).
+`%seq[0]`, `%map[docs]`, `%branch[…]` and four more kinds, a closed vocabulary in 1.0 (§5.2),
+which 1.2 extends by three — `%assign[…]` for the branches of a `RunnablePassthrough.assign(…)`,
+`%each[0]` for the runnable a `.map()` maps over, and `%leaf[0]`, the one node of a bare
+passthrough, pick, generator, prompt template, output parser, model or tool.
 Because a literal `%` in a source name always escapes to `%25`, the two namespaces are
 disjoint by construction (§5.1) — that is the
 `summarize/%map[docs] -> summarize/%25map[docs]` line in the transcript below.
@@ -504,7 +507,9 @@ router's `conditional` edge, for a `Literal` return hint whose label set differs
 `path_map` keys (the conditional entry has no edge to carry one); `managed`, for a managed value
 (`RemainingSteps`, say) the builder holds as no channel; and `projection` and `join_key` where an
 author declares them on a node — a `projection` only on a node that carries a `subgraph`
-([contracts and annotations](../tutorials/contracts-and-annotations.md)). The members are carried in the document
+([contracts and annotations](../tutorials/contracts-and-annotations.md)). It writes the three
+tokens for an LCEL runnable handed to it directly: a chain bound to a graph's node is one node of
+that graph. The members are carried in the document
 and its digest, and the validators read two of them: every property checks a `subgraph` level as
 a document of its own, and P-04 treats a `managed` state key as written at `START`; `barriers`,
 `codomain`, `projection` and `join_key` are read by no validator in this release.

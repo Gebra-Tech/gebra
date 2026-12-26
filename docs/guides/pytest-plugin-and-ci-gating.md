@@ -730,7 +730,8 @@ compiled graph whose `checkpointer` gives no value to read with no empty `runtim
 earlier release's snapshot the marker fails on such an unedited workflow until it is
 re-snapshotted — an S or an F move (the CHANGELOG entries name the shapes). A workflow that only
 gained what `ir_version` 1.2 carries — a mounted graph's level, a barrier, a managed value's state
-entry, a router's `codomain` — is a format migration beside such a snapshot instead, and the item
+entry, a router's `codomain`, the runnables inside a chain's `assign` or `each` — is a format
+migration beside such a snapshot instead, and the item
 passes with a warning until it is re-snapshotted.
 
 ```python
@@ -785,8 +786,9 @@ A second outcome passes the same way: `migrated`, a definition that is a format 
 the stored one and differs from it in nothing once read at the lowest `ir_version` the
 stored document's constructs require.
 Extraction now writes a graph mounted as a node (its own nodes and edges), an
-all-of barrier's groups, a managed value such as `remaining_steps` and a router's distinct
-`Literal` codomain at `ir_version` 1.2; beside a 1.0 or 1.1 snapshot of the same workflow the
+all-of barrier's groups, a managed value such as `remaining_steps`, a router's distinct
+`Literal` codomain and the runnables inside the `assign` or `each` of a chain it is handed at
+`ir_version` 1.2; beside a 1.0 or 1.1 snapshot of the same workflow the
 pair is a format migration, and nothing a counter counts moved. The item passes, the warning
 names the pair — `format migration: ir_version 1.1 -> 1.2`, with the versions it moved
 between — and the remedy is `gebra snapshot`, which records the migration under the stored

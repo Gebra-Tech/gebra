@@ -658,10 +658,12 @@ its document now carries that graph's nodes and edges at `ir_version` 1.2, so it
 So is a workflow with an all-of barrier (`add_edge([...], node)` over two or more distinct
 members), a managed value such as `RemainingSteps`, or a router whose `Literal` return hint's
 label set differs from the `path_map` keys of its `conditional` edge: its document now carries
-the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest moves. Beside a
-snapshot an earlier release recorded, none of the four moves a counter: the pair is a *format
-migration* (next section), compared once the newer document is read at the older one's
-`ir_version`, where none of the four exists. One more correction moves a counter: a graph
+the barrier, the managed entry or the codomain at `ir_version` 1.2, so its digest moves. So is a
+chain handed to `gebra.extract()` itself that holds a `RunnablePassthrough.assign(…)` or a
+`.map()`: its document now carries the runnables inside at `ir_version` 1.2, so its digest moves.
+Beside a snapshot an earlier release recorded, none of the five moves a counter: the pair is a
+*format migration* (next section), compared once the newer document is read at the older one's
+`ir_version`, where none of the five exists. One more correction moves a counter: a graph
 compiled with a top-level `checkpointer` that is none of `None`, `True`, `False` or a
 `BaseCheckpointSaver` (LangGraph's saver base class, which an author's own saver subclasses too)
 — `1` or `0`, which `compile()` accepts — now extracts with no `runtime.checkpointer`
@@ -669,7 +671,7 @@ member and an `unsupported-construct` warning, where earlier extractions wrote
 `present: true`, and a compiled graph whose `checkpointer` gives no value to read (a subclass
 whose own property raises `AttributeError`) no longer carries an empty `runtime`. Re-extracting
 an unedited workflow of either shape is an F move — beside an earlier release's snapshot as well,
-where the workflow also holds one of the four, as the residual of the format migration (the
+where the workflow also holds one of the first four, as the residual of the format migration (the
 CHANGELOG entry names the documents).
 
 **A bump is not a verdict.** The label says which domain of your definition changed and how
@@ -699,12 +701,14 @@ compare extracted documents against committed goldens once per cell.
 **`ir_version` is a format migration, and a different thing from your workflow's version.**
 The IR schema has its own version — `1.0`; `1.1` for a document holding a router whose targets
 are decided at run time; and `1.2` for one holding a mounted graph's own nodes and edges, an
-all-of barrier, a managed value or a router's distinct `Literal` codomain. A change
+all-of barrier, a managed value, a router's distinct `Literal` codomain, a declared `join_key`,
+or a node id with an `assign`, `each` or `leaf` segment. A change
 to that number is a change to the *format*; a V.S.F.E bump is a
 change to a *workflow*, and the stamp itself moves no V.S.F.E counter. When the newer of two
 documents needs a later `ir_version` than the older — re-extracting a workflow a `0.2.0` snapshot
-holds, which now carries a mounted graph's level, a barrier, a managed entry or a codomain — the
-pair is a **format migration**. It is compared once the newer document is read at the lowest
+holds, which now carries a mounted graph's level, a barrier, a managed entry, a codomain or the
+runnables inside a chain's `assign` or `each` — the pair is a **format migration**. It is
+compared once the newer document is read at the lowest
 `ir_version` the older one's constructs require: what is left after that is counted as any change
 is, and when nothing is left no counter moves — `gebra snapshot` then records the newer document
 under the stored label's counters with a `+ir1.2` suffix (`1.2.3.3` → `1.2.3.3+ir1.2`). Either

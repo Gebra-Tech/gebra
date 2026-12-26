@@ -86,7 +86,8 @@ NO_BUILDER = (
 #: Objects that are no graph.
 NOT_A_GRAPH = (
     "a LangChain runnable, not a graph: the fragment path, which has no §4.3 cross-check to "
-    "take (DEC-47 §3.2); two of them are refused at the boundary there (measured)"
+    "take (DEC-47 §3.2); one of them, an author's own Runnable, is refused at the boundary there "
+    "(measured; since EX-25 a bare chat model is the one-node leaf document, DEC-40 §3.5)"
 )
 
 #: EX-31's recording fixtures for the drawing gate's key (``sentinel_gate_key``).
@@ -160,7 +161,10 @@ EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "sentinel_gate_key.build_measured",
     ),
     NOT_A_GRAPH: (
+        "conformance.build_assign",
         "conformance.build_composite",
+        "conformance.build_each",
+        "conformance.build_leaf",
         "conformance.build_tool_bound",
         "sentinel_digests.build_bound_chain",
         "sentinel_digests.build_chain",
@@ -253,6 +257,7 @@ NODE_BODY_LEDGERS = (
 
 #: Every sentinel ledger of the samples (``census.ledgers``), in name order.
 LEDGERS: tuple[str, ...] = (
+    "class_hooks.ASKED",
     "conformance.TRIPPED",
     "cross_check_shapes.BODIES",
     "cross_check_shapes.LEDGER",
@@ -275,6 +280,8 @@ LEDGERS: tuple[str, ...] = (
     "sentinel_graph.TRIPPED",
     "sentinel_lcel.PROBED",
     "sentinel_lcel.TRIPPED",
+    "sentinel_reads.LATER",
+    "sentinel_reads.READS",
     "sentinel_resolution.PROBED",
     "sentinel_resolution.TRIPPED",
     "sentinel_routing.TRIPPED",
